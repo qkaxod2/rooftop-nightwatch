@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08070e">
+  <title>Usual Saviors // 『야상척후』</title>
+  <meta name="description" content="비 내리는 옥상, 끝없이 몰려오는 그림자. 영웅을 소환하고 합성하여 20개의 웨이브를 방어하는 네오 느와르 32비트 픽셀 랜덤 타워 디펜스.">
+  <link rel="canonical" href="https://qkaxod2.github.io/rooftop-nightwatch/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Usual Saviors // 『야상척후』">
+  <meta property="og:title" content="Usual Saviors // 『야상척후』">
+  <meta property="og:description" content="비 내리는 옥상, 끝없이 몰려오는 그림자. 영웅을 소환하고 합성하여 20개의 웨이브를 방어하세요.">
+  <meta property="og:url" content="https://qkaxod2.github.io/rooftop-nightwatch/">
+  <meta property="og:image" content="https://qkaxod2.github.io/rooftop-nightwatch/assets/world/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Usual Saviors // 『야상척후』">
+  <meta name="twitter:description" content="비 내리는 옥상, 끝없이 몰려오는 그림자. 32비트 픽셀 랜덤 타워 디펜스.">
+  <meta name="twitter:image" content="https://qkaxod2.github.io/rooftop-nightwatch/assets/world/og-image.png">
+  <link rel="icon" type="image/png" href="assets/world/favicon.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="game.js"></script>
+</head>
+<body>
+  <main id="stage" data-screen="title" inert>
+    <canvas id="board" width="1280" height="720" aria-label="옥상 6열 3행 방어 전장"></canvas>
+
+    <!-- Neo-Noir Title Screen overlay (shares live animated rooftop behind it) -->
+    <section id="title-screen" aria-label="타이틀 화면">
+      <div class="title-lockup">
+        <div class="title-eyebrow">USUAL SAVIORS <span class="slash">//</span></div>
+        <h1 class="title-wordmark">
+          <span class="wm-ivory">『야상</span><span class="wm-crimson">척후』</span>
+        </h1>
+        <div class="title-divider">
+          <span class="div-bar"></span>
+          <span class="div-tick"></span>
+        </div>
+        <div class="title-sub">RANDOM TOWER DEFENSE · ROOFTOP CONTAINMENT</div>
+
+        <nav class="title-menu" aria-label="메인 메뉴">
+          <button id="title-play" class="title-item active" data-index="0">
+            <span class="cursor" aria-hidden="true">▶</span>
+            <span class="ko">출격 시작</span>
+            <span class="en">PLAY</span>
+          </button>
+          <button id="title-codex" class="title-item" data-index="1">
+            <span class="cursor" aria-hidden="true">▶</span>
+            <span class="ko">도감</span>
+            <span class="en">CODEX</span>
+          </button>
+          <button id="title-guide" class="title-item" data-index="2">
+            <span class="cursor" aria-hidden="true">▶</span>
+            <span class="ko">조작법</span>
+            <span class="en">GUIDE</span>
+          </button>
+          <button id="title-sound" class="title-item" data-index="3" aria-pressed="false">
+            <span class="cursor" aria-hidden="true">▶</span>
+            <span class="ko">효과음</span>
+            <span class="en" id="sound-state">SOUND ON</span>
+          </button>
+        </nav>
+      </div>
+
+      <footer class="title-footer">
+        <span>USUAL SAVIORS // 『야상척후』</span>
+        <span>↑↓ 선택 · ENTER 결정 · M 음소거</span>
+      </footer>
+    </section>
+
+    <header id="top-hud">
+      <div class="hud-group hud-wave">
+        <span>WAVE</span><strong id="wave">01</strong><span id="limit">/20</span>
+      </div>
+      <div class="vdiv"></div>
+      <div class="hud-group hud-phase">
+        <button id="start" disabled>START</button>
+        <div id="timer" hidden>00 : 24</div>
+      </div>
+      <div class="threat-bar" aria-label="몬스터 수">
+        <div id="fill"></div>
+        <span class="threat-label"><b id="count">0</b>/60</span>
+      </div>
+      <div class="vdiv"></div>
+      <div class="hud-group hud-wallet" title="골드">
+        <i data-icon="coin"></i><b id="gold">120</b>
+      </div>
+      <div class="vdiv"></div>
+      <div class="hud-group hud-wallet" title="보석">
+        <i data-icon="ruby"></i><b id="gems">5</b>
+      </div>
+      <div class="vdiv"></div>
+      <span id="used" hidden>5</span>
+      <div class="hud-group hud-controls">
+        <button id="speed" title="전투 속도 (F)"><b>x1</b></button>
+        <button id="pause" title="일시 정지 (P)" aria-label="일시 정지"><i data-icon="pause"></i></button>
+      </div>
+    </header>
+
+    <footer id="bottom-dock">
+      <section id="unit-dock" aria-label="선택된 유닛 정보">
+        <div class="portrait-wrap">
+          <canvas id="portrait" width="76" height="76"></canvas>
+        </div>
+        <div class="unit-meta">
+          <div class="unit-name-row">
+            <span id="name">선택 없음</span>
+            <span id="tier"></span>
+            <span id="stack-badge"></span>
+          </div>
+          <div class="unit-atk-row">ATK <strong id="atk">-</strong></div>
+          <div class="unit-sub-row">
+            <span>DPS <b id="dps">-</b></span>
+            <span id="type"></span>
+          </div>
+        </div>
+        <div class="vdiv tall"></div>
+        <div class="unit-actions">
+          <button id="merge" class="sq-btn" disabled title="같은 유닛 3명 합성">
+            <i data-icon="sword"></i>
+            <span class="micro">합성</span>
+          </button>
+          <button id="sell" class="sq-btn" disabled title="유닛 판매">
+            <i data-icon="shard"></i>
+            <span class="micro">+<b>0</b>G</span>
+          </button>
+          <button id="craft-quick" hidden>전설!</button>
+        </div>
+      </section>
+
+      <div class="vdiv tall"></div>
+
+      <div class="dock-primary">
+        <button id="summon" title="골드 소환 (Space)">
+          <i data-icon="summon_jet"></i>
+          <span class="btn-main">SUMMON</span>
+          <span class="btn-cost"><b id="cost">20</b>G</span>
+        </button>
+        <button id="gamble-toggle" title="도박 메뉴 (Q / W)" aria-controls="gamble-popover" aria-expanded="false">
+          <i data-icon="dice_pair"></i>
+          <span class="btn-main">GAMBLE</span>
+          <span class="btn-cost">2/5◆</span>
+        </button>
+      </div>
+
+      <div class="vdiv tall"></div>
+
+      <div class="dock-upgrades">
+        <button id="physical" class="sq-btn" title="물리 공격력 +20% (1)">
+          <i data-icon="chevron_up"></i>
+          <b id="phys-lv" class="micro">Lv.0</b>
+          <span class="cost-tag"><b id="physical-cost">40</b>G</span>
+        </button>
+        <button id="magic" class="sq-btn" title="마법·스킬 +20% (2)">
+          <i data-icon="crosshair"></i>
+          <b id="magic-lv" class="micro">Lv.0</b>
+          <span class="cost-tag"><b id="magic-cost">40</b>G</span>
+        </button>
+        <button id="debuffer" class="sq-btn" title="디버프·전체 공속 +10% (3)">
+          <i data-icon="wrench"></i>
+          <b id="debuff-lv" class="micro">Lv.0</b>
+          <span class="cost-tag"><b id="debuffer-cost">40</b>G</span>
+        </button>
+        <div class="vdiv tall"></div>
+        <button id="recipes" class="book-btn" title="도감 · 전설 조합식 (R)" aria-controls="recipe-drawer" aria-expanded="false">
+          <i data-icon="book"></i>
+          <b id="recipe-badge" hidden></b>
+        </button>
+      </div>
+    </footer>
+
+    <div id="gamble-popover" hidden role="menu" aria-label="도박 소환">
+      <button id="lucky" title="희귀 72% · 영웅 28% (Q)">
+        <span class="g-label">희귀~영웅</span>
+        <span class="g-cost">2◆</span>
+        <kbd>Q</kbd>
+      </button>
+      <button id="jackpot" title="영웅 75% · 전설 25% (W)">
+        <span class="g-label">영웅~전설</span>
+        <span class="g-cost">5◆</span>
+        <kbd>W</kbd>
+      </button>
+    </div>
+
+    <div id="shade" hidden></div>
+    <section id="recipe-drawer" class="panel" hidden aria-labelledby="codex-title">
+      <div class="codex-head">
+        <div class="codex-tabs" role="tablist">
+          <button id="tab-recipes" class="tab-btn active" role="tab" aria-selected="true">
+            <i data-icon="book"></i>전설 조합식 (6)
+          </button>
+          <button id="tab-roster" class="tab-btn" role="tab" aria-selected="false">
+            영웅 도감 (24)
+          </button>
+        </div>
+        <h2 id="codex-title" hidden>전설 조합식</h2>
+        <span id="codex-hint">영웅 + 희귀 + 일반 · 각 1명 소모</span>
+        <button id="close-recipes">닫기 X</button>
+      </div>
+      <div id="cards"></div>
+      <div id="roster-grid" hidden></div>
+    </section>
+
+    <div id="banner" hidden></div>
+    <div id="toast" role="status" hidden></div>
+  </main>
+
+  <dialog id="modal" class="panel" aria-labelledby="heading">
+    <h2 id="heading"></h2>
+    <div id="message"></div>
+    <div id="options" class="actions"></div>
+  </dialog>
+</body>
+</html>

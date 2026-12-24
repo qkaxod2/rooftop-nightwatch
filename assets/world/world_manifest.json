@@ -1,0 +1,31 @@
+{
+  "theme": "neo_noir_rainy_rooftop",
+  "canvas": {
+    "width": 1280,
+    "height": 720,
+    "source_width": 1024,
+    "source_height": 576
+  },
+  "coordinates_1280x720": {
+    "deck_trapezoid": {
+      "y_top": 219,
+      "y_bot": 476,
+      "x_left_top": 268,
+      "x_right_top": 1005,
+      "x_left_bot": 243,
+      "x_right_bot": 1031
+    },
+    "cols": 6,
+    "rows": 3,
+    "hud_top_height": 40,
+    "hud_bottom_height": 92,
+    "rift_origin": [
+      140,
+      118
+    ]
+  },
+  "assets": {
+    "battlefield": "assets/world/battlefield.png",
+    "concept_reference": "assets/world/concept_reference.jpg"
+  }
+}

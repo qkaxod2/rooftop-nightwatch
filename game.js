@@ -1,0 +1,619 @@
+import { STAGE_W, STAGE_H, tileAt } from './arena.js'
+import { Match, RECIPES, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
+import { icons } from './icons.js'
+import { loadImage, loadAtlas, renderer, portrait, mergeHit } from './render.js'
+import { sfx } from './audio.js'
+
+const $ = id => document.getElementById(id)
+const stage = $('stage'), board = $('board'), modal = $('modal'), drawer = $('recipe-drawer'), gamblePop = $('gamble-popover')
+const titleItems = [...document.querySelectorAll('.title-item')]
+const tracks = { physical: 'phys', magic: 'magic', debuffer: 'debuff' }
+const keys = {
+  Space: 'summon', KeyS: 'summon', KeyQ: 'lucky', KeyW: 'jackpot',
+  KeyR: 'recipes', KeyF: 'speed', KeyP: 'pause',
+  Digit1: 'physical', Digit2: 'magic', Digit3: 'debuffer'
+}
+
+let data, monsters, heroById, houndDef, game, gfx
+let screen = 'title' // 'title' | 'deploying' | 'playing' | 'paused' | 'result'
+let codexTab = 'recipes'
+let titleIndex = 0, titleTime = 0, deployAge = 0
+const DEPLOY_DUR = 0.48
+let speed = 1, hover = -1, press, drag, lastTap, lastPortrait
+const juice = { stopMs: 0, shakePx: 0, shakeAge: 0, shakeDur: .22, lastCritStopAt: 0 }
+
+function resize() {
+  document.documentElement.style.setProperty('--stage-scale', Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H))
+}
+window.addEventListener('resize', resize)
+resize()
+
+function setScreen(next) {
+  screen = next
+  stage.dataset.screen = next
+}
+
+function updateSoundUI() {
+  const muted = sfx.isMuted()
+  $('title-sound').setAttribute('aria-pressed', String(muted))
+  put('sound-state', muted ? 'SOUND OFF' : 'SOUND ON')
+}
+
+function setTitleIndex(idx, playSound = false) {
+  titleIndex = (idx + titleItems.length) % titleItems.length
+  titleItems.forEach((el, i) => el.classList.toggle('active', i === titleIndex))
+  if (playSound) sfx.nav()
+}
+
+function triggerJuice(stopMs = 40, shakePx = 4.5, crit = false) {
+  if (crit) {
+    const now = performance.now()
+    if (now - juice.lastCritStopAt < 160) return
+    juice.lastCritStopAt = now
+    sfx.crit()
+  }
+  juice.stopMs = Math.max(stopMs, juice.stopMs)
+  juice.shakePx = Math.max(shakePx, juice.shakePx * Math.max(0, 1 - juice.shakeAge / juice.shakeDur))
+  juice.shakeAge = 0
+}
+function shakeOffset() {
+  const amp = juice.shakePx * Math.max(0, 1 - juice.shakeAge / juice.shakeDur) ** 2
+  const axis = () => Math.round((Math.random() * 2 - 1) * amp / 2) * 2
+  return amp < 1 ? { x: 0, y: 0 } : { x: axis(), y: axis() }
+}
+function put(el, value) {
+  if (typeof el === 'string') el = $(el)
+  if (el.textContent !== String(value)) el.textContent = value
+}
+function notify(text, color = '#f4ecd8', banner = false) {
+  if (banner && text.includes('출현')) sfx.boss()
+  const el = $(banner ? 'banner' : 'toast')
+  put(el, text)
+  el.hidden = false
+  el.style.color = color
+  clearTimeout(el.timeout)
+  el.timeout = setTimeout(() => el.hidden = true, banner ? 1400 : 1600)
+}
+
+function setGambleOpen(open) {
+  gamblePop.hidden = !open
+  $('gamble-toggle').setAttribute('aria-expanded', String(open))
+}
+function select(i = -1) {
+  game.selectedTile = game.at(i) ? i : -1
+}
+function updateUnitDock(craftable) {
+  const dock = $('unit-dock')
+  const i = game.selectedTile, u = game.at(i)
+  dock.classList.toggle('empty', !u)
+  if (!u) {
+    if (lastPortrait !== null) {
+      portrait($('portrait'), null)
+      lastPortrait = null
+      dock.style.setProperty('--tier', '#59607a')
+    }
+    put('name', '유닛 선택')
+    put('tier', '')
+    put('stack-badge', '')
+    put('atk', '-')
+    put('dps', '-')
+    put('type', '')
+    put($('sell').querySelector('b'), 0)
+    $('merge').disabled = true
+    $('sell').disabled = true
+    $('craft-quick').hidden = true
+    return
+  }
+  const d = u.def, squad = game.grid[i], n = squad.length
+  if (lastPortrait !== d) {
+    portrait($('portrait'), d)
+    lastPortrait = d
+    dock.style.setProperty('--tier', borders[d.rank])
+    put('name', d.name)
+    put('type', types[d.damageType])
+  }
+  put('tier', ranks[d.rank] + (u.stars ? ' ★' + u.stars : ''))
+  put('stack-badge', n === 3 ? 'x3' : n > 1 ? 'x' + n : '')
+  const stats = game.stats(u)
+  put('atk', n === 1 ? stats.atk : stats.atk * n)
+  put('dps', stats.dps * n)
+  put($('sell').querySelector('b'), game.refund(u))
+  $('sell').disabled = false
+  const legendary = d.rank === 3
+  $('merge').disabled = legendary ? !game.partner(u) : n < 3
+  put($('merge').querySelector('.micro'), legendary ? '각성' : '합성')
+  $('merge').title = legendary ? '같은 전설 2명으로 각성 · 별당 공격력 +65%' : '같은 유닛 3명으로 합성'
+  const recipe = craftable.find(r => r.ingredients.includes(d.id))
+  $('craft-quick').hidden = !recipe
+  $('craft-quick').dataset.id = recipe?.id || ''
+}
+function refresh() {
+  const count = game.enemies.length
+  put('gold', game.gold)
+  put('gems', game.gems)
+  put('used', game.units.length)
+  put('cost', game.cost)
+  put('wave', String(game.wave || 1).padStart(2, '0'))
+  put('limit', game.endless ? '/∞' : '/20')
+  put('count', count)
+  const fill = $('fill')
+  fill.style.width = Math.min(100, count / 60 * 100) + '%'
+  fill.style.backgroundColor = count > 45 ? '#ff2c54' : count > 30 ? '#ff6f8c' : '#f5476c'
+  fill.classList.toggle('danger-pulse', count > 45)
+  $('start').hidden = !!game.wave
+  $('timer').hidden = !game.wave
+  if (game.wave) {
+    const sec = Math.ceil(Math.max(0, game.boss ? game.bossTime : game.waveTime))
+    put('timer', !game.boss && !game.endless && game.wave === 20 ? 'FINAL'
+      : (game.boss ? 'BOSS ' : '00 : ') + String(sec).padStart(2, '0'))
+    $('timer').classList.toggle('danger-pulse', !!game.boss)
+  }
+  put($('speed').querySelector('b'), 'x' + speed)
+  for (const [key, short] of Object.entries(tracks)) {
+    put(short + '-lv', 'Lv.' + game.levels[key])
+    put(key + '-cost', game.price(key))
+    $(key).classList.toggle('poor', game.gold < game.price(key))
+  }
+  $('summon').classList.toggle('poor', game.gold < game.cost)
+  $('lucky').classList.toggle('poor', game.gems < 2)
+  $('jackpot').classList.toggle('poor', game.gems < 5)
+  const available = game.craftableRecipes()
+  $('recipe-badge').hidden = !available.length
+  put('recipe-badge', available.length + '!')
+  $('recipes').classList.toggle('ready', available.length > 0)
+  updateUnitDock(available)
+}
+
+function cancelDrag() {
+  press = drag = lastTap = null
+  hover = -1
+  board.style.cursor = 'default'
+}
+function craft(id) {
+  if (game.craft(id)) {
+    sfx.merge()
+    closeCodex()
+    refresh()
+  }
+}
+
+function drawRecipes() {
+  $('cards').replaceChildren()
+  for (const { id, ingredients } of RECIPES) {
+    const d = game.byId[id]
+    const card = document.createElement('article')
+    card.className = 'recipe'
+    card.innerHTML = `<canvas width="48" height="48"></canvas>
+      <h3>${d.name}<small>${types[d.damageType]}</small></h3>
+      <button></button><p>${d.description}</p><div class="ingredients"></div>`
+    portrait(card.querySelector('canvas'), d)
+    let owned = 0
+    for (const key of ingredients) {
+      const unit = game.byId[key], has = game.countById(key) > 0
+      if (has) owned++
+      const chip = document.createElement('div')
+      chip.className = 'chip' + (has ? ' owned' : '')
+      chip.style.setProperty('--tier', borders[unit.rank])
+      chip.innerHTML = `<canvas width="34" height="34"></canvas>
+        <b>${ranks[unit.rank]}${has ? ' <em>✓</em>' : ''}</b><span>${unit.name}</span>`
+      portrait(chip.querySelector('canvas'), unit)
+      card.querySelector('.ingredients').append(chip)
+    }
+    const button = card.querySelector('button')
+    button.disabled = screen === 'title' || !game.canCraft(id)
+    button.textContent = screen === 'title' ? '조합 전용' : !button.disabled ? '조합 소환!' : owned === 3 ? '빈 칸 필요' : owned + '/3'
+    button.onclick = () => craft(id)
+    $('cards').append(card)
+  }
+}
+
+function drawRoster() {
+  const grid = $('roster-grid')
+  grid.replaceChildren()
+  const sorted = [...data].sort((a, b) => b.rank - a.rank || a.name.localeCompare(b.name, 'ko'))
+  for (const d of sorted) {
+    const card = document.createElement('article')
+    card.className = 'roster-card'
+    card.style.setProperty('--tier', borders[d.rank])
+    card.innerHTML = `<canvas width="48" height="48"></canvas>
+      <h3>${d.name}</h3>
+      <div class="r-meta">${ranks[d.rank]} · ${types[d.damageType]} · ${ranges[d.rangeType]}</div>
+      <p>${d.description}</p>`
+    portrait(card.querySelector('canvas'), d)
+    grid.append(card)
+  }
+}
+
+function switchCodexTab(tab) {
+  codexTab = tab
+  const isRecipes = tab === 'recipes'
+  $('tab-recipes').classList.toggle('active', isRecipes)
+  $('tab-recipes').setAttribute('aria-selected', String(isRecipes))
+  $('tab-roster').classList.toggle('active', !isRecipes)
+  $('tab-roster').setAttribute('aria-selected', String(!isRecipes))
+  $('cards').hidden = !isRecipes
+  $('roster-grid').hidden = isRecipes
+  put('codex-hint', isRecipes ? '영웅 + 희귀 + 일반 · 각 1명 소모' : '총 24명의 영웅 명단 (전설→일반)')
+  if (isRecipes) drawRecipes()
+  else drawRoster()
+}
+
+function openCodex(tab = 'recipes') {
+  setGambleOpen(false)
+  cancelDrag()
+  drawer.hidden = $('shade').hidden = false
+  $('recipes').setAttribute('aria-expanded', 'true')
+  switchCodexTab(tab)
+}
+
+function closeCodex() {
+  drawer.hidden = $('shade').hidden = true
+  $('recipes').setAttribute('aria-expanded', 'false')
+}
+
+function initMatch() {
+  lastPortrait = undefined
+  game = new Match(data, notify, monsters, triggerJuice)
+  const initialTile = game.at(7) ? 7 : game.grid.findIndex(s => s.length > 0)
+  select(initialTile)
+  speed = 1
+  closeCodex()
+  setGambleOpen(false)
+  cancelDrag()
+  juice.stopMs = juice.shakePx = juice.lastCritStopAt = 0
+  $('toast').hidden = $('banner').hidden = true
+  $('start').disabled = false
+  refresh()
+}
+
+function startDeploy() {
+  if (screen !== 'title') return
+  sfx.unlock()
+  sfx.play()
+  closeCodex()
+  initMatch()
+  deployAge = 0
+  setScreen('deploying')
+}
+
+function restartMatch() {
+  sfx.play()
+  initMatch()
+  setScreen('playing')
+}
+
+function returnToTitle() {
+  sfx.back()
+  if (modal.open) modal.close()
+  initMatch()
+  setScreen('title')
+}
+
+function show(title, html, options, targetScreen = screen) {
+  closeCodex()
+  setGambleOpen(false)
+  if (targetScreen !== screen) setScreen(targetScreen)
+  put('heading', title)
+  $('message').innerHTML = html
+  $('options').replaceChildren()
+  for (const [label, action, closeFirst = true] of options) {
+    const btn = document.createElement('button')
+    btn.textContent = label
+    btn.onclick = () => {
+      if (closeFirst && modal.open) modal.close()
+      action?.()
+      refresh()
+    }
+    $('options').append(btn)
+  }
+  if (!modal.open) modal.showModal()
+  $('options').lastElementChild.focus()
+}
+
+function finish() {
+  const won = game.result === 'victory'
+  const options = [['타이틀로', returnToTitle], ['다시 시작', restartMatch]]
+  if (won) options.push(['무한 모드', () => {
+    game.result = ''
+    game.endless = true
+    setScreen('playing')
+    game.next()
+  }])
+  show(won ? '방어 성공!' : '방어 실패', (won ? '20 웨이브를 모두 막았습니다!' : game.result)
+    + '<p>WAVE ' + game.wave + ' · 처치 ' + game.kills + '</p>', options, 'result')
+}
+
+function help(fromScreen = 'paused') {
+  const backLabel = fromScreen === 'title' ? '닫기' : '돌아가기'
+  const backAction = fromScreen === 'title'
+    ? () => { sfx.back(); setScreen('title') }
+    : () => pause()
+  show('게임 방법', `<p><b>20 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 붉은 경고 칸을 피하세요. 포효에 맞으면 1.6초간 기절합니다.</p>
+    <p><b>배치와 합성</b><br>근거리는 바깥쪽에 배치하세요. 분대를 끌어 이동하거나 서로 바꿀 수 있습니다. 같은 유닛은 한 칸에 3명까지 모입니다. 합성! 표시를 누르거나 칸을 두 번 눌러 합성하세요.</p>
+    <p><b>소환과 도박</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) · 희귀 72% / 영웅 28%<br>보석 5개(W) · 영웅 75% / 전설 25%</p>
+    <p>Space 소환　Q / W 도박　1 / 2 / 3 강화<br>R 조합식　F 속도　P 일시 정지　M 음소거　Esc 닫기</p>`,
+    [[backLabel, backAction]], fromScreen)
+}
+
+function pause() {
+  if (screen !== 'playing' && screen !== 'paused') return
+  show('일시 정지', 'WAVE ' + (game.wave || 1) + ' · 처치 ' + game.kills, [
+    ['타이틀로', returnToTitle],
+    ['게임 방법', () => help('paused')],
+    ['다시 시작', restartMatch],
+    ['계속하기', () => { sfx.play(); setScreen('playing') }]
+  ], 'paused')
+}
+
+modal.oncancel = event => {
+  if (screen === 'result') {
+    event.preventDefault()
+    return
+  }
+  sfx.back()
+  if (screen === 'paused') setScreen('playing')
+}
+
+// Title Menu wiring
+titleItems.forEach((el, idx) => {
+  el.onpointerenter = () => {
+    if (titleIndex !== idx) setTitleIndex(idx, true)
+  }
+})
+$('title-play').onclick = startDeploy
+$('title-codex').onclick = () => {
+  sfx.unlock()
+  sfx.nav()
+  openCodex('roster')
+}
+$('title-guide').onclick = () => {
+  sfx.unlock()
+  sfx.nav()
+  help('title')
+}
+$('title-sound').onclick = () => {
+  sfx.toggleMute()
+  updateSoundUI()
+}
+
+// Codex drawer wiring
+$('tab-recipes').onclick = () => { sfx.nav(); switchCodexTab('recipes') }
+$('tab-roster').onclick = () => { sfx.nav(); switchCodexTab('roster') }
+$('recipes').onclick = () => {
+  if (drawer.hidden) { sfx.nav(); openCodex('recipes') }
+  else { sfx.back(); closeCodex() }
+}
+$('close-recipes').onclick = $('shade').onclick = () => {
+  sfx.back()
+  closeCodex()
+}
+$('craft-quick').onclick = () => craft($('craft-quick').dataset.id)
+$('gamble-toggle').onclick = () => {
+  if (!drawer.hidden) closeCodex()
+  sfx.nav()
+  setGambleOpen(gamblePop.hidden)
+}
+$('pause').onclick = () => { sfx.nav(); pause() }
+
+function command(id, action, keepGamble = false) {
+  $(id).onclick = () => {
+    if (screen !== 'playing') return
+    if (!drawer.hidden) closeCodex()
+    if (!keepGamble) setGambleOpen(false)
+    cancelDrag()
+    action()
+    refresh()
+  }
+}
+command('start', () => {
+  if (!game.wave) {
+    sfx.play()
+    game.next()
+  }
+})
+command('speed', () => {
+  sfx.nav()
+  speed = speed % 3 + 1
+})
+command('merge', () => {
+  const fused = game.merge()
+  if (fused) sfx.merge()
+})
+command('sell', () => {
+  sfx.back()
+  game.sell()
+})
+for (const key of Object.keys(tracks)) {
+  command(key, () => {
+    const before = game.levels[key]
+    game.upgrade(key)
+    if (game.levels[key] > before) sfx.nav()
+  })
+}
+command('summon', () => {
+  const placed = game.summon(0)
+  if (placed) {
+    sfx.summon()
+    select(placed.index)
+  }
+})
+for (const [id, gems] of [['lucky', 2], ['jackpot', 5]]) {
+  command(id, () => {
+    const placed = game.summon(gems)
+    if (placed) {
+      sfx.summon()
+      select(placed.index)
+    }
+    setGambleOpen(false)
+  }, true)
+}
+
+document.addEventListener('keydown', e => {
+  if (!game || e.ctrlKey || e.metaKey || e.altKey) return
+  if (e.code === 'KeyM' && !e.repeat) {
+    sfx.toggleMute()
+    updateSoundUI()
+    return
+  }
+  if (modal.open) {
+    if (!e.repeat && e.code === 'KeyP' && screen === 'paused') {
+      modal.close()
+      setScreen('playing')
+    }
+    return
+  }
+  if (e.code === 'Escape') {
+    if (!drawer.hidden) {
+      sfx.back()
+      closeCodex()
+    } else if (!gamblePop.hidden) {
+      sfx.back()
+      setGambleOpen(false)
+    }
+    return
+  }
+  if (screen === 'title') {
+    if (!drawer.hidden) return
+    if (e.repeat) return
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') {
+      e.preventDefault()
+      setTitleIndex(titleIndex - 1, true)
+    } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+      e.preventDefault()
+      setTitleIndex(titleIndex + 1, true)
+    } else if (e.code === 'Enter' || e.code === 'Space') {
+      e.preventDefault()
+      titleItems[titleIndex].click()
+    }
+    return
+  }
+  if (screen !== 'playing' || !keys[e.code]) return
+  e.preventDefault()
+  if (!e.repeat && (drawer.hidden || e.code === 'KeyR' || e.code === 'KeyP')) $(keys[e.code]).click()
+})
+
+function pointer(e) {
+  const bounds = board.getBoundingClientRect()
+  const x = (e.clientX - bounds.left) * STAGE_W / bounds.width
+  const y = (e.clientY - bounds.top) * STAGE_H / bounds.height
+  return { x, y, index: tileAt(x, y) }
+}
+board.onpointerdown = e => {
+  if (screen !== 'playing' || !game || !e.isPrimary || e.button !== 0) return
+  sfx.unlock()
+  setGambleOpen(false)
+  const p = pointer(e)
+  board.setPointerCapture(e.pointerId)
+  press = { ...p, pill: mergeHit(game, p.x, p.y) }
+}
+board.onpointermove = e => {
+  if (screen !== 'playing' || !game || !e.isPrimary) return
+  const p = pointer(e)
+  hover = p.index
+  if (press && game.at(press.index) && (drag || Math.hypot(press.x - p.x, press.y - p.y) > 7)) {
+    select()
+    drag = { ...p, from: press.index }
+  }
+  board.style.cursor = drag ? 'grabbing' : mergeHit(game, p.x, p.y) >= 0 ? 'pointer' : game.at(hover) ? 'grab' : 'default'
+}
+board.onpointercancel = cancelDrag
+board.onpointerleave = () => hover = -1
+board.onpointerup = e => {
+  if (screen !== 'playing' || !press || !e.isPrimary) return
+  const { x, y, index } = pointer(e)
+  const now = performance.now(), unit = game.at(index)
+  if (drag) {
+    game.move(drag.from, index)
+    if (game.at(index)) select(index)
+    cancelDrag()
+  } else if (press.pill >= 0 && press.pill === mergeHit(game, x, y)) {
+    select()
+    const fused = game.merge(press.pill)
+    if (fused) { sfx.merge(); select(fused.index) }
+    cancelDrag()
+  } else if (index === press.index && unit) {
+    const canDoubleFuse = game.grid[index].length === 3 || (unit.def.rank === 3 && game.partner(unit))
+    if (unit === lastTap?.unit && now - lastTap.time < 380 && canDoubleFuse) {
+      const fused = game.merge(index)
+      if (fused) { sfx.merge(); select(fused.index) }
+      lastTap = null
+    } else {
+      select(index)
+      lastTap = { unit, time: now }
+    }
+  } else {
+    select()
+    lastTap = null
+  }
+  press = null
+  refresh()
+}
+
+let last = 0, lastHud = 0
+function frame(now) {
+  const rawDtMs = now - (last || now)
+  last = now
+  if (!document.hidden) {
+    const dtSec = Math.min(rawDtMs, 100) / 1000
+    if (screen === 'title') {
+      titleTime += dtSec
+      gfx.paintTitle(titleTime, heroById, houndDef)
+    } else if (screen === 'deploying') {
+      titleTime += dtSec
+      deployAge += dtSec
+      const progress = Math.min(1, deployAge / DEPLOY_DUR)
+      gfx.paintDeploy(titleTime, progress, game, heroById, houndDef)
+      if (progress >= 1) {
+        setScreen('playing')
+        refresh()
+      }
+    } else if (screen === 'playing' && !modal.open) {
+      const activeMs = Math.max(0, rawDtMs - juice.stopMs)
+      juice.stopMs = Math.max(0, juice.stopMs - rawDtMs)
+      juice.shakeAge += rawDtMs / 1000
+      let elapsed = Math.min(activeMs, 100) * speed / 1000
+      while (elapsed > 0 && !juice.stopMs && !game.result) {
+        const dt = Math.min(1 / 60, elapsed)
+        game.step(dt)
+        elapsed -= dt
+      }
+      gfx.paint(game, hover, drag, shakeOffset())
+      if (now - lastHud > 75 || game.result) {
+        refresh()
+        lastHud = now
+      }
+      if (game.result) finish()
+    }
+  }
+  requestAnimationFrame(frame)
+}
+
+async function manifest(path) {
+  const res = await fetch('assets/' + path + '/' + path + '_manifest.json')
+  if (!res.ok) throw new Error(path + ' ' + res.status)
+  return res.json()
+}
+async function init() {
+  const [heroes, enemies, atlas, world] = await Promise.all([
+    manifest('units'), manifest('monsters'), manifest('vfx'), loadImage('assets/world/battlefield.png'),
+    Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))])
+  ])
+  data = prepare(heroes)
+  monsters = prepareMonsters(enemies)
+  heroById = Object.fromEntries(data.map(d => [d.id, d]))
+  houndDef = monsters.find(m => m.id === 'goblin_raider')
+  await Promise.all([...data, ...monsters].map(loadAtlas))
+  atlas.image = await loadImage(atlas.atlasUrl)
+  icons(atlas)
+  gfx = renderer(board, world, atlas)
+  updateSoundUI()
+  initMatch()
+  setScreen('title')
+  stage.inert = false
+  requestAnimationFrame(frame)
+}
+init().catch(error => {
+  console.error(error)
+  put('toast', '에셋 로드 실패 · HTTP 서버에서 실행하세요')
+  $('toast').hidden = false
+})

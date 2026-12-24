@@ -1,0 +1,549 @@
+import { TILE_SIZE, slot, formationSlot, path, distance } from './arena.js'
+
+export const ranks = ['일반', '희귀', '영웅', '전설']
+export const borders = ['#d2e3f1', '#62c5ff', '#d692ff', '#ffd452']
+export const types = {physical:'물리', magic:'마법', debuffer:'디버프'}
+export const ranges = {melee:'근거리', mid:'중거리', ranged:'원거리'}
+export const RECIPES = [
+  ['cyansword_hero', 'dopo_club', 'katana_master', 'blonde_sword'],
+  ['wolf_rubysword', 'sniper_elite', 'spear_veteran', 'dagger_rider'],
+  ['gumiho_fire', 'rapier_flame', 'hairpin_needle', 'blonde_kunai'],
+  ['pink_flower', 'mint_butterfly', 'kunoichi', 'monk_whip'],
+  ['necro_scythe', 'redcoat_chain', 'poncho_recon', 'cloak_rifle'],
+  ['blackwing_angel', 'batwing_demon', 'oni_brawler', 'pistol_girl']
+].map(([id, ...ingredients]) => ({id, ingredients}))
+
+// Skill text and the atlas keys for normal attacks and powered attacks.
+const abilities = {
+  blonde_kunai: ['회전 단검으로 주변 적을 기절시킨다.', 'spinning_kunai'],
+  dagger_rider: ['단검을 던져 적 무리를 기절시킨다.', 'spinning_kunai_alt'],
+  cloak_rifle: ['폭발탄으로 주변 적에게 피해를 준다.', 'sniper_bullet'],
+  monk_whip: ['채찍에 맞은 적의 이동 속도가 45% 감소한다.', 'golden_slash'],
+  pistol_girl: ['폭발탄에 이어 두 발을 더 쏜다.', 'sniper_bullet'],
+  blonde_sword: ['회전 베기로 범위 안의 적을 기절시킨다.', 'golden_slash'],
+  oni_brawler: ['강한 주먹으로 주변 적을 오래 기절시킨다.', 'crimson_slash'],
+  kunoichi: ['다섯 개의 표창을 연속으로 던진다.', 'spinning_kunai_alt'],
+  katana_master: ['치명타 확률 34%. 발도로 적을 기절시킨다.', 'cyan_slash'],
+  hairpin_needle: ['관통하는 비녀에 이어 네 발을 더 쏜다.', 'hairpin_needle'],
+  spear_veteran: ['긴 창으로 일직선의 적을 관통한다.', 'golden_slash'],
+  poncho_recon: ['폭발탄에 이어 세 발을 더 쏜다.', 'sniper_bullet'],
+  sniper_elite: ['직선상의 적을 모두 꿰뚫는 저격탄을 쏜다.', 'sniper_bullet', 'sniper_pierce_beam'],
+  dopo_club: ['철쇄봉으로 주변 적을 오래 기절시킨다.', 'golden_slash'],
+  redcoat_chain: ['사슬로 적을 약화시키고 기절시킨다.', 'chain_hook'],
+  mint_butterfly: ['독나비가 적을 느리게 하고 받는 피해를 높인다.', 'curse_butterfly', 'hex_curse_mark'],
+  batwing_demon: ['마력의 검으로 주변 적을 기절시킨다.', 'violet_hex_slash'],
+  rapier_flame: ['화염을 터뜨려 3초간 화상을 입힌다.', 'hellfire_fireball'],
+  cyansword_hero: ['청광 참격으로 적 무리를 기절시킨다.', 'cyan_slash'],
+  wolf_rubysword: ['루비 폭풍으로 넓은 범위를 벤다.', 'crimson_slash'],
+  gumiho_fire: ['여우불 3발을 쏴 주변 적에게 화상을 입힌다.', 'fox_fireball', 'fox_fireball_large'],
+  pink_flower: ['저주로 이동 속도를 낮추고 받는 피해를 높인다.', 'curse_butterfly', 'hex_curse_mark'],
+  necro_scythe: ['거대한 해골 구슬로 적 무리를 폭격한다.', 'necro_skull_orb', 'necro_skull_large'],
+  blackwing_angel: ['체력이 24% 미만인 적에게 스킬 피해 2배.', 'violet_hex_slash']
+}
+const volleys = {pistol_girl:3, poncho_recon:4, kunoichi:5, hairpin_needle:5, gumiho_fire:3}
+const pick = list => list[Math.floor(Math.random() * list.length)]
+const indices = Array.from({length:18}, (_, i) => i)
+const sumKills = units => units.reduce((n, u) => n + u.kills, 0)
+
+export function prepare(data) {
+  return data.map((d, i) => {
+    const rank = ['common','rare','epic','legendary'].indexOf(d.tier)
+    const delay = [1.34,1.28,1.58,1.42,1.26,1.5][i % 6]
+    const power = {melee:33, mid:26, ranged:20}[d.rangeType] * [1,1.87,3.6,6.9][rank]
+    const range = {sniper_elite:4.2, spear_veteran:2.4, gumiho_fire:3.8}[d.id]
+      || {melee:1.5, mid:2.25, ranged:3.45}[d.rangeType]
+    const [description, attack, skill = attack] = abilities[d.id]
+    const base = Math.round(power * delay * (d.damageType === 'debuffer' ? .68 : 1))
+    return {...d, rank, range, delay, base, mpGain:18 + i * 3 % 8, description, attack, skill}
+  })
+}
+
+export function prepareMonsters(data) {
+  return data.map(d => {
+    const [hpMult, speedMult] = {
+      goblin_raider:[.88,1.16], skeleton_soldier:[1,1], void_slime:[1.12,.92],
+      orc_brute:[1.38,.84], necro_wraith:[.95,1.12], demon_overlord:[1,1]
+    }[d.id]
+    return {...d, hpMult, speedMult}
+  })
+}
+
+function animate(actor, state) {
+  actor.state = state
+  actor.age = 0
+}
+
+export class Match {
+  constructor(data, notify = () => {}, monsters = [], juice = () => {}) {
+    this.data = data
+    this.byId = Object.fromEntries(data.map(d => [d.id, d]))
+    this.monsters = monsters.filter(d => !d.isBoss)
+    this.overlord = monsters.find(d => d.isBoss)
+    this.notify = notify
+    this.juice = juice
+    this.grid = Array.from({length:18}, () => [])
+    this.selectedTile = -1
+    this.enemies = []
+    this.fallen = []
+    this.effects = []
+    this.shots = []
+    this.gold = 120
+    this.gems = 5
+    this.cost = 20
+    this.levels = {physical:0, magic:0, debuffer:0}
+    this.time = this.wave = this.remaining = this.kills = 0
+    this.boss = null
+    this.endless = false
+    this.result = ''
+    for (const [index, id] of [[7,'blonde_sword'], [7,'blonde_sword'], [3,'batwing_demon'],
+      [10,'katana_master'], [13,'spear_veteran']]) this.place(this.byId[id], index, true)
+  }
+
+  get units() { return this.grid.flat() }
+  at(i) { return this.grid[i]?.[0] }
+  random(rank) { return pick(this.data.filter(d => d.rank === rank)) }
+  refund(u) { return [10,22,48,105][u.def.rank] + u.stars * 60 }
+  price(track) {
+    const lv = this.levels[track]
+    return 40 + lv * 25 + lv * lv * 5
+  }
+  upgrade(track) {
+    const amount = this.price(track)
+    if (this.gold < amount) return this.notify('골드가 부족합니다')
+    this.gold -= amount
+    this.levels[track]++
+    this.notify((track === 'debuffer' ? '전술' : types[track]) + ' 강화 Lv.' + this.levels[track], '#69ffcc')
+  }
+  stats(u, skill = false) {
+    const type = u.def.damageType
+    const baseMult = 1 + (type === 'debuffer' ? .15 : .2) * this.levels[type]
+    const skillAmp = skill ? 1 + .12 * this.levels.magic : 1
+    const atk = Math.round(u.def.base * baseMult * skillAmp * (1 + .65 * u.stars))
+    const interval = u.def.delay / (1 + .1 * this.levels.debuffer)
+    return {atk, interval, dps:Math.round(atk / interval)}
+  }
+  effect(kind, pos, color, duration, extra = {}) {
+    this.effects.push({kind, x:pos.x, y:pos.y, age:0, duration, color, ...extra})
+  }
+
+  align(index, instant = false) {
+    const squad = this.grid[index]
+    squad.forEach((u, i) => {
+      u.index = index
+      const end = formationSlot(index, i, squad.length)
+      if (instant || u.x === undefined) {
+        Object.assign(u, end)
+      } else if (distance(u, end) || u.motion) {
+        u.motion = {x:u.x, y:u.y, end, age:0, duration:.16 + distance(u, end) / 820}
+        if (!u.stun) animate(u, 'walk')
+      }
+    })
+  }
+  place(def, index, instant = false) {
+    const stack = this.grid[index]
+    if (stack.length && (def.rank === 3 || stack.length >= 3 || stack[0].def.id !== def.id)) return
+    const phase = .23 * stack.length
+    const u = {def, index, face:index % 6 < 3 ? -1 : 1, state:'idle', age:phase, cd:phase,
+      target:null, mp:0, kills:0, stars:0, flash:0, stun:0}
+    stack.push(u)
+    this.align(index, instant)
+    return u
+  }
+  partial(def) {
+    return this.grid.findIndex(s => s.length > 0 && s.length < 3 && def.rank < 3 && s[0].def.id === def.id)
+  }
+  summon(gems = 0) {
+    if (!gems && this.gold < this.cost) return this.notify('골드가 부족합니다')
+    if (this.gems < gems) return this.notify('보석이 부족합니다')
+    const r = Math.random()
+    const rank = gems === 5 ? (r < .25 ? 3 : 2) : gems === 2 ? (r < .28 ? 2 : 1)
+      : r < .60 ? 0 : r < .88 ? 1 : r < .982 ? 2 : 3
+    const empty = indices.filter(i => !this.at(i))
+    let result
+    if (!empty.length && rank === 3) {
+      const hero = pick(this.units.filter(u => u.def.rank === 3))
+      if (!hero) return this.notify('빈 제단이 필요합니다! 3스택 유닛을 합성하세요')
+      result = this.awaken(hero)
+    } else {
+      let def
+      if (!empty.length) {
+        const candidates = this.data.filter(d => this.partial(d) >= 0)
+        def = pick(candidates.filter(d => d.rank === rank)) || pick(candidates)
+        if (!def) return this.notify('전장이 가득 찼습니다! 합성하거나 판매하세요')
+      } else def = this.random(rank)
+      const partial = this.partial(def)
+      result = this.place(def, partial >= 0 ? partial : pick(empty))
+      const count = this.grid[result.index].length
+      const suffix = count === 3 ? ' (x3 합성 가능!)' : count === 2 ? ' (x2 분대 합류!)' : ' 소환!'
+      this.effect('pillar', slot(result.index), borders[def.rank], .52)
+      this.notify(ranks[def.rank] + ' · ' + def.name + suffix, borders[def.rank])
+    }
+    if (gems) this.gems -= gems
+    else this.gold -= this.cost++
+    return result
+  }
+  sell(index = this.selectedTile) {
+    const u = this.grid[index]?.pop()
+    if (!u) return
+    this.gold += this.refund(u)
+    this.align(index)
+    if (!this.at(index) && index === this.selectedTile) this.selectedTile = -1
+    this.notify('판매 완료  +' + this.refund(u) + 'G', '#ffd168')
+  }
+  partner(hero) {
+    return this.units.find(u => u !== hero && u.def.id === hero.def.id)
+  }
+  awaken(hero, donor) {
+    if (donor) {
+      this.grid[donor.index].pop()
+      hero.kills += donor.kills
+    }
+    hero.stars += 1 + (donor?.stars || 0)
+    this.effect('lightning', slot(hero.index), borders[3], .8)
+    this.juice(40, 4)
+    this.notify('★' + hero.stars + ' 각성 · ' + hero.def.name, borders[3], true)
+    return hero
+  }
+  merge(index = this.selectedTile) {
+    const lead = this.at(index)
+    if (!lead) return
+    if (lead.def.rank === 3) {
+      const donor = this.partner(lead)
+      if (donor) return this.awaken(lead, donor)
+      return
+    }
+    if (this.grid[index].length !== 3) return
+    const kills = sumKills(this.grid[index])
+    this.grid[index] = []
+    const def = this.random(lead.def.rank + 1)
+    const dest = this.partial(def)
+    const u = this.place(def, dest < 0 ? index : dest)
+    u.kills = kills
+    if (this.selectedTile === index) this.selectedTile = u.index
+    this.effect('pillar', slot(u.index), borders[def.rank], .76)
+    this.juice(40, 4)
+    this.notify('합성 성공 · ' + def.name, borders[def.rank])
+    return u
+  }
+  move(from, to) {
+    const a = this.grid[from], b = this.grid[to]
+    if (!a?.length || !b || a === b) return
+    this.selectedTile = -1
+    if (a[0].def.id === b[0]?.def.id) {
+      if (a[0].def.rank === 3) return this.awaken(b[0], a[0])
+      if (b.length === 3) return this.merge(to)
+      b.push(...a.splice(-Math.min(a.length, 3 - b.length)))
+    } else {
+      this.grid[from] = b
+      this.grid[to] = a
+    }
+    this.align(from)
+    this.align(to)
+  }
+
+  countById(id) {
+    return this.grid.reduce((n, stack) => n + (stack[0]?.def.id === id ? stack.length : 0), 0)
+  }
+  ingredientsFor(id) {
+    const recipe = RECIPES.find(r => r.id === id)
+    return recipe?.ingredients.map(key => indices.filter(i => this.at(i)?.def.id === key)
+      .sort((a, b) => this.grid[a].length - this.grid[b].length)[0])
+  }
+  canCraft(id) {
+    const tiles = this.ingredientsFor(id)
+    return !!tiles && tiles.every(i => i !== undefined)
+      && (this.grid.some(s => !s.length) || tiles.some(i => this.grid[i].length === 1))
+  }
+  craftableRecipes() { return RECIPES.filter(r => this.canCraft(r.id)) }
+  craft(id) {
+    if (!this.canCraft(id)) return
+    const tiles = this.ingredientsFor(id)
+    const consumed = tiles.map(i => {
+      const u = this.grid[i].pop()
+      this.align(i)
+      return u
+    })
+    const dest = tiles.find(i => !this.at(i)) ?? this.grid.findIndex(s => !s.length)
+    const hero = this.place(this.byId[id], dest)
+    hero.kills = sumKills(consumed)
+    this.selectedTile = dest
+    this.effect('lightning', slot(dest), borders[3], .9)
+    this.juice(45, 6)
+    this.notify('전설 강림 · ' + hero.def.name, borders[3], true)
+    return hero
+  }
+
+  next() {
+    this.wave++
+    this.remaining = 14 + this.wave
+    this.spawnCd = 0
+    this.waveTime = 24
+    if (this.wave % 5 === 0) {
+      this.boss = this.spawn(true)
+      this.bossTime = 45
+      this.spawnCd = 1.4
+    }
+    this.notify('WAVE ' + String(this.wave).padStart(2, '0') + (this.boss ? ' · 지옥군주 출현!' : ''),
+      this.boss ? '#ff6678' : '#ffda71', true)
+  }
+  spawn(boss = false) {
+    const w = this.wave
+    const poolIdx = (w * 2 + this.remaining * 3) % this.monsters.length
+    const def = boss ? this.overlord : this.monsters[poolIdx]
+    const hp = Math.round(boss ? 5300 * 2.45 ** ((w - 5) / 5) : 185 * 1.192 ** (w - 1) * def.hpMult)
+    const baseTilesPerSec = 1.23 + Math.min(.22, w * .015)
+    const speed = boss ? 118 : baseTilesPerSec * TILE_SIZE * def.speedMult
+    const e = {def, boss, ...path(0), d:0, speed, hp, max:hp, state:'walk', age:Math.random(),
+      stun:0, slow:0, vuln:0, burn:0, curse:0, flash:0, joltX:0, joltY:0, roar:2.6, roarTiles:null}
+    this.enemies.push(e)
+    if (this.enemies.length > 60) this.result = '몬스터 한도 초과'
+    return e
+  }
+  damage(u, e, amount, crit = false, heavy = false) {
+    if (e.hp <= 0) return
+    const n = Math.round(amount * (1 + e.vuln) * (crit ? 1.8 : 1))
+    e.hp -= n
+    e.flash = .065
+    const force = (crit || heavy ? 7 : 4) / (distance(e, u) || 1)
+    e.joltX = (e.x - u.x) * force
+    e.joltY = (e.y - u.y) * force
+    e.joltTime = .09
+    if (!e.boss && (heavy || crit)) e.d = Math.max(0, e.d - (crit ? 6 : 3))
+    if (crit && (n >= 70 || heavy || u.def.rank >= 1)) this.juice(40, 3.5, true)
+    const color = crit ? '#ffda37' : u.def.damageType === 'magic' ? '#98f4ff' : '#fff6de'
+    this.effect('number', e, color, .66, {text:String(n), crit, x:e.x + Math.random() * 34 - 17, y:e.y - 28 - Math.random() * 14})
+    if (e.hp > 0) return
+    u.kills++
+    this.kills++
+    this.gold += e.boss ? 80 : 3
+    const gems = e.boss ? 4 : (this.kills % 15 === 0 || Math.random() < .026 ? 1 : 0)
+    if (gems) {
+      this.gems += gems
+      this.effect('loot', e, '#68f9ff', 1.25, {text:'+' + gems})
+    }
+    animate(e, 'death')
+    this.fallen.push(e)
+    if (e.boss) {
+      this.boss = null
+      this.juice(45, 6)
+      this.notify('보스 처치!  +80 골드  +4 보석', '#ffe284', true)
+    }
+  }
+  impact(u, target, skill, scale = 1) {
+    const d = u.def, id = d.id
+    const melee = d.rangeType === 'melee'
+    const heavy = id === 'oni_brawler' || id === 'dopo_club'
+    const pierce = ['sniper_elite', 'spear_veteran', 'hairpin_needle'].includes(id)
+    const radius = (skill ? 1.12 + d.rank * .31 : melee ? .77 : pierce ? .42 : 0) * TILE_SIZE
+    const power = this.stats(u, skill).atk * scale * (skill ? 2.35 + .35 * d.rank : 1)
+    const angle = Math.atan2(target.y - u.y, target.x - u.x)
+    const fxKey = skill ? d.skill : d.attack
+    if (fxKey.endsWith('_slash')) this.effect('sprite', target, null, .24, {key:fxKey, angle, size:skill ? 132 : 90})
+    this.effect('sprite', target, null, .18, {key:'impact_sparks', angle, size:48})
+    if (skill) this.effect('nova', target, borders[d.rank], .45, {size:radius})
+    const dx = target.x - u.x, dy = target.y - u.y
+    const length = Math.hypot(dx, dy) || 1
+    for (const e of this.enemies) {
+      if (e.hp <= 0) continue
+      const inLine = pierce && skill && distance(u, e) < (d.range + 1) * TILE_SIZE
+        && (e.x - u.x) * dx + (e.y - u.y) * dy > 0
+        && Math.abs((e.x - u.x) * dy - (e.y - u.y) * dx) < length * 36
+      if (distance(target, e) > radius && !inLine) continue
+      if (d.damageType === 'debuffer') {
+        const mult = (1 + .1 * this.levels.debuffer) * (skill ? 2 : 1)
+        e.slow = Math.min(.72, e.slow + .13 * mult)
+        e.vuln = Math.min(1.5, e.vuln + .18 * mult)
+        e.curse = 4
+      }
+      if (skill && id === 'monk_whip') {
+        e.slow = Math.max(e.slow, .45)
+        e.curse = 3
+      }
+      if ((heavy && (skill || Math.random() < .19)) || (skill && (melee || id === 'redcoat_chain'))) {
+        e.stun = Math.max(e.stun, (heavy ? 1.45 : .66) * (e.boss ? .42 : 1))
+        animate(e, 'stun')
+      }
+      if (skill && ['gumiho_fire','rapier_flame'].includes(id)) {
+        e.burn = 3
+        e.caster = u
+        e.fireCd = .5
+      }
+      const execute = skill && id === 'blackwing_angel' && e.hp < e.max * .24 ? 2 : 1
+      const crit = Math.random() < (id === 'katana_master' ? .34 : .12)
+      this.damage(u, e, power * (e === target || skill ? 1 : .62) * execute, crit, heavy || skill)
+    }
+  }
+  find(u) {
+    let chosen = null
+    const center = slot(u.index)
+    for (const e of this.enemies) {
+      if (e.hp <= 0 || distance(center, e) > u.def.range * TILE_SIZE) continue
+      if (e.boss) return e
+      if (!chosen || e.d > chosen.d) chosen = e
+    }
+    return chosen
+  }
+  release(u, skill) {
+    const e = u.target.hp > 0 ? u.target : this.find(u)
+    if (!e) return
+    const d = u.def, key = skill ? d.skill : d.attack
+    if (skill) {
+      u.mp = 0
+      u.flash = .045
+      if (d.rank === 3) this.juice(40, 5)
+      this.effect('pillar', slot(u.index), borders[d.rank], .42)
+    } else u.mp = Math.min(100, u.mp + d.mpGain)
+    if (key.endsWith('_slash')) return this.impact(u, e, skill)
+    const count = skill ? volleys[d.id] || 1 : 1
+    const targets = this.enemies.filter(a => a.hp > 0 && distance(slot(u.index), a) <= d.range * TILE_SIZE)
+    for (let i = 0; i < count; i++) {
+      this.shots.push({x:u.x, y:u.y - 10, u, e:i ? targets[i % targets.length] || e : e,
+        key:i ? d.attack : key, skill:skill && !i, delay:i * .08, volley:i > 0, age:0})
+    }
+  }
+  projectile(s, dt) {
+    if ((s.delay -= dt) > 0) return true
+    if (s.e.hp <= 0) {
+      s.e = this.find(s.u)
+      if (!s.e) return false
+    }
+    const dx = s.e.x - s.x, dy = s.e.y - 12 - s.y
+    const len = Math.hypot(dx, dy), travel = dt * 740
+    s.angle = Math.atan2(dy, dx)
+    if (!s.age && s.u.def.attack === 'sniper_bullet') {
+      this.effect('sprite', s, null, .13, {key:'muzzle_flash', angle:s.angle, size:44})
+    }
+    s.age += dt
+    if (len <= travel) {
+      this.impact(s.u, s.e, s.skill, s.volley ? .55 : 1)
+      return false
+    }
+    s.x += dx * travel / len
+    s.y += dy * travel / len
+    return true
+  }
+  tower(u, dt) {
+    u.age += dt
+    u.cd -= dt
+    u.flash = Math.max(0, (u.flash || 0) - dt)
+    if (u.stun > 0) {
+      u.stun = Math.max(0, u.stun - dt)
+      if (!u.stun) animate(u, u.motion ? 'walk' : 'idle')
+      return
+    }
+    if (u.motion) {
+      const m = u.motion
+      m.age += dt
+      const p = Math.min(m.age / m.duration, 1)
+      u.face = Math.sign(m.end.x - m.x) || u.face
+      u.x = m.x + (m.end.x - m.x) * p
+      u.y = m.y + (m.end.y - m.y) * p
+      if (p === 1) {
+        u.motion = null
+        animate(u, 'idle')
+      }
+      return
+    }
+    if (u.state === 'attack' || u.state === 'skill') {
+      if (!u.fired && u.age >= .375 * u.cycle) {
+        u.fired = true
+        this.release(u, u.state === 'skill')
+      }
+      if (u.age < u.cycle) return
+      animate(u, 'idle')
+    }
+    const skill = u.mp >= 100
+    if (u.cd > 0 && !skill) return
+    const target = this.find(u)
+    if (!target) return
+    u.target = target
+    u.face = Math.sign(target.x - u.x) || u.face
+    u.fired = false
+    u.cd = skill ? 1 : this.stats(u).interval
+    u.cycle = Math.min(1, u.cd)
+    animate(u, skill ? 'skill' : 'attack')
+  }
+
+  monster(e, dt) {
+    if (e.curse > 0 && (e.curse -= dt) <= 0) e.vuln = e.slow = 0
+    if (e.burn > 0) {
+      e.burn -= dt
+      if ((e.fireCd -= dt) <= 0) {
+        e.fireCd = .5
+        this.damage(e.caster, e, this.stats(e.caster, true).atk * .25)
+      }
+      if (e.hp <= 0) return
+    }
+    if (e.stun > 0) {
+      e.stun = Math.max(0, e.stun - dt)
+      if (!e.stun) animate(e, 'walk')
+    } else {
+      e.d += e.speed * dt * (1 - e.slow * (e.boss ? .5 : 1))
+      Object.assign(e, path(e.d))
+    }
+    if (!e.boss) return
+    e.roar -= dt
+    if (!e.roarTiles && e.roar <= 1.5) {
+      const tiles = indices.filter(i => this.at(i))
+        .sort((a, b) => distance(e, slot(a)) - distance(e, slot(b))).slice(0, this.wave >= 10 ? 3 : 2)
+      if (!tiles.length) {
+        e.roar = 4
+        return
+      }
+      e.roarTiles = tiles
+      this.notify('보스 포효 임박!', '#ff837b')
+    }
+    if (e.roar <= 0) {
+      for (const index of e.roarTiles) {
+        for (const u of this.grid[index]) {
+          u.stun = 1.6
+          animate(u, 'stun')
+        }
+      }
+      e.roarTiles = null
+      e.roar = 9
+      this.effect('roar', e, '#ff304f', .62, {size:330})
+      this.juice(45, 6)
+    }
+  }
+  step(dt) {
+    if (this.result) return
+    this.time += dt
+    this.effects = this.effects.filter(f => (f.age += dt) < f.duration)
+    for (const e of [...this.fallen, ...this.enemies]) {
+      e.age += dt
+      e.flash = Math.max(0, e.flash - dt)
+      if (e.joltTime > 0) {
+        const decay = Math.max(0, 1 - dt / e.joltTime) ** 2
+        e.joltX *= decay
+        e.joltY *= decay
+        e.joltTime -= dt
+      }
+    }
+    this.fallen = this.fallen.filter(e => e.age < .95)
+    if (this.wave) {
+      this.waveTime -= dt
+      if (this.boss && (this.bossTime -= dt) <= 0) {
+        this.result = '보스 제한 시간 초과'
+        return
+      }
+      if (this.remaining && (this.spawnCd -= dt) <= 0) {
+        this.spawn()
+        this.remaining--
+        this.spawnCd = 17 / (14 + this.wave)
+        if (this.result) return
+      }
+    }
+    for (const squad of this.grid) for (const u of squad) this.tower(u, dt)
+    this.shots = this.shots.filter(s => this.projectile(s, dt))
+    for (const e of this.enemies) if (e.hp > 0) this.monster(e, dt)
+    this.enemies = this.enemies.filter(e => e.hp > 0)
+    if (!this.wave || this.remaining || this.boss) return
+    if (!this.endless && this.wave === 20) {
+      if (!this.enemies.length) this.result = 'victory'
+      return
+    }
+    if (!this.enemies.length) this.waveTime = Math.min(3, this.waveTime)
+    if (this.waveTime <= 0) this.next()
+  }
+}

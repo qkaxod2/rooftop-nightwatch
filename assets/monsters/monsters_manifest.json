@@ -1,0 +1,788 @@
+[
+  {
+    "id": "goblin_raider",
+    "name": "그림자 사냥개",
+    "isBoss": false,
+    "atlasUrl": "assets/monsters/goblin_raider.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "pivot": {
+      "x": 64,
+      "y": 108
+    },
+    "rows": {
+      "walk": 0,
+      "stun": 1,
+      "death": 2
+    },
+    "framesPerRow": 4,
+    "states": {
+      "walk": {
+        "row": 0,
+        "frame_count": 4,
+        "fps": 8.0,
+        "loop": true,
+        "y": 0,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "stun": {
+        "row": 1,
+        "frame_count": 4,
+        "fps": 7.0,
+        "loop": true,
+        "y": 128,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "death": {
+        "row": 2,
+        "frame_count": 4,
+        "fps": 6.0,
+        "loop": false,
+        "y": 256,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "skeleton_soldier",
+    "name": "적안 망령",
+    "isBoss": false,
+    "atlasUrl": "assets/monsters/skeleton_soldier.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "pivot": {
+      "x": 64,
+      "y": 108
+    },
+    "rows": {
+      "walk": 0,
+      "stun": 1,
+      "death": 2
+    },
+    "framesPerRow": 4,
+    "states": {
+      "walk": {
+        "row": 0,
+        "frame_count": 4,
+        "fps": 8.0,
+        "loop": true,
+        "y": 0,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "stun": {
+        "row": 1,
+        "frame_count": 4,
+        "fps": 7.0,
+        "loop": true,
+        "y": 128,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "death": {
+        "row": 2,
+        "frame_count": 4,
+        "fps": 6.0,
+        "loop": false,
+        "y": 256,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "void_slime",
+    "name": "균열 점액체",
+    "isBoss": false,
+    "atlasUrl": "assets/monsters/void_slime.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "pivot": {
+      "x": 64,
+      "y": 108
+    },
+    "rows": {
+      "walk": 0,
+      "stun": 1,
+      "death": 2
+    },
+    "framesPerRow": 4,
+    "states": {
+      "walk": {
+        "row": 0,
+        "frame_count": 4,
+        "fps": 8.0,
+        "loop": true,
+        "y": 0,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "stun": {
+        "row": 1,
+        "frame_count": 4,
+        "fps": 7.0,
+        "loop": true,
+        "y": 128,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "death": {
+        "row": 2,
+        "frame_count": 4,
+        "fps": 6.0,
+        "loop": false,
+        "y": 256,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "orc_brute",
+    "name": "심연 늑대괴수",
+    "isBoss": false,
+    "atlasUrl": "assets/monsters/orc_brute.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "pivot": {
+      "x": 64,
+      "y": 108
+    },
+    "rows": {
+      "walk": 0,
+      "stun": 1,
+      "death": 2
+    },
+    "framesPerRow": 4,
+    "states": {
+      "walk": {
+        "row": 0,
+        "frame_count": 4,
+        "fps": 8.0,
+        "loop": true,
+        "y": 0,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "stun": {
+        "row": 1,
+        "frame_count": 4,
+        "fps": 7.0,
+        "loop": true,
+        "y": 128,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "death": {
+        "row": 2,
+        "frame_count": 4,
+        "fps": 6.0,
+        "loop": false,
+        "y": 256,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "necro_wraith",
+    "name": "공허 밤까마귀",
+    "isBoss": false,
+    "atlasUrl": "assets/monsters/necro_wraith.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "pivot": {
+      "x": 64,
+      "y": 108
+    },
+    "rows": {
+      "walk": 0,
+      "stun": 1,
+      "death": 2
+    },
+    "framesPerRow": 4,
+    "states": {
+      "walk": {
+        "row": 0,
+        "frame_count": 4,
+        "fps": 8.0,
+        "loop": true,
+        "y": 0,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "stun": {
+        "row": 1,
+        "frame_count": 4,
+        "fps": 7.0,
+        "loop": true,
+        "y": 128,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "death": {
+        "row": 2,
+        "frame_count": 4,
+        "fps": 6.0,
+        "loop": false,
+        "y": 256,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "demon_overlord",
+    "name": "적월 균열군주",
+    "isBoss": true,
+    "atlasUrl": "assets/monsters/demon_overlord.png",
+    "frameWidth": 128,
+    "frameHeight": 128,
+    "pivot": {
+      "x": 64,
+      "y": 108
+    },
+    "rows": {
+      "walk": 0,
+      "stun": 1,
+      "death": 2
+    },
+    "framesPerRow": 4,
+    "states": {
+      "walk": {
+        "row": 0,
+        "frame_count": 4,
+        "fps": 8.0,
+        "loop": true,
+        "y": 0,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 0,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "stun": {
+        "row": 1,
+        "frame_count": 4,
+        "fps": 7.0,
+        "loop": true,
+        "y": 128,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 128,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      },
+      "death": {
+        "row": 2,
+        "frame_count": 4,
+        "fps": 6.0,
+        "loop": false,
+        "y": 256,
+        "frames": [
+          {
+            "index": 0,
+            "x": 0,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 1,
+            "x": 128,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 2,
+            "x": 256,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          },
+          {
+            "index": 3,
+            "x": 384,
+            "y": 256,
+            "w": 128,
+            "h": 128
+          }
+        ]
+      }
+    }
+  }
+]

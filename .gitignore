@@ -1,0 +1,10 @@
+verify*.cjs
+screenshots/
+CONCEPT_ART_PROMPTS_5.md
+DESIGN_SPEC.md
+assets/**/bake_*.py
+assets/**/clean_*.py
+assets/**/concept_reference.jpg
+assets/**/*_preview.png
+assets/world/ui_frame_*.png
+assets/world/ui_tile_selector.png

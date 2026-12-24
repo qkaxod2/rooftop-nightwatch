@@ -1,0 +1,501 @@
+{
+  "atlasUrl": "assets/vfx/projectiles_icons.png",
+  "width": 384,
+  "height": 160,
+  "pixelScale": 2,
+  "outlineColor": "#12131f",
+  "sprites": {
+    "gold_coin": {
+      "category": "hud",
+      "x": 0,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "soul_gem": {
+      "category": "hud",
+      "x": 32,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "sword_emblem": {
+      "category": "hud",
+      "x": 64,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "wand_emblem": {
+      "category": "hud",
+      "x": 96,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "hex_emblem": {
+      "category": "hud",
+      "x": 128,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "wave_flag": {
+      "category": "hud",
+      "x": 160,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "monster_skull": {
+      "category": "hud",
+      "x": 192,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "unit_helmet": {
+      "category": "hud",
+      "x": 224,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "merge_icon": {
+      "category": "hud",
+      "x": 256,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "upgrade_arrow": {
+      "category": "hud",
+      "x": 288,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "speed_bolt": {
+      "category": "hud",
+      "x": 320,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "crown_star": {
+      "category": "hud",
+      "x": 352,
+      "y": 0,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "sniper_bullet": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 0,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "muzzle_flash": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 32,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "spinning_kunai": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 64,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "spinning_kunai_alt": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 96,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "fox_fireball": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 128,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "hellfire_fireball": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 160,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "curse_butterfly": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 192,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "necro_skull_orb": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 224,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "hairpin_needle": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 256,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "chain_hook": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 288,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "impact_sparks": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 320,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "hex_curse_mark": {
+      "category": "projectile",
+      "facing": "+X",
+      "x": 352,
+      "y": 32,
+      "w": 32,
+      "h": 32,
+      "pivot": {
+        "x": 16,
+        "y": 16
+      }
+    },
+    "summon_chest": {
+      "category": "hud_large",
+      "x": 0,
+      "y": 64,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "gold_chest": {
+      "category": "hud_large",
+      "x": 48,
+      "y": 64,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "lucky_dice": {
+      "category": "hud_large",
+      "x": 96,
+      "y": 64,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "jackpot_dice": {
+      "category": "hud_large",
+      "x": 144,
+      "y": 64,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "mythic_anvil": {
+      "category": "hud_large",
+      "x": 192,
+      "y": 64,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "mythic_scroll": {
+      "category": "hud_large",
+      "x": 240,
+      "y": 64,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "royal_crest": {
+      "category": "hud_large",
+      "x": 288,
+      "y": 64,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "hex_emblem_large": {
+      "category": "hud_large",
+      "x": 336,
+      "y": 64,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "crimson_slash": {
+      "category": "vfx_large",
+      "facing": "+X",
+      "x": 0,
+      "y": 112,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "cyan_slash": {
+      "category": "vfx_large",
+      "facing": "+X",
+      "x": 48,
+      "y": 112,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "golden_slash": {
+      "category": "vfx_large",
+      "facing": "+X",
+      "x": 96,
+      "y": 112,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "violet_hex_slash": {
+      "category": "vfx_large",
+      "facing": "+X",
+      "x": 144,
+      "y": 112,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "fox_fireball_large": {
+      "category": "vfx_large",
+      "facing": "+X",
+      "x": 192,
+      "y": 112,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "necro_skull_large": {
+      "category": "vfx_large",
+      "facing": "+X",
+      "x": 240,
+      "y": 112,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "sniper_pierce_beam": {
+      "category": "vfx_large",
+      "facing": "+X",
+      "x": 288,
+      "y": 112,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    },
+    "nova_burst_ring": {
+      "category": "vfx_large",
+      "facing": "+X",
+      "x": 336,
+      "y": 112,
+      "w": 48,
+      "h": 48,
+      "pivot": {
+        "x": 24,
+        "y": 24
+      }
+    }
+  },
+  "aliases": {
+    "coin": "gold_coin",
+    "gem": "soul_gem",
+    "chest": "summon_chest",
+    "dice": "lucky_dice",
+    "jackpot": "jackpot_dice",
+    "anvil": "mythic_anvil",
+    "scroll": "mythic_scroll",
+    "crest": "royal_crest",
+    "sword": "sword_emblem",
+    "physical": "sword_emblem",
+    "wand": "wand_emblem",
+    "staff": "wand_emblem",
+    "magic": "wand_emblem",
+    "hex": "hex_emblem",
+    "potion": "hex_emblem",
+    "debuffer": "hex_emblem",
+    "flag": "wave_flag",
+    "skull": "monster_skull",
+    "helmet": "unit_helmet",
+    "merge": "merge_icon",
+    "up": "upgrade_arrow",
+    "fast": "speed_bolt",
+    "bullet": "sniper_bullet",
+    "kunai": "spinning_kunai",
+    "fireball": "fox_fireball",
+    "butterfly": "curse_butterfly",
+    "skull_orb": "necro_skull_orb",
+    "slash": "crimson_slash",
+    "hit": "impact_sparks",
+    "nova": "nova_burst_ring"
+  }
+}
