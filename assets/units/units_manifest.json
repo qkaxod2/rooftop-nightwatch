@@ -1,7 +1,7 @@
 [
   {
     "id": "blonde_kunai",
-    "name": "금발 단검투사",
+    "name": "윌슨",
     "tier": "common",
     "rangeType": "melee",
     "damageType": "physical",
@@ -386,7 +386,7 @@
   },
   {
     "id": "dagger_rider",
-    "name": "라이더 암살자",
+    "name": "라비",
     "tier": "common",
     "rangeType": "melee",
     "damageType": "physical",
@@ -771,7 +771,7 @@
   },
   {
     "id": "cloak_rifle",
-    "name": "망토 헌터",
+    "name": "자미엘",
     "tier": "common",
     "rangeType": "ranged",
     "damageType": "physical",
@@ -1156,7 +1156,7 @@
   },
   {
     "id": "monk_whip",
-    "name": "도복 채찍수",
+    "name": "렌야",
     "tier": "common",
     "rangeType": "mid",
     "damageType": "physical",
@@ -1541,7 +1541,7 @@
   },
   {
     "id": "pistol_girl",
-    "name": "가디건 권총수",
+    "name": "오티나",
     "tier": "common",
     "rangeType": "ranged",
     "damageType": "physical",
@@ -1926,7 +1926,7 @@
   },
   {
     "id": "blonde_sword",
-    "name": "포니테일 검사",
+    "name": "클레이",
     "tier": "common",
     "rangeType": "melee",
     "damageType": "physical",
@@ -2311,7 +2311,7 @@
   },
   {
     "id": "oni_brawler",
-    "name": "뿔도깨비 권사",
+    "name": "하늬",
     "tier": "rare",
     "rangeType": "melee",
     "damageType": "physical",
@@ -2696,7 +2696,7 @@
   },
   {
     "id": "kunoichi",
-    "name": "보라 쿠노이치",
+    "name": "키라",
     "tier": "rare",
     "rangeType": "ranged",
     "damageType": "physical",
@@ -3081,7 +3081,7 @@
   },
   {
     "id": "katana_master",
-    "name": "양손 발도검객",
+    "name": "소라테츠",
     "tier": "rare",
     "rangeType": "melee",
     "damageType": "physical",
@@ -3466,7 +3466,7 @@
   },
   {
     "id": "hairpin_needle",
-    "name": "금비녀 세침수",
+    "name": "히바나",
     "tier": "rare",
     "rangeType": "ranged",
     "damageType": "physical",
@@ -3851,7 +3851,7 @@
   },
   {
     "id": "spear_veteran",
-    "name": "백발 창병장",
+    "name": "울란누르",
     "tier": "rare",
     "rangeType": "mid",
     "damageType": "physical",
@@ -4236,7 +4236,7 @@
   },
   {
     "id": "poncho_recon",
-    "name": "특수 판초사수",
+    "name": "헤카테",
     "tier": "rare",
     "rangeType": "ranged",
     "damageType": "physical",
@@ -4621,7 +4621,7 @@
   },
   {
     "id": "sniper_elite",
-    "name": "엘리트 저격수",
+    "name": "린",
     "tier": "epic",
     "rangeType": "ranged",
     "damageType": "physical",
@@ -5006,7 +5006,7 @@
   },
   {
     "id": "dopo_club",
-    "name": "도포 철쇄봉사",
+    "name": "강림도령",
     "tier": "epic",
     "rangeType": "melee",
     "damageType": "physical",
@@ -5391,7 +5391,7 @@
   },
   {
     "id": "redcoat_chain",
-    "name": "적모 사슬여제",
+    "name": "엘리리프",
     "tier": "epic",
     "rangeType": "mid",
     "damageType": "debuffer",
@@ -5776,7 +5776,7 @@
   },
   {
     "id": "mint_butterfly",
-    "name": "민트 독나비술사",
+    "name": "코코",
     "tier": "epic",
     "rangeType": "ranged",
     "damageType": "debuffer",
@@ -6161,7 +6161,7 @@
   },
   {
     "id": "batwing_demon",
-    "name": "박쥐날개 마검사",
+    "name": "C",
     "tier": "epic",
     "rangeType": "melee",
     "damageType": "magic",
@@ -6546,7 +6546,7 @@
   },
   {
     "id": "rapier_flame",
-    "name": "홍련 마검사",
+    "name": "플레어",
     "tier": "epic",
     "rangeType": "mid",
     "damageType": "magic",
@@ -6931,7 +6931,7 @@
   },
   {
     "id": "cyansword_hero",
-    "name": "청광 대검무사",
+    "name": "리베르",
     "tier": "legendary",
     "rangeType": "melee",
     "damageType": "physical",
@@ -7316,7 +7316,7 @@
   },
   {
     "id": "wolf_rubysword",
-    "name": "흑랑 루비여왕",
+    "name": "하디",
     "tier": "legendary",
     "rangeType": "mid",
     "damageType": "physical",
@@ -7701,7 +7701,7 @@
   },
   {
     "id": "gumiho_fire",
-    "name": "구미호 요화사",
+    "name": "아마츠키",
     "tier": "legendary",
     "rangeType": "ranged",
     "damageType": "magic",
@@ -8086,7 +8086,7 @@
   },
   {
     "id": "pink_flower",
-    "name": "연꽃몽마 디버퍼",
+    "name": "바르테스",
     "tier": "legendary",
     "rangeType": "mid",
     "damageType": "debuffer",
@@ -8471,7 +8471,7 @@
   },
   {
     "id": "necro_scythe",
-    "name": "사령 네크로맨서",
+    "name": "에피스티나",
     "tier": "legendary",
     "rangeType": "ranged",
     "damageType": "magic",
@@ -8856,7 +8856,7 @@
   },
   {
     "id": "blackwing_angel",
-    "name": "흑익 사신천사",
+    "name": "에리얼",
     "tier": "legendary",
     "rangeType": "mid",
     "damageType": "magic",
