@@ -1,4 +1,4 @@
-import { TILE_SIZE, slot, formationSlot, path, distance } from './arena.js'
+import { TILE_SIZE, PERSPECTIVE_Y, slot, formationSlot, path, distance, worldDistance } from './arena.js'
 
 export const ranks = ['일반', '희귀', '영웅', '전설']
 export const borders = ['#d2e3f1', '#62c5ff', '#d692ff', '#ffd452']
@@ -38,7 +38,7 @@ const abilities = {
   gumiho_fire: ['여우불 3발을 쏴 주변 적에게 화상을 입힌다.', 'fox_fireball', 'fox_fireball_large'],
   pink_flower: ['저주로 이동 속도를 낮추고 받는 피해를 높인다.', 'curse_butterfly', 'hex_curse_mark'],
   necro_scythe: ['거대한 해골 구슬로 적 무리를 폭격한다.', 'necro_skull_orb', 'necro_skull_large'],
-  blackwing_angel: ['체력이 24% 미만인 적에게 스킬 피해 2배.', 'violet_hex_slash']
+  blackwing_angel: ['체력이 30% 미만인 적에게 스킬 피해 2.2배.', 'violet_hex_slash']
 }
 const volleys = {pistol_girl:3, poncho_recon:4, kunoichi:5, hairpin_needle:5, gumiho_fire:3}
 const pick = list => list[Math.floor(Math.random() * list.length)]
@@ -49,11 +49,11 @@ export function prepare(data) {
   return data.map((d, i) => {
     const rank = ['common','rare','epic','legendary'].indexOf(d.tier)
     const delay = [1.34,1.28,1.58,1.42,1.26,1.5][i % 6]
-    const power = {melee:33, mid:26, ranged:20}[d.rangeType] * [1,1.87,3.6,6.9][rank]
-    const range = {sniper_elite:4.2, spear_veteran:2.4, gumiho_fire:3.8}[d.id]
-      || {melee:1.5, mid:2.25, ranged:3.45}[d.rangeType]
+    const power = {melee:32, mid:26, ranged:22}[d.rangeType] * [1,2.35,5.4,13.5][rank]
+    const range = {sniper_elite:4.40, spear_veteran:2.65, gumiho_fire:3.75}[d.id]
+      || {melee:1.60, mid:2.45, ranged:3.40}[d.rangeType]
     const [description, attack, skill = attack] = abilities[d.id]
-    const base = Math.round(power * delay * (d.damageType === 'debuffer' ? .68 : 1))
+    const base = Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
     return {...d, rank, range, delay, base, mpGain:18 + i * 3 % 8, description, attack, skill}
   })
 }
@@ -105,7 +105,7 @@ export class Match {
   refund(u) { return [10,22,48,105][u.def.rank] + u.stars * 60 }
   price(track) {
     const lv = this.levels[track]
-    return 40 + lv * 25 + lv * lv * 5
+    return 30 + lv * 20 + lv * lv * 3
   }
   upgrade(track) {
     const amount = this.price(track)
@@ -275,6 +275,9 @@ export class Match {
 
   next() {
     this.wave++
+    if (this.wave > 1) {
+      this.gold += 14 + this.wave * 3
+    }
     this.remaining = 14 + this.wave
     this.spawnCd = 0
     this.waveTime = 24
@@ -290,11 +293,11 @@ export class Match {
     const w = this.wave
     const poolIdx = (w * 2 + this.remaining * 3) % this.monsters.length
     const def = boss ? this.overlord : this.monsters[poolIdx]
-    const hp = Math.round(boss ? 5300 * 2.45 ** ((w - 5) / 5) : 185 * 1.192 ** (w - 1) * def.hpMult)
+    const hp = Math.round(boss ? 8600 * 2.85 ** ((w - 5) / 5) : 185 * 1.245 ** (w - 1) * def.hpMult)
     const baseTilesPerSec = 1.23 + Math.min(.22, w * .015)
     const speed = boss ? 118 : baseTilesPerSec * TILE_SIZE * def.speedMult
     const e = {def, boss, ...path(0), d:0, speed, hp, max:hp, state:'walk', age:Math.random(),
-      stun:0, slow:0, vuln:0, burn:0, curse:0, flash:0, joltX:0, joltY:0, roar:2.6, roarTiles:null}
+      stun:0, slow:0, vuln:0, burn:0, curse:0, flash:0, joltX:0, joltY:0, roar:3.2, roarTiles:null}
     this.enemies.push(e)
     if (this.enemies.length > 60) this.result = '몬스터 한도 초과'
     return e
@@ -315,8 +318,8 @@ export class Match {
     if (e.hp > 0) return
     u.kills++
     this.kills++
-    this.gold += e.boss ? 80 : 3
-    const gems = e.boss ? 4 : (this.kills % 15 === 0 || Math.random() < .026 ? 1 : 0)
+    this.gold += e.boss ? 100 : (this.wave >= 11 ? 5 : 4)
+    const gems = e.boss ? 5 : (this.kills % 12 === 0 || Math.random() < .035 ? 1 : 0)
     if (gems) {
       this.gems += gems
       this.effect('loot', e, '#68f9ff', 1.25, {text:'+' + gems})
@@ -326,7 +329,7 @@ export class Match {
     if (e.boss) {
       this.boss = null
       this.juice(45, 6)
-      this.notify('보스 처치!  +80 골드  +4 보석', '#ffe284', true)
+      this.notify('보스 처치!  +100 골드  +5 보석', '#ffe284', true)
     }
   }
   impact(u, target, skill, scale = 1) {
@@ -334,25 +337,29 @@ export class Match {
     const melee = d.rangeType === 'melee'
     const heavy = id === 'oni_brawler' || id === 'dopo_club'
     const pierce = ['sniper_elite', 'spear_veteran', 'hairpin_needle'].includes(id)
-    const radius = (skill ? 1.12 + d.rank * .31 : melee ? .77 : pierce ? .42 : 0) * TILE_SIZE
+    const extraSplash = skill && id === 'necro_scythe' ? 0.35 : 0
+    const radius = (skill ? 1.12 + d.rank * .31 + extraSplash : melee ? .77 : pierce ? .42 : 0) * TILE_SIZE
     const power = this.stats(u, skill).atk * scale * (skill ? 2.35 + .35 * d.rank : 1)
     const angle = Math.atan2(target.y - u.y, target.x - u.x)
     const fxKey = skill ? d.skill : d.attack
     if (fxKey.endsWith('_slash')) this.effect('sprite', target, null, .24, {key:fxKey, angle, size:skill ? 132 : 90})
     this.effect('sprite', target, null, .18, {key:'impact_sparks', angle, size:48})
     if (skill) this.effect('nova', target, borders[d.rank], .45, {size:radius})
-    const dx = target.x - u.x, dy = target.y - u.y
+    const dx = target.x - u.x, dy = (target.y - u.y) / PERSPECTIVE_Y
     const length = Math.hypot(dx, dy) || 1
     for (const e of this.enemies) {
       if (e.hp <= 0) continue
-      const inLine = pierce && skill && distance(u, e) < (d.range + 1) * TILE_SIZE
-        && (e.x - u.x) * dx + (e.y - u.y) * dy > 0
-        && Math.abs((e.x - u.x) * dy - (e.y - u.y) * dx) < length * 36
-      if (distance(target, e) > radius && !inLine) continue
+      const ex = e.x - u.x, ey = (e.y - u.y) / PERSPECTIVE_Y
+      const inLine = pierce && skill && worldDistance(u, e) < (d.range + 0.8) * TILE_SIZE
+        && ex * dx + ey * dy > 0
+        && Math.abs(ex * dy - ey * dx) < length * 38
+      if (worldDistance(target, e) > radius && !inLine) continue
       if (d.damageType === 'debuffer') {
-        const mult = (1 + .1 * this.levels.debuffer) * (skill ? 2 : 1)
-        e.slow = Math.min(.72, e.slow + .13 * mult)
-        e.vuln = Math.min(1.5, e.vuln + .18 * mult)
+        const mult = (1 + .1 * this.levels.debuffer) * (skill ? 2 : 1) * (id === 'pink_flower' ? 1.25 : 1)
+        const slowCap = id === 'pink_flower' ? .75 : .72
+        const vulnCap = id === 'pink_flower' ? 1.65 : 1.5
+        e.slow = Math.min(slowCap, e.slow + .13 * mult)
+        e.vuln = Math.min(vulnCap, e.vuln + .18 * mult)
         e.curse = 4
       }
       if (skill && id === 'monk_whip') {
@@ -368,8 +375,9 @@ export class Match {
         e.caster = u
         e.fireCd = .5
       }
-      const execute = skill && id === 'blackwing_angel' && e.hp < e.max * .24 ? 2 : 1
-      const crit = Math.random() < (id === 'katana_master' ? .34 : .12)
+      const execute = skill && id === 'blackwing_angel' && e.hp < e.max * .30 ? 2.2 : 1
+      const critChance = id === 'katana_master' ? .34 : id === 'sniper_elite' ? .20 : .12
+      const crit = Math.random() < critChance
       this.damage(u, e, power * (e === target || skill ? 1 : .62) * execute, crit, heavy || skill)
     }
   }
@@ -377,7 +385,7 @@ export class Match {
     let chosen = null
     const center = slot(u.index)
     for (const e of this.enemies) {
-      if (e.hp <= 0 || distance(center, e) > u.def.range * TILE_SIZE) continue
+      if (e.hp <= 0 || worldDistance(center, e) > u.def.range * TILE_SIZE) continue
       if (e.boss) return e
       if (!chosen || e.d > chosen.d) chosen = e
     }
@@ -395,7 +403,7 @@ export class Match {
     } else u.mp = Math.min(100, u.mp + d.mpGain)
     if (key.endsWith('_slash')) return this.impact(u, e, skill)
     const count = skill ? volleys[d.id] || 1 : 1
-    const targets = this.enemies.filter(a => a.hp > 0 && distance(slot(u.index), a) <= d.range * TILE_SIZE)
+    const targets = this.enemies.filter(a => a.hp > 0 && worldDistance(slot(u.index), a) <= d.range * TILE_SIZE)
     for (let i = 0; i < count; i++) {
       this.shots.push({x:u.x, y:u.y - 10, u, e:i ? targets[i % targets.length] || e : e,
         key:i ? d.attack : key, skill:skill && !i, delay:i * .08, volley:i > 0, age:0})
@@ -483,9 +491,9 @@ export class Match {
     }
     if (!e.boss) return
     e.roar -= dt
-    if (!e.roarTiles && e.roar <= 1.5) {
+    if (!e.roarTiles && e.roar <= 1.7) {
       const tiles = indices.filter(i => this.at(i))
-        .sort((a, b) => distance(e, slot(a)) - distance(e, slot(b))).slice(0, this.wave >= 10 ? 3 : 2)
+        .sort((a, b) => worldDistance(e, slot(a)) - worldDistance(e, slot(b))).slice(0, this.wave >= 10 ? 3 : 2)
       if (!tiles.length) {
         e.roar = 4
         return

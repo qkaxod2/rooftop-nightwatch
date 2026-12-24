@@ -1,4 +1,4 @@
-import { bakeWorld, ambient, slot, tileQuad, depthScale, path, PERIMETER, TILE_SIZE } from './arena.js'
+import { bakeWorld, ambient, slot, tileQuad, depthScale, path, PERIMETER, TILE_SIZE, PERSPECTIVE_Y } from './arena.js'
 import { stamp } from './icons.js'
 import { borders } from './simulation.js'
 
@@ -111,7 +111,7 @@ function quadBrackets(ctx, quad, color, inset = 6, armFrac = 0.24, thickness = 3
     ctx.stroke()
   }
 }
-function ring(ctx, pos, radius, color, phase = 0, step = 15, height = 0.60) {
+function ring(ctx, pos, radius, color, phase = 0, step = 15, height = PERSPECTIVE_Y) {
   const count = Math.ceil(tau * radius / step)
   for (let j = 0; j < count; j++) {
     const a = (phase + j) / count * tau
@@ -245,7 +245,7 @@ function fx(ctx, atlas, f) {
       break
     case 'nova':
       stamp(ctx, atlas, 'nova_burst_ring', x, y, Math.min(96, 24 + p * f.size * 0.65))
-      ring(ctx, f, f.size * p, color, 0, 12, 0.58)
+      ring(ctx, f, f.size * p, color, 0, 12, PERSPECTIVE_Y)
       break
     case 'loot':
       stamp(ctx, atlas, 'gem', x - 16, y - 54 - p * 38, 20)
@@ -368,7 +368,10 @@ export function renderer(board, image, atlas) {
     ambient(ctx, game.time)
 
     const selected = game.selectedTile, lead = game.at(selected)
-    if (lead) ring(ctx, slot(selected), lead.def.range * TILE_SIZE, 'rgba(124, 242, 255, 0.72)', game.time * 1.4, 18, 0.60)
+    if (lead) ring(ctx, slot(selected), lead.def.range * TILE_SIZE, 'rgba(124, 242, 255, 0.72)', game.time * 1.4, 18, PERSPECTIVE_Y)
+    if (drag && hover >= 0 && game.at(drag.from)) {
+      ring(ctx, slot(hover), game.at(drag.from).def.range * TILE_SIZE, 'rgba(140, 240, 255, 0.55)', game.time * 2.2, 22, PERSPECTIVE_Y)
+    }
 
     game.grid.forEach((s, i) => {
       if (!s.length || i === selected) return

@@ -98,6 +98,7 @@ function updateUnitDock(craftable) {
     put('atk', '-')
     put('dps', '-')
     put('type', '')
+    put('reach', '')
     put($('sell').querySelector('b'), 0)
     $('merge').disabled = true
     $('sell').disabled = true
@@ -111,6 +112,7 @@ function updateUnitDock(craftable) {
     dock.style.setProperty('--tier', borders[d.rank])
     put('name', d.name)
     put('type', types[d.damageType])
+    put('reach', ranges[d.rangeType] + ' ' + d.range.toFixed(1))
   }
   put('tier', ranks[d.rank] + (u.stars ? ' ★' + u.stars : ''))
   put('stack-badge', n === 3 ? 'x3' : n > 1 ? 'x' + n : '')

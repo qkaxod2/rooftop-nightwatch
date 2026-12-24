@@ -1,5 +1,6 @@
 export const STAGE_W = 1280, STAGE_H = 720
-export const GRID_COLS = 6, GRID_ROWS = 3, TILE_SIZE = 124
+export const GRID_COLS = 6, GRID_ROWS = 3, TILE_SIZE = 128
+export const PERSPECTIVE_Y = 0.68
 
 // Exact 1-point trapezoidal deck geometry measured from battlefield.png (1280x720)
 export const DECK_Y_TOP = 219, DECK_Y_BOT = 476
@@ -7,6 +8,7 @@ export const DECK_XL_TOP = 268, DECK_XR_TOP = 1008
 export const DECK_XL_BOT = 242, DECK_XR_BOT = 1032
 
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+export const worldDistance = (a, b) => Math.hypot(a.x - b.x, (a.y - b.y) / PERSPECTIVE_Y)
 
 export function deckPoint(colF, rowF) {
   const t = rowF / GRID_ROWS
