@@ -33,15 +33,15 @@ export const BONDS = [
     desc: '오티나 탄환에 C 35% 합산 · 오티나 2스킬마다 C 참격 (보관 시 C 스킬에 오티나 더블탭)' }
 ]
 export const RECIPES = [
-  ['cyansword_hero', 'dopo_club', 'katana_master', 'blonde_sword'],
-  ['wolf_rubysword', 'sniper_elite', 'spear_veteran', 'dagger_rider'],
-  ['gumiho_fire', 'rapier_flame', 'hairpin_needle', 'blonde_kunai'],
-  ['pink_flower', 'mint_butterfly', 'kunoichi', 'monk_whip'],
-  ['necro_scythe', 'redcoat_chain', 'poncho_recon', 'cloak_rifle'],
-  ['blackwing_angel', 'batwing_demon', 'oni_brawler', 'pistol_girl'],
-  ['whitewing_angel', 'blood_dress', 'spiral_brawler', 'suit_gunfu'],
-  ['hakama_iaido', 'furcoat_boss', 'scar_fighter', 'blonde_sword'],
-  ['garm_claw', 'batwing_demon', 'katana_master', 'dagger_rider']
+  ['cyansword_hero',  'batwing_demon',  'scar_fighter',   'blonde_sword'],
+  ['wolf_rubysword',  'redcoat_chain',  'spear_veteran',  'dagger_rider'],
+  ['gumiho_fire',     'rapier_flame',   'hairpin_needle', 'monk_whip'],
+  ['pink_flower',     'mint_butterfly', 'oni_brawler',    'monk_whip'],
+  ['necro_scythe',    'blood_dress',    'poncho_recon',   'pistol_girl'],
+  ['blackwing_angel', 'batwing_demon',  'oni_brawler',    'suit_gunfu'],
+  ['whitewing_angel', 'mint_butterfly', 'spiral_brawler', 'suit_gunfu'],
+  ['hakama_iaido',    'dopo_club',      'hairpin_needle', 'blonde_sword'],
+  ['garm_claw',       'furcoat_boss',   'spiral_brawler', 'dagger_rider']
 ].map(([id, ...ingredients]) => ({id, ingredients}))
 
 // Skill text and the atlas keys for normal attacks and powered attacks.
