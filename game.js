@@ -796,7 +796,7 @@ function switchCodexTab(tab) {
   $('cards').hidden = !isRecipes
   $('bonds-grid').hidden = !isBonds
   $('roster-grid').hidden = !isRoster
-  put('codex-hint', isRecipes ? '영웅 + 희귀 + 일반 · 각 1명 소모'
+  put('codex-hint', isRecipes ? '전설별 지정 재료 · 각 1명 소모 (전장·보관함 통합)'
     : isBonds ? '무장 합체 3종 & 전장 인연 시너지 6종'
     : `총 ${data.length}명의 영웅 명단 (무장→전설→일반)`)
   if (isRecipes) drawRecipes()

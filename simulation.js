@@ -33,15 +33,15 @@ export const BONDS = [
     desc: '오티나 탄환에 C 35% 합산 · 오티나 2스킬마다 C 참격 (보관 시 C 스킬에 오티나 더블탭)' }
 ]
 export const RECIPES = [
-  ['cyansword_hero',  'batwing_demon',  'scar_fighter',   'blonde_sword'],
-  ['wolf_rubysword',  'redcoat_chain',  'spear_veteran',  'dagger_rider'],
-  ['gumiho_fire',     'rapier_flame',   'hairpin_needle', 'monk_whip'],
-  ['pink_flower',     'mint_butterfly', 'oni_brawler',    'monk_whip'],
-  ['necro_scythe',    'blood_dress',    'poncho_recon',   'pistol_girl'],
-  ['blackwing_angel', 'batwing_demon',  'oni_brawler',    'suit_gunfu'],
-  ['whitewing_angel', 'mint_butterfly', 'spiral_brawler', 'suit_gunfu'],
-  ['hakama_iaido',    'dopo_club',      'hairpin_needle', 'blonde_sword'],
-  ['garm_claw',       'furcoat_boss',   'spiral_brawler', 'dagger_rider']
+  ['cyansword_hero',  'batwing_demon',  'blonde_sword',   'pistol_girl'],   // 영웅1·일반2 (클레이 패밀리·파트너)
+  ['wolf_rubysword',  'furcoat_boss',   'spear_veteran',  'dagger_rider'],  // 영웅1·희귀1·일반1 (진홍·야수·사냥꾼)
+  ['gumiho_fire',     'rapier_flame',   'hairpin_needle', 'oni_brawler'],   // 영웅1·희귀2 (화염·동양 비녀·도깨비)
+  ['pink_flower',     'mint_butterfly', 'oni_brawler',    'monk_whip'],     // 영웅1·희귀1·일반1 (나비·악마·가시채찍)
+  ['necro_scythe',    'dopo_club',      'redcoat_chain',  'poncho_recon'],  // 영웅2·희귀1 (저승사자·혈쇄·명계 헤카테)
+  ['blackwing_angel', 'batwing_demon',  'dopo_club',      'suit_gunfu'],    // 영웅2·일반1 (검은날개·저승사자·정장수트)
+  ['whitewing_angel', 'spiral_brawler', 'scar_fighter',   'suit_gunfu'],    // 희귀2·일반1 (하늘·빛·오라버퍼)
+  ['hakama_iaido',    'hairpin_needle', 'spear_veteran',  'blonde_sword'],  // 희귀2·일반1 (일본풍·무인·검술)
+  ['garm_claw',       'furcoat_boss',   'blood_dress',    'dagger_rider']   // 영웅2·일반1 (물리혈광·마법혈흔·사냥꾼)
 ].map(([id, ...ingredients]) => ({id, ingredients}))
 
 // Skill text and the atlas keys for normal attacks and powered attacks.
