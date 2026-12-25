@@ -83,7 +83,10 @@ export function prepare(data) {
     const [description, attack, skill = attack] = abilities[d.id]
     const base = Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
     const meta = SKILL_META[d.id] || { style: 'iaido_line', color: '#7cf2ff', core: '#ffffff', title: '스킬' }
-    return {...d, rank, range, delay, base, mpGain:18 + i * 3 % 8, description, attack, skill, meta}
+    const heavyStun = d.id === 'oni_brawler' || d.id === 'dopo_club'
+    const isStunner = d.rangeType === 'melee' || d.id === 'redcoat_chain'
+    const isDebuffer = d.damageType === 'debuffer' || d.id === 'monk_whip'
+    return {...d, rank, range, delay, base, mpGain:18 + i * 3 % 8, description, attack, skill, meta, heavyStun, isStunner, isDebuffer}
   })
 }
 
@@ -124,6 +127,8 @@ export class Match {
     this.time = this.wave = this.remaining = this.kills = 0
     this.boss = null
     this.endless = false
+    this.autoMerge = false
+    this.autoAwaken = false
     this.result = ''
     for (const [index, id] of [[7,'blonde_sword'], [7,'blonde_sword'], [3,'batwing_demon'],
       [10,'katana_master'], [13,'spear_veteran']]) this.place(this.byId[id], index, true)
@@ -279,6 +284,38 @@ export class Match {
     }
     this.align(from)
     this.align(to)
+  }
+
+  sweepAuto() {
+    let changed = false
+    for (let guard = 0; guard < 16; guard++) {
+      let did = false
+      if (this.autoAwaken) {
+        const legTiles = indices.filter(i => this.at(i)?.def.rank === 3)
+        outer: for (let a = 0; a < legTiles.length; a++) {
+          for (let b = a + 1; b < legTiles.length; b++) {
+            const ua = this.at(legTiles[a]), ub = this.at(legTiles[b])
+            if (ua && ub && ua.def.id === ub.def.id) {
+              const keep = ub.stars > ua.stars ? ub : ua
+              const donor = keep === ua ? ub : ua
+              this.awaken(keep, donor)
+              if (this.selectedTile === donor.index) this.selectedTile = keep.index
+              did = changed = true
+              break outer
+            }
+          }
+        }
+      }
+      if (!did && this.autoMerge) {
+        const fullIdx = this.grid.findIndex(s => s.length === 3 && s[0].def.rank < 3)
+        if (fullIdx >= 0) {
+          this.merge(fullIdx)
+          did = changed = true
+        }
+      }
+      if (!did) break
+    }
+    return changed
   }
 
   countById(id) {

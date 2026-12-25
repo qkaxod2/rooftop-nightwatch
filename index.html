@@ -100,6 +100,8 @@
       <div class="vdiv"></div>
       <span id="used" hidden>5</span>
       <div class="hud-group hud-controls">
+        <button id="auto-merge" class="auto-btn" aria-pressed="false" title="같은 유닛 3명 도달 시 자동 합성 (A)"><i aria-hidden="true"></i><span>자동합성</span></button>
+        <button id="auto-awaken" class="auto-btn" aria-pressed="false" title="같은 전설 2명 보유 시 자동 각성 (Z)"><i aria-hidden="true"></i><span>자동각성</span></button>
         <button id="speed" title="전투 속도 (F)"><b>x1</b></button>
         <button id="pause" title="일시 정지 (P)" aria-label="일시 정지"><i data-icon="pause"></i></button>
       </div>
@@ -115,6 +117,7 @@
             <span id="name">선택 없음</span>
             <span id="tier"></span>
             <span id="stack-badge"></span>
+            <span id="role-tags"></span>
           </div>
           <div class="unit-atk-row">ATK <strong id="atk">-</strong></div>
           <div class="unit-sub-row">

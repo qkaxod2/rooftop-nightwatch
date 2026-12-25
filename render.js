@@ -135,6 +135,28 @@ function badge(ctx, x, y, w, h, label, color, bg, border = color) {
   rect(ctx, x - w/2 + 2, y - h/2 + 2, w - 4, 2, border)
   text(ctx, label, x, y + 1, color, h > 20 ? 13 : 11)
 }
+function roleMark(ctx, x, y, kind) {
+  const rx = round(x), ry = round(y)
+  const border = kind === 'heavy' ? '#ff9b39' : kind === 'stun' ? '#ffd452' : '#c98aff'
+  const bg = kind === 'heavy' ? '#331a0a' : kind === 'stun' ? '#2c200b' : '#241436'
+  rect(ctx, rx, ry, 14, 14, ink)
+  rect(ctx, rx + 1, ry + 1, 12, 12, border)
+  rect(ctx, rx + 2, ry + 2, 10, 10, bg)
+  if (kind === 'debuff') {
+    // Crisp downward pixel chevron / hex mark (▼) in mint-violet
+    rect(ctx, rx + 3, ry + 4, 8, 2, '#5cf2b8')
+    rect(ctx, rx + 4, ry + 6, 6, 2, '#5cf2b8')
+    rect(ctx, rx + 6, ry + 8, 2, 2, '#e6fff5')
+  } else {
+    // Crisp pixel lightning bolt (⚡)
+    const fg = kind === 'heavy' ? '#ffe680' : '#ffd452'
+    rect(ctx, rx + 7, ry + 3, 3, 2, fg)
+    rect(ctx, rx + 5, ry + 5, 4, 2, fg)
+    rect(ctx, rx + 4, ry + 7, 5, 1, '#fff8d4')
+    rect(ctx, rx + 5, ry + 8, 3, 2, fg)
+    rect(ctx, rx + 4, ry + 10, 2, 2, fg)
+  }
+}
 function squadUI(ctx, game, stack, i) {
   const { x, y } = slot(i)
   const u = stack[0], n = stack.length
@@ -778,6 +800,19 @@ export function renderer(board, image, atlas) {
       if (craftableTiles.has(i)) {
         const q = tileQuad(i)
         text(ctx, '★', q[1].x - 14, q[1].y + 12, Math.floor(game.time * 4) % 2 ? '#fff2a6' : '#f8c957', 13)
+      }
+      // Crisp top-left Stun / Debuff role identification emblems
+      const leadDef = s[0].def
+      if (leadDef.isStunner || leadDef.isDebuffer) {
+        const q = tileQuad(i)
+        let mx = q[0].x + 7, my = q[0].y + 6
+        if (leadDef.isStunner) {
+          roleMark(ctx, mx, my, leadDef.heavyStun ? 'heavy' : 'stun')
+          mx += 16
+        }
+        if (leadDef.isDebuffer) {
+          roleMark(ctx, mx, my, 'debuff')
+        }
       }
     })
 

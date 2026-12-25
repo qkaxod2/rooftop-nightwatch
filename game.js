@@ -10,9 +10,17 @@ const titleItems = [...document.querySelectorAll('.title-item')]
 const tracks = { physical: 'phys', magic: 'magic', debuffer: 'debuff' }
 const keys = {
   Space: 'summon', KeyS: 'summon', KeyQ: 'lucky', KeyW: 'jackpot',
-  KeyR: 'recipes', KeyF: 'speed', KeyP: 'pause',
+  KeyR: 'recipes', KeyF: 'speed', KeyP: 'pause', KeyA: 'auto-merge', KeyZ: 'auto-awaken',
   Digit1: 'physical', Digit2: 'magic', Digit3: 'debuffer'
 }
+
+const AUTO_MERGE_KEY = 'usual_saviors_auto_merge'
+const AUTO_AWAKEN_KEY = 'usual_saviors_auto_awaken'
+let autoMerge = false, autoAwaken = false
+try {
+  autoMerge = localStorage.getItem(AUTO_MERGE_KEY) === '1'
+  autoAwaken = localStorage.getItem(AUTO_AWAKEN_KEY) === '1'
+} catch {}
 
 let data, monsters, heroById, houndDef, game, gfx
 let screen = 'title' // 'title' | 'deploying' | 'playing' | 'paused' | 'result'
@@ -37,6 +45,32 @@ function updateSoundUI() {
   const muted = sfx.isMuted()
   $('title-sound').setAttribute('aria-pressed', String(muted))
   put('sound-state', muted ? 'SOUND OFF' : 'SOUND ON')
+}
+
+function updateAutoUI() {
+  $('auto-merge').setAttribute('aria-pressed', String(autoMerge))
+  $('auto-awaken').setAttribute('aria-pressed', String(autoAwaken))
+  if (game) {
+    game.autoMerge = autoMerge
+    game.autoAwaken = autoAwaken
+  }
+}
+
+function runAutoSweep() {
+  if (!game) return false
+  game.autoMerge = autoMerge
+  game.autoAwaken = autoAwaken
+  const changed = game.sweepAuto()
+  if (changed) sfx.merge()
+  return changed
+}
+
+function roleBadgesHtml(d) {
+  let out = ''
+  if (d.heavyStun) out += '<span class="role-tag heavy">⚡강기절</span>'
+  else if (d.isStunner) out += '<span class="role-tag stun">⚡기절</span>'
+  if (d.isDebuffer) out += `<span class="role-tag debuff">${d.id === 'monk_whip' ? '▼둔화' : '▼디버프'}</span>`
+  return out
 }
 
 function setTitleIndex(idx, playSound = false) {
@@ -99,6 +133,7 @@ function updateUnitDock(craftable) {
     put('dps', '-')
     put('type', '')
     put('reach', '')
+    $('role-tags').innerHTML = ''
     put($('sell').querySelector('b'), 0)
     $('merge').disabled = true
     $('sell').disabled = true
@@ -113,6 +148,7 @@ function updateUnitDock(craftable) {
     put('name', d.name)
     put('type', types[d.damageType])
     put('reach', ranges[d.rangeType] + ' ' + d.range.toFixed(1))
+    $('role-tags').innerHTML = roleBadgesHtml(d)
   }
   put('tier', ranks[d.rank] + (u.stars ? ' ★' + u.stars : ''))
   put('stack-badge', n === 3 ? 'x3' : n > 1 ? 'x' + n : '')
@@ -241,6 +277,7 @@ function cancelDrag() {
 function craft(id) {
   if (game.craft(id)) {
     sfx.merge()
+    runAutoSweep()
     closeCodex()
     refresh()
   }
@@ -286,7 +323,7 @@ function drawRoster() {
     card.style.setProperty('--tier', borders[d.rank])
     card.innerHTML = `<canvas width="48" height="48"></canvas>
       <h3>${d.name}</h3>
-      <div class="r-meta">${ranks[d.rank]} · ${types[d.damageType]} · ${ranges[d.rangeType]}</div>
+      <div class="r-meta"><span>${ranks[d.rank]} · ${types[d.damageType]} · ${ranges[d.rangeType]}</span>${roleBadgesHtml(d)}</div>
       <p>${d.description}</p>`
     portrait(card.querySelector('canvas'), d)
     grid.append(card)
@@ -327,6 +364,7 @@ function initMatch() {
   clearTimeout(ultTimer)
   $('ult-cutin').hidden = true
   game = new Match(data, notify, monsters, triggerJuice, triggerUltCutin)
+  updateAutoUI()
   const initialTile = game.at(7) ? 7 : game.grid.findIndex(s => s.length > 0)
   select(initialTile)
   speed = 1
@@ -488,9 +526,26 @@ command('speed', () => {
   sfx.nav()
   speed = speed % 3 + 1
 })
+command('auto-merge', () => {
+  autoMerge = !autoMerge
+  try { localStorage.setItem(AUTO_MERGE_KEY, autoMerge ? '1' : '0') } catch {}
+  updateAutoUI()
+  sfx.nav()
+  if (autoMerge) runAutoSweep()
+})
+command('auto-awaken', () => {
+  autoAwaken = !autoAwaken
+  try { localStorage.setItem(AUTO_AWAKEN_KEY, autoAwaken ? '1' : '0') } catch {}
+  updateAutoUI()
+  sfx.nav()
+  if (autoAwaken) runAutoSweep()
+})
 command('merge', () => {
   const fused = game.merge()
-  if (fused) sfx.merge()
+  if (fused) {
+    sfx.merge()
+    runAutoSweep()
+  }
 })
 command('sell', () => {
   sfx.back()
@@ -507,7 +562,8 @@ command('summon', () => {
   const placed = game.summon(0)
   if (placed) {
     sfx.summon()
-    select(placed.index)
+    if (!runAutoSweep()) select(placed.index)
+    else if (!game.at(game.selectedTile)) select(game.grid.findIndex(s => s.length > 0))
   }
 })
 for (const [id, gems] of [['lucky', 2], ['jackpot', 5]]) {
@@ -515,7 +571,8 @@ for (const [id, gems] of [['lucky', 2], ['jackpot', 5]]) {
     const placed = game.summon(gems)
     if (placed) {
       sfx.summon()
-      select(placed.index)
+      if (!runAutoSweep()) select(placed.index)
+      else if (!game.at(game.selectedTile)) select(game.grid.findIndex(s => s.length > 0))
     }
     setGambleOpen(false)
   }, true)
@@ -597,18 +654,18 @@ board.onpointerup = e => {
   const now = performance.now(), unit = game.at(index)
   if (drag) {
     game.move(drag.from, index)
-    if (game.at(index)) select(index)
+    if (!runAutoSweep() && game.at(index)) select(index)
     cancelDrag()
   } else if (press.pill >= 0 && press.pill === mergeHit(game, x, y)) {
     select()
     const fused = game.merge(press.pill)
-    if (fused) { sfx.merge(); select(fused.index) }
+    if (fused) { sfx.merge(); runAutoSweep(); if (game.at(fused.index)) select(fused.index) }
     cancelDrag()
   } else if (index === press.index && unit) {
     const canDoubleFuse = game.grid[index].length === 3 || (unit.def.rank === 3 && game.partner(unit))
     if (unit === lastTap?.unit && now - lastTap.time < 380 && canDoubleFuse) {
       const fused = game.merge(index)
-      if (fused) { sfx.merge(); select(fused.index) }
+      if (fused) { sfx.merge(); runAutoSweep(); if (game.at(fused.index)) select(fused.index) }
       lastTap = null
     } else {
       select(index)

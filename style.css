@@ -340,8 +340,8 @@ kbd {
   border-bottom: 2px solid var(--ivory);
   display: flex;
   align-items: center;
-  padding: 0 16px;
-  gap: 14px;
+  padding: 0 14px;
+  gap: 10px;
 }
 
 .hud-group {
@@ -428,7 +428,7 @@ kbd {
 .threat-bar {
   position: relative;
   flex: 1;
-  max-width: 410px;
+  max-width: 330px;
   height: 22px;
   margin: 0 auto;
   background: #161522;
@@ -479,7 +479,38 @@ kbd {
 #gems { color: var(--ivory); }
 
 .hud-controls {
-  gap: 8px;
+  gap: 6px;
+}
+.auto-btn {
+  height: 26px;
+  padding: 0 8px;
+  gap: 5px;
+  font-size: 11px;
+  background: #0c0d16;
+  border: 2px solid #49506a;
+  color: var(--muted);
+}
+.auto-btn i {
+  width: 6px;
+  height: 6px;
+  background: #3a4058;
+  flex: none;
+}
+#auto-merge[aria-pressed="true"] {
+  border-color: var(--cyan);
+  color: var(--ivory);
+  background: #112430;
+}
+#auto-merge[aria-pressed="true"] i {
+  background: var(--cyan);
+}
+#auto-awaken[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: var(--ivory);
+  background: #2b2110;
+}
+#auto-awaken[aria-pressed="true"] i {
+  background: var(--gold);
 }
 #speed {
   width: 40px;
@@ -558,6 +589,21 @@ kbd {
 #name { color: var(--tier, var(--ivory)); }
 #tier { color: var(--tier, var(--muted)); font-size: 11px; }
 #stack-badge { color: var(--cyan); font-size: 11px; }
+#role-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.role-tag {
+  font-size: 10px;
+  line-height: 1;
+  padding: 2px 4px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.role-tag.stun { color: #ffd452; background: #2c200b; }
+.role-tag.heavy { color: #ff9b39; background: #331a0a; }
+.role-tag.debuff { color: #c98aff; background: #241436; }
 
 .unit-atk-row {
   font-size: 20px;
@@ -892,6 +938,10 @@ kbd {
   text-overflow: ellipsis;
 }
 .roster-card .r-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
   font-size: 11px;
   color: var(--cyan);
 }
