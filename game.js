@@ -195,14 +195,15 @@ function updateTracker() {
     const ownedList = r.ingredients.map(k => game.countById(k) > 0)
     const owned = ownedList.filter(Boolean).length
     const missingIdx = ownedList.indexOf(false)
-    const missingName = missingIdx >= 0 ? game.byId[r.ingredients[missingIdx]].name : ''
+    const missingId = missingIdx >= 0 ? r.ingredients[missingIdx] : ''
+    const missingName = missingId ? game.byId[missingId].name : ''
     const can = game.canCraft(r.id)
-    return { id: r.id, name: game.byId[r.id].name, owned, can, missingName }
+    return { id: r.id, name: game.byId[r.id].name, owned, can, missingId, missingName }
   }).filter(x => x.owned >= 2)
     .sort((a, b) => (b.can - a.can) || (b.owned - a.owned))
     .slice(0, 3)
 
-  const sig = items.map(x => `${x.id}:${x.owned}:${x.can ? 1 : 0}`).join('|')
+  const sig = items.map(x => `${x.id}:${x.owned}:${x.can ? 1 : 0}:${x.missingId}`).join('|')
   if (sig === lastTrackerSig) return
   lastTrackerSig = sig
   box.replaceChildren()
@@ -634,13 +635,16 @@ board.onpointerdown = e => {
   setGambleOpen(false)
   const p = pointer(e)
   board.setPointerCapture(e.pointerId)
-  press = { ...p, pill: mergeHit(game, p.x, p.y) }
+  press = { ...p, clientX: e.clientX, clientY: e.clientY, pill: mergeHit(game, p.x, p.y) }
 }
 board.onpointermove = e => {
   if (screen !== 'playing' || !game || !e.isPrimary) return
   const p = pointer(e)
   hover = p.index
-  if (press && game.at(press.index) && (drag || Math.hypot(press.x - p.x, press.y - p.y) > 7)) {
+  const moved = press && (e.pointerType === 'touch'
+    ? Math.hypot(press.clientX - e.clientX, press.clientY - e.clientY) > 8
+    : Math.hypot(press.x - p.x, press.y - p.y) > 7)
+  if (press && game.at(press.index) && (drag || moved)) {
     select()
     drag = { ...p, from: press.index }
   }

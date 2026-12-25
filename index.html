@@ -23,7 +23,9 @@
 </head>
 <body>
   <main id="stage" data-screen="title" inert>
-    <canvas id="board" width="1280" height="720" aria-label="옥상 6열 3행 방어 전장"></canvas>
+    <div id="battlefield">
+      <canvas id="board" width="1280" height="720" aria-label="옥상 6열 3행 방어 전장"></canvas>
+    </div>
 
     <!-- Neo-Noir Title Screen overlay (shares live animated rooftop behind it) -->
     <section id="title-screen" aria-label="타이틀 화면">
@@ -64,7 +66,8 @@
 
       <footer class="title-footer">
         <span>USUAL SAVIORS // 『야상척후』</span>
-        <span>↑↓ 선택 · ENTER 결정 · M 음소거</span>
+        <span class="keyboard-hint">↑↓ 선택 · ENTER 결정 · M 음소거</span>
+        <span class="touch-hint">메뉴를 터치하여 시작</span>
       </footer>
     </section>
 
@@ -160,22 +163,26 @@
       <div class="dock-upgrades">
         <button id="physical" class="sq-btn" title="물리 공격력 +20% (1)">
           <i data-icon="chevron_up"></i>
+          <span class="touch-upgrade-label">물리</span>
           <b id="phys-lv" class="micro">Lv.0</b>
           <span class="cost-tag"><b id="physical-cost">40</b>G</span>
         </button>
         <button id="magic" class="sq-btn" title="마법·스킬 +20% (2)">
           <i data-icon="crosshair"></i>
+          <span class="touch-upgrade-label">마법</span>
           <b id="magic-lv" class="micro">Lv.0</b>
           <span class="cost-tag"><b id="magic-cost">40</b>G</span>
         </button>
         <button id="debuffer" class="sq-btn" title="디버프·전체 공속 +10% (3)">
           <i data-icon="wrench"></i>
+          <span class="touch-upgrade-label">전술</span>
           <b id="debuff-lv" class="micro">Lv.0</b>
           <span class="cost-tag"><b id="debuffer-cost">40</b>G</span>
         </button>
         <div class="vdiv tall"></div>
         <button id="recipes" class="book-btn" title="도감 · 전설 조합식 (R)" aria-controls="recipe-drawer" aria-expanded="false">
           <i data-icon="book"></i>
+          <span class="touch-upgrade-label">도감</span>
           <b id="recipe-badge" hidden></b>
         </button>
       </div>

@@ -1110,3 +1110,262 @@ dialog#modal[open] {
   background: var(--ivory);
   color: var(--bg);
 }
+
+/* Mobile layouts use the original battle coordinates, but lay out touch HUD
+   elements in CSS pixels instead of scaling the whole 1280 × 720 stage. */
+#battlefield { position: absolute; inset: 0; }
+.touch-hint, .touch-upgrade-label { display: none; }
+
+@media (max-width: 900px), (max-height: 550px) and (pointer: coarse) {
+  body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right)
+      env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #stage {
+    width: 100%;
+    height: 100%;
+    transform: none;
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    background: linear-gradient(#08070e, #151826, #08070e);
+  }
+  #battlefield {
+    position: relative;
+    inset: auto;
+    grid-area: 3 / 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    container-type: size;
+  }
+  #board {
+    position: static;
+    width: min(112cqw, 177.7778cqh);
+    height: auto;
+    aspect-ratio: 16 / 9;
+    flex: none;
+  }
+  #stage[data-screen="title"] #battlefield,
+  #stage[data-screen="deploying"] #battlefield {
+    position: absolute;
+    inset: 0;
+  }
+  #stage[data-screen="title"] #board,
+  #stage[data-screen="deploying"] #board {
+    max-width: none;
+    max-height: none;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  #title-screen {
+    background: linear-gradient(90deg, #08070eaa, #08070e66);
+  }
+  .title-lockup {
+    left: 0; top: 50%; width: 100%;
+    transform: translateY(-50%);
+    padding: 16px 20px;
+    align-items: center;
+    text-align: center;
+  }
+  .title-eyebrow { font-size: 15px; letter-spacing: 3px; margin-bottom: 8px; }
+  .title-wordmark { font-size: clamp(38px, 12vw, 62px); margin-bottom: 12px; }
+  .title-divider { width: min(100%, 396px); }
+  .div-bar { width: auto; flex: 1; }
+  .title-sub { font-size: 10px; letter-spacing: 1px; margin-bottom: 20px; }
+  .title-menu { width: min(100%, 396px); gap: 6px; }
+  .title-item { height: 46px; text-align: left; background: #08070e88; }
+  .title-item .ko { font-size: 17px; }
+  .title-item .en { font-size: 11px; }
+  .title-footer { left: 10px; right: 10px; bottom: 10px; font-size: 9px; letter-spacing: 0; gap: 8px; }
+  .keyboard-hint { display: none; }
+  .touch-hint { display: inline; }
+
+  #top-hud {
+    position: relative;
+    grid-area: 1 / 1;
+    height: auto;
+    padding: 5px 6px;
+    gap: 4px;
+    display: grid;
+    grid-template-columns: minmax(50px, auto) minmax(56px, auto) minmax(0, 1fr);
+    align-items: center;
+  }
+  #top-hud > .vdiv, #bottom-dock .vdiv { display: none; }
+  .hud-group { min-width: 0; gap: 4px; }
+  .hud-wave { font-size: 11px; letter-spacing: 0; }
+  #wave { font-size: 16px; }
+  #limit { font-size: 10px; }
+  .hud-phase { justify-content: stretch; }
+  #timer-box { width: 100%; }
+  .timer-top { font-size: 10px; letter-spacing: 0; }
+  .timer-top i { --size: 11px; }
+  #timer-tag { font-size: 9px; }
+  #timer { font-size: 11px; }
+  #start { width: 100%; height: 34px; padding: 0 4px; font-size: 11px; }
+  .threat-bar { width: 100%; max-width: none; margin: 0; height: 26px; }
+  .threat-label { font-size: 10px; letter-spacing: 0; gap: 3px; }
+  .hud-wallet { justify-content: flex-start; font-size: 13px; }
+  .hud-wallet i { --size: 16px; }
+  .hud-controls { justify-content: space-between; gap: 3px; }
+  .auto-btn { flex: 1; min-width: 0; height: 38px; padding: 0 4px; font-size: 10px; gap: 3px; }
+  #speed, #pause { height: 38px; width: 36px; flex: none; font-size: 12px; }
+
+  #recipe-tracker {
+    position: relative;
+    grid-area: 2 / 1;
+    inset: auto;
+    width: 100%;
+    padding: 4px 6px;
+    flex-direction: row;
+    gap: 4px;
+    z-index: 11;
+  }
+  #recipe-tracker:empty { padding: 0; }
+  .tracker-pill {
+    flex: 1 1 0;
+    min-width: 0;
+    height: auto;
+    min-height: 40px;
+    padding: 3px 5px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+  }
+  .tracker-pill .t-name, .tracker-pill .t-info { white-space: normal; overflow-wrap: anywhere; }
+  .tracker-pill .t-info { margin-left: 0; font-size: 10px; }
+
+  #bottom-dock {
+    position: relative;
+    grid-area: 4 / 1;
+    height: auto;
+    padding: 6px;
+    gap: 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #unit-dock { width: 100%; gap: 5px; min-height: 54px; }
+  .portrait-wrap { width: 50px; height: 50px; }
+  #portrait { width: 46px; height: 46px; }
+  .unit-meta { min-width: 0; gap: 2px; }
+  .unit-name-row { flex-wrap: wrap; gap: 2px 4px; white-space: normal; font-size: 12px; }
+  .unit-atk-row { font-size: 15px; }
+  .unit-sub-row { flex-wrap: wrap; gap: 2px 5px; font-size: 10px; }
+  .role-tag { font-size: 9px; }
+  .unit-actions { gap: 4px; }
+  .sq-btn, .book-btn { width: 44px; height: 46px; flex: none; }
+  .sq-btn i { --size: 19px; }
+  .sq-btn .micro, .sq-btn .cost-tag { font-size: 10px; }
+  #craft-quick { min-width: 42px; height: 46px; padding: 0 4px; font-size: 10px; }
+  .dock-primary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  #summon, #gamble-toggle { width: 100%; height: 46px; padding: 0 5px; gap: 5px; }
+  #summon i, #gamble-toggle i { --size: 20px; }
+  .btn-main { font-size: 14px; letter-spacing: 0; }
+  .btn-cost { font-size: 11px; padding: 2px 3px; }
+  .dock-upgrades { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .dock-upgrades .sq-btn, .dock-upgrades .book-btn { width: 100%; height: 56px; }
+  .dock-upgrades .sq-btn i { display: none; }
+  .touch-upgrade-label { display: inline; font-size: 11px; color: var(--ivory); }
+  .book-btn { flex-direction: column; gap: 2px; }
+  .book-btn i { --size: 22px; }
+
+  #gamble-popover { bottom: 173px; right: 6px; left: auto; width: min(230px, calc(100% - 12px)); }
+  #gamble-popover button { height: 44px; }
+  #gamble-popover kbd { display: none; }
+  #shade { inset: 0; }
+  #recipe-drawer { inset: 8px; width: auto; max-height: none; padding: 8px; }
+  .codex-head { flex-wrap: wrap; gap: 5px; margin-bottom: 6px; padding-bottom: 6px; }
+  .codex-tabs { flex: 1 1 auto; gap: 3px; }
+  .tab-btn { font-size: 11px; height: 43px; padding: 0 6px; }
+  .tab-btn i { --size: 16px; }
+  .codex-head #close-recipes { height: 43px; padding: 0 6px; font-size: 11px; }
+  .codex-head span { order: 3; flex: 1 1 100%; font-size: 10px; margin: 0; }
+  #cards, #roster-grid { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-template-columns: 1fr; }
+  .recipe { height: auto; min-height: 130px; grid-template: auto auto auto / 48px minmax(0, 1fr) auto; padding: 6px; gap: 4px; }
+  .recipe button { height: 40px; padding: 0 5px; }
+  .recipe h3 { font-size: 13px; }
+  .recipe p { font-size: 11px; }
+  .chip { grid-template-columns: 26px minmax(0, 1fr); gap: 2px; padding: 2px; }
+  .chip canvas { width: 26px; height: 26px; }
+  .ingredients { gap: 3px; }
+  .roster-card { min-width: 0; }
+
+  #ult-cutin { top: 92px; left: 6px; max-width: calc(100% - 12px); gap: 5px; padding: 3px 6px; }
+  #ult-portrait { width: 36px; height: 36px; }
+  #ult-skill { font-size: 13px; letter-spacing: 0; }
+  #toast { bottom: 187px; font-size: 12px; max-width: calc(100% - 12px); white-space: normal; text-align: center; }
+  #banner { top: 88px; max-width: calc(100% - 12px); font-size: 15px; white-space: normal; text-align: center; }
+  dialog#modal[open] {
+    width: min(520px, calc(100vw - 24px)); max-height: calc(100svh - 24px);
+    overflow-y: auto; padding: 16px; transform: translate(-50%, -50%);
+  }
+  #heading { font-size: 19px; }
+  #message { font-size: 13px; }
+  .actions { flex-wrap: wrap; gap: 5px; }
+  .actions button { flex: 1 1 40%; height: 44px; font-size: 13px; }
+
+  @media (orientation: portrait) and (min-height: 720px) {
+    #stage[data-screen="playing"] #battlefield::before,
+    #stage[data-screen="playing"] #battlefield::after {
+      position: absolute;
+      left: 50%; transform: translateX(-50%);
+      color: var(--muted); font-size: 11px; letter-spacing: 1px;
+      white-space: nowrap; pointer-events: none;
+    }
+    #stage[data-screen="playing"] #battlefield::before {
+      top: max(10px, calc(50% - 34cqw));
+      content: "ROOFTOP // CONTAINMENT";
+    }
+    #stage[data-screen="playing"] #battlefield::after {
+      bottom: max(10px, calc(50% - 35cqw));
+      content: "탭 선택 · 드래그 이동 · 두 번 탭 합성";
+    }
+    #unit-dock { min-height: 70px; gap: 8px; }
+    .portrait-wrap { width: 64px; height: 64px; }
+    #portrait { width: 60px; height: 60px; }
+    .unit-name-row { font-size: 13px; }
+    .unit-atk-row { font-size: 18px; }
+    #summon, #gamble-toggle { height: 54px; }
+    .btn-main { font-size: 16px; }
+    .dock-upgrades .sq-btn, .dock-upgrades .book-btn { height: 64px; }
+    .touch-upgrade-label { font-size: 13px; }
+    #gamble-popover { bottom: 209px; }
+    #toast { bottom: 223px; }
+  }
+  @media (orientation: landscape) {
+    #stage { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(220px, 30%); }
+    #top-hud {
+      grid-column: 1 / -1;
+      grid-template-columns: auto minmax(70px, 110px) minmax(50px, 1fr) auto auto auto;
+    }
+    .hud-controls { gap: 4px; }
+    .auto-btn { min-width: 62px; }
+    #battlefield { grid-area: 3 / 1; }
+    #board { width: min(100cqw, 177.7778cqh); }
+    #recipe-tracker { grid-area: 2 / 1; }
+    #bottom-dock { grid-area: 2 / 2 / 4 / 3; align-content: center; border-top: 0; border-left: 2px solid var(--ivory); }
+    #unit-dock { flex-wrap: wrap; }
+    .unit-actions { width: 100%; }
+    .unit-actions .sq-btn { flex: 1; }
+    #craft-quick { flex: 1; }
+    .btn-main { font-size: 12px; }
+    #summon, #gamble-toggle { gap: 3px; padding: 0 3px; }
+    #summon i, #gamble-toggle i { --size: 16px; }
+    .btn-cost { font-size: 10px; padding: 2px; }
+    #gamble-popover { bottom: 8px; right: calc(30% + 5px); }
+    #cards, #roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #ult-cutin, #banner { top: 90px; }
+    #toast { bottom: 12px; left: 35%; }
+    .title-lockup { align-items: flex-start; text-align: left; width: min(52%, 450px); left: auto; right: 12px; padding: 6px; }
+    .title-menu { gap: 3px; }
+    .title-item { height: 34px; }
+    .title-wordmark { font-size: clamp(30px, 6vw, 47px); margin-bottom: 5px; }
+    .title-eyebrow { margin-bottom: 4px; font-size: 12px; }
+    .title-sub { margin-bottom: 6px; font-size: 9px; }
+    .title-divider { margin-bottom: 4px; }
+  }
+}
