@@ -1,7 +1,8 @@
 import { TILE_SIZE, PERSPECTIVE_Y, clampToDeck, memberOffset, roamSpawnPos, path, distance, worldDistance } from './arena.js'
 
 export const AURA_RADIUS = { suit_gunfu: 1.55, whitewing_angel: 1.95 }
-export const ROAM_SPEED = { melee: 220, mid: 180, ranged: 145 }
+export const ROAM_SPEED = { melee: 225, mid: 195, ranged: 165 }
+export const FINAL_WAVE = 60
 
 export const ranks = ['일반', '희귀', '영웅', '전설', '무장']
 export const borders = ['#d2e3f1', '#62c5ff', '#d692ff', '#ffd452', '#ff3d7f']
@@ -10,7 +11,7 @@ export const ranges = {melee:'근거리', mid:'중거리', ranged:'원거리'}
 export const REROLL_COST = 3
 export const PICK_COST = 50
 export function bossTickets(wave) {
-  return wave <= 10 ? 1 : wave <= 15 ? 2 : wave <= 25 ? 3 : wave <= 35 ? 4 : 5
+  return wave <= 10 ? 1 : wave <= 15 ? 2 : wave <= 25 ? 3 : wave <= 35 ? 4 : wave <= 45 ? 5 : 6
 }
 export const ARMED_FUSIONS = [
   { id: 'armed_soratetsu', parts: [['katana_master', 3], ['hakama_iaido', 1]], gold: 0, gems: 0, inheritFrom: 'hakama_iaido', title: '신기합일' },
@@ -65,10 +66,10 @@ const abilities = {
   rapier_flame: ['화염을 터뜨려 3초간 화상을 입힌다.', 'hellfire_fireball'],
   cyansword_hero: ['청광 참격으로 적 무리를 기절시킨다.', 'cyan_slash'],
   wolf_rubysword: ['루비 폭풍으로 넓은 범위를 벤다.', 'crimson_slash'],
-  gumiho_fire: ['여우불 3발을 쏴 주변 적에게 화상을 입힌다.', 'fox_fireball', 'fox_fireball_large'],
+  gumiho_fire: ['평타 소형 폭발 · 스킬 여우불 3발로 화상 폭격.', 'fox_fireball', 'fox_fireball_large'],
   pink_flower: ['저주로 이동 속도를 낮추고 받는 피해를 높인다.', 'curse_butterfly', 'hex_curse_mark'],
-  necro_scythe: ['거대한 해골 구슬로 적 무리를 폭격한다.', 'necro_skull_orb', 'necro_skull_large'],
-  blackwing_angel: ['체력이 30% 미만인 적에게 스킬 피해 2.2배.', 'violet_hex_slash'],
+  necro_scythe: ['평타 폭발 · 스킬 중심부 1.28배 거대 해골 폭격.', 'necro_skull_orb', 'necro_skull_large'],
+  blackwing_angel: ['평타 참격 · 체력 35% 미만 처형 2.2배 · 보스 스킬 +20%.', 'violet_hex_slash'],
   suit_gunfu: ['주변 반경 아군 공속 +10/16/24%. 스킬 시 3초 +15%.', 'sniper_bullet'],
   scar_fighter: ['전방 직선 2.4타일을 관통하는 빛펀치로 기절시킨다.', 'golden_slash'],
   spiral_brawler: ['낙뢰를 내려 주변 적을 오래 강기절시킨다.', 'cyan_slash'],
@@ -128,7 +129,7 @@ export function prepare(data) {
   return data.map((d, i) => {
     const rank = ['common','rare','epic','legendary','armed'].indexOf(d.tier)
     const delay = [1.34,1.28,1.58,1.42,1.26,1.5][i % 6]
-    const power = {melee:33, mid:28, ranged:23}[d.rangeType] * [1,2.35,5.4,13.5,22.5][rank]
+    const power = {melee:31, mid:29, ranged:27}[d.rangeType] * [1,2.35,5.4,13.5,22.5][rank]
     const range = {sniper_elite:4.20, spear_veteran:2.55, gumiho_fire:3.55,
       whitewing_angel:3.30, cyansword_hero:1.90, wolf_rubysword:2.55, hakama_iaido:2.55,
       blood_dress:2.60, spiral_brawler:2.25, furcoat_boss:1.75, scar_fighter:1.75,
@@ -136,7 +137,7 @@ export function prepare(data) {
       || {melee:1.65, mid:2.35, ranged:3.25}[d.rangeType]
     const [description, attack, skill = attack] = abilities[d.id]
     const base = d.id === 'garm_claw'
-      ? Math.round(23 * 13.5 * delay)
+      ? Math.round(27 * 13.5 * delay)
       : Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
     const meta = SKILL_META[d.id] || { style: 'iaido_line', color: '#7cf2ff', core: '#ffffff', title: '스킬' }
     const heavyStun = d.id === 'oni_brawler' || d.id === 'dopo_club' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu'
@@ -148,7 +149,8 @@ export function prepare(data) {
     const isHybrid = d.damageType === 'hybrid'
     const isArmed = rank === 4
     const baseMp = d.rangeType === 'melee' ? 21 : d.rangeType === 'mid' ? 19 : 18
-    return {...d, rank, range, delay, base, mpGain:baseMp + i * 3 % 7, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, isHybrid, isArmed}
+    const mpBonus = d.id === 'necro_scythe' ? 2 : 0
+    return {...d, rank, range, delay, base, mpGain:baseMp + (i * 3 % 7) + mpBonus, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, isHybrid, isArmed}
   })
 }
 
@@ -728,10 +730,12 @@ export class Match {
     const baseMult = type === 'hybrid'
       ? 1 + 0.15 * (this.levels.physical + this.levels.magic)
       : 1 + (type === 'debuffer' ? .15 : .2) * this.levels[type]
-    const trackSkillLv = type === 'hybrid'
-      ? 0.65 * (this.levels.physical + this.levels.magic)
-      : type === 'physical' ? 0.85 * this.levels.physical : this.levels.magic
-    const skillAmp = skill ? (1 + .12 * trackSkillLv) * (1 + .25 * u.stars) : 1
+    const skillAmp = skill
+      ? (type === 'magic' ? (1 + 0.145 * this.levels.magic)
+        : type === 'hybrid' ? (1 + 0.08 * (this.levels.physical + this.levels.magic))
+        : type === 'physical' ? (1 + 0.102 * this.levels.physical)
+        : (1 + 0.12 * this.levels.debuffer)) * (1 + .25 * u.stars)
+      : 1
     const atk = Math.round(u.def.base * baseMult * skillAmp * (1 + 1.20 * u.stars) * buffs.atkMult * selfAtk * bondAtk)
     const interval = u.def.delay / (1 + .1 * this.levels.debuffer + .15 * u.stars + buffs.spdAdd + selfSpd + bondSpd)
     return {atk, interval, dps:Math.round(atk / interval)}
@@ -1026,9 +1030,9 @@ export class Match {
   next() {
     this.wave++
     if (this.wave > 1) {
-      this.gold += 18 + Math.round(this.wave * 3.5)
+      this.gold += 18 + Math.round(this.wave * 3.8)
     }
-    this.remaining = 14 + this.wave
+    this.remaining = 14 + Math.min(20, this.wave) + Math.floor(Math.max(0, this.wave - 20) / 2)
     this.spawnCd = 0
     this.waveTime = 24
     if (this.wave % 5 === 0) {
@@ -1043,7 +1047,14 @@ export class Match {
     const w = this.wave
     const poolIdx = (w * 2 + this.remaining * 3) % this.monsters.length
     const def = boss ? this.overlord : this.monsters[poolIdx]
-    const hp = Math.round(boss ? 8600 * 2.85 ** ((w - 5) / 5) : 185 * 1.245 ** (w - 1) * def.hpMult)
+    const rawHp = boss
+      ? (w <= 20 ? 8600 * 2.85 ** ((w - 5) / 5)
+        : w <= 40 ? 199082 * 2.42 ** ((w - 20) / 5)
+        : 199082 * (2.42 ** 4) * 2.08 ** ((w - 40) / 5))
+      : (w <= 20 ? 185 * 1.245 ** (w - 1)
+        : w <= 40 ? 11896 * 1.185 ** (w - 20)
+        : 11896 * (1.185 ** 20) * 1.135 ** (w - 40)) * def.hpMult
+    const hp = Math.round(rawHp)
     const baseTilesPerSec = 1.23 + Math.min(.22, w * .015)
     const speed = boss ? 118 : baseTilesPerSec * TILE_SIZE * def.speedMult
     const e = {def, boss, ...path(0), d:0, speed, hp, max:hp, state:'walk', age:Math.random(),
@@ -1052,10 +1063,11 @@ export class Match {
     if (this.enemies.length > 60) this.result = '몬스터 한도 초과'
     return e
   }
-  damage(u, e, amount, crit = false, heavy = false) {
+  damage(u, e, amount, crit = false, heavy = false, isSkill = false) {
     if (e.hp <= 0) return
     const isPhys = u.def.damageType === 'physical' || u.def.damageType === 'hybrid'
-    const critMult = 1.8 + (isPhys ? 0.045 * this.levels.physical : 0)
+    const isMagSkill = isSkill && u.def.damageType === 'magic'
+    const critMult = 1.8 + (isPhys ? 0.045 * this.levels.physical : isMagSkill ? 0.025 * this.levels.magic : 0)
     const n = Math.round(amount * (1 + e.vuln) * (crit ? critMult : 1))
     e.hp -= n
     e.flash = .065
@@ -1070,10 +1082,12 @@ export class Match {
     if (e.hp > 0) return
     u.kills++
     this.kills++
-    const bossGold = 120 + (this.wave >= 25 ? (this.wave - 20) * 4 : 0)
-    const mobGold = this.wave >= 21 ? 6 + Math.min(3, Math.floor((this.wave - 21) / 10)) : (this.wave >= 11 ? 5 : 4)
+    const bossGold = 120 + (this.wave >= 25 ? (this.wave - 20) * 5 : 0)
+    const mobGold = this.wave >= 41 ? 8 + Math.min(2, Math.floor((this.wave - 41) / 10))
+      : this.wave >= 21 ? 6 + Math.floor((this.wave - 21) / 10)
+      : (this.wave >= 11 ? 5 : 4)
     this.gold += e.boss ? bossGold : mobGold
-    const gems = e.boss ? (this.wave >= 25 ? 7 : 5) : (this.kills % 12 === 0 || Math.random() < .035 ? 1 : 0)
+    const gems = e.boss ? (this.wave >= 45 ? 9 : this.wave >= 25 ? 7 : 5) : (this.kills % 12 === 0 || Math.random() < .035 ? 1 : 0)
     if (gems) {
       this.gems += gems
       this.effect('loot', e, '#68f9ff', 1.25, {text:'+' + gems})
@@ -1095,8 +1109,10 @@ export class Match {
     const pierce = ['sniper_elite', 'spear_veteran', 'hairpin_needle', 'scar_fighter', 'armed_rin'].includes(id)
     const extraSplash = skill && id === 'necro_scythe' ? 0.35 : 0
     const starAoEMult = skill ? 1 + .15 * u.stars : 1
+    const magBasicSplash = id === 'necro_scythe' ? .78 : id === 'blackwing_angel' ? .80
+      : ['gumiho_fire', 'rapier_flame', 'spiral_brawler'].includes(id) ? .65 : 0
     let radius = (skill ? (1.12 + Math.min(3.5, d.rank) * .31 + extraSplash) * starAoEMult
-      : melee ? .92 : id === 'armed_rin' ? .85 : id === 'garm_claw' && u.selfBuff > 0 ? .85 : pierce ? .45 : 0) * TILE_SIZE
+      : melee ? .92 : magBasicSplash ? magBasicSplash : id === 'armed_rin' ? .85 : id === 'garm_claw' && u.selfBuff > 0 ? .85 : pierce ? .45 : 0) * TILE_SIZE
     if (skill && id === 'hakama_iaido') radius *= 0.52
     if (skill && id === 'armed_soratetsu') radius *= 0.78
     const power = this.stats(u, skill).atk * scale * (skill ? 2.35 + .35 * Math.min(4, d.rank) : 1)
@@ -1184,23 +1200,26 @@ export class Match {
         e.caster = u
         e.fireCd = .5
       }
-      const isExecute = skill && id === 'blackwing_angel' && e.hp < e.max * .30
-      const execute = isExecute ? 2.2 : 1
+      const isExecute = skill && id === 'blackwing_angel' && e.hp < e.max * .35
+      const execute = isExecute ? 2.2 : (skill && id === 'blackwing_angel' && e.boss ? 1.2 : 1)
       if (isExecute && e.hp > 0) this.effect('execute_mark', e, '#f5476c', .58)
       const physCritBonus = (d.damageType === 'physical' || d.damageType === 'hybrid')
         ? Math.min(0.24, 0.012 * this.levels.physical) : 0
+      const magSkillCritBonus = (skill && d.damageType === 'magic')
+        ? Math.min(0.16, 0.008 * this.levels.magic) : 0
       const baseCrit = id === 'armed_soratetsu' ? (skill ? 1.0 : .45)
         : id === 'hakama_iaido' ? (skill ? 1.0 : .38)
         : id === 'garm_claw' ? (u.selfBuff > 0 ? .37 : .15)
         : id === 'katana_master' ? .34 : id === 'armed_rin' ? .28 : id === 'armed_wilson' ? .26 : id === 'sniper_elite' ? .20
         : (u.selfBuff > 0 ? .32 : .12)
-      const critChance = Math.min(1.0, baseCrit + lineageCrit + physCritBonus)
+      const critChance = Math.min(1.0, baseCrit + lineageCrit + physCritBonus + magSkillCritBonus)
       const crit = Math.random() < critChance
+      const necroCenter = (skill && id === 'necro_scythe' && e === target) ? 1.28 : 1.0
       const bossMult = (skill && id === 'armed_soratetsu' && e.boss) ? 2.4
         : (skill && id === 'hakama_iaido' && e.boss) ? 2.0 : 1.0
       const vampMult = vampBond ? ((e.vuln > 0 || e.stun > 0) ? 1.35 : (eleOnBench ? 1.20 : 1.0)) : 1.0
-      const hitDmg = power * (e === target || skill ? 1 : .62) * execute * bossMult * vampMult
-      this.damage(u, e, hitDmg, crit, heavy || skill)
+      const hitDmg = power * (e === target || skill ? 1 : .62) * execute * bossMult * vampMult * necroCenter
+      this.damage(u, e, hitDmg, crit, heavy || skill, skill)
       if (pactBond && (e.vuln > 0 || e.slow > 0) && e.hp > 0) {
         if (e === target) this.effect('blood_detonate', e, '#ff2f5e', .34, {core: '#ffe0f1'})
         this.damage(u, e, hitDmg * 0.25, false, false)
@@ -1362,7 +1381,7 @@ export class Match {
           const splashed = new Set()
           for (const m of marked) {
             const stacks = m.bloodMark
-            const dmg = baseAtk * [0, 0.90, 1.25, 1.60][stacks] * (2.35 + .35 * d.rank)
+            const dmg = baseAtk * [0, 0.98, 1.35, 1.72][stacks] * (2.35 + .35 * d.rank)
             this.effect('blood_detonate', m, d.meta.color, .52, {size: 0.85 * TILE_SIZE, core: d.meta.core})
             m.slow = Math.max(m.slow, .35)
             m.vuln = Math.min(1.5, m.vuln + .28)
@@ -1391,7 +1410,9 @@ export class Match {
         if (this.units.some(x => x.def.id === 'furcoat_boss' && x.selfBuff > 0)) bonusMp = 6
         else if (this.bench.some(q => q?.def.id === 'furcoat_boss')) bonusMp = 4
       }
-      u.mp = Math.min(100, u.mp + (d.mpGain + 5 * u.stars + bonusMp) * buffs.mpMult)
+      const arcaneMp = d.damageType === 'magic' ? Math.min(9, 0.35 * this.levels.magic)
+        : d.damageType === 'hybrid' ? Math.min(4.5, 0.18 * this.levels.magic) : 0
+      u.mp = Math.min(100, u.mp + (d.mpGain + 5 * u.stars + bonusMp + arcaneMp) * buffs.mpMult)
     }
     if (key.endsWith('_slash')) return this.impact(u, e, skill)
     const count = skill ? volleys[d.id] || 1 : 1
@@ -1584,7 +1605,7 @@ export class Match {
       e.burn -= dt
       if ((e.fireCd -= dt) <= 0) {
         e.fireCd = .5
-        this.damage(e.caster, e, this.stats(e.caster, true).atk * .25)
+        this.damage(e.caster, e, this.stats(e.caster, true).atk * .30)
       }
       if (e.hp <= 0) return
     }
@@ -1654,7 +1675,7 @@ export class Match {
       if (this.remaining && (this.spawnCd -= dt) <= 0) {
         this.spawn()
         this.remaining--
-        this.spawnCd = 17 / (14 + this.wave)
+        this.spawnCd = 17 / (14 + Math.min(20, this.wave) + Math.floor(Math.max(0, this.wave - 20) / 2))
         if (this.result) return
       }
     }
@@ -1664,7 +1685,7 @@ export class Match {
     for (const e of this.enemies) if (e.hp > 0) this.monster(e, dt)
     this.enemies = this.enemies.filter(e => e.hp > 0)
     if (!this.wave || this.remaining || this.boss) return
-    if (!this.endless && this.wave === 20) {
+    if (!this.endless && this.wave === FINAL_WAVE) {
       if (!this.enemies.length) this.result = 'victory'
       return
     }

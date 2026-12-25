@@ -1,5 +1,5 @@
 import { STAGE_W, STAGE_H } from './arena.js'
-import { Match, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
+import { Match, FINAL_WAVE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
 import { icons } from './icons.js'
 import { loadImage, loadAtlas, renderer, portrait } from './render.js'
 import { sfx } from './audio.js'
@@ -597,7 +597,7 @@ function refresh() {
   put('used', game.units.length)
   put('cost', game.cost)
   put('wave', String(game.wave || 1).padStart(2, '0'))
-  put('limit', game.endless ? '/∞' : '/20')
+  put('limit', game.endless ? '/∞' : '/' + FINAL_WAVE)
   put('count', count)
   const fill = $('fill')
   fill.style.width = Math.min(100, count / 60 * 100) + '%'
@@ -607,7 +607,7 @@ function refresh() {
   const timerBox = $('timer-box')
   timerBox.hidden = !game.wave
   if (game.wave) {
-    const isFinal = !game.boss && !game.endless && game.wave === 20
+    const isFinal = !game.boss && !game.endless && game.wave === FINAL_WAVE
     const totalSec = game.boss ? 45 : 24
     const leftSec = Math.max(0, game.boss ? game.bossTime : game.waveTime)
     const sec = Math.ceil(leftSec)
@@ -898,7 +898,7 @@ function finish() {
     setScreen('playing')
     game.next()
   }])
-  show(won ? '방어 성공!' : '방어 실패', (won ? '20 웨이브를 모두 막았습니다!' : game.result)
+  show(won ? '방어 성공!' : '방어 실패', (won ? FINAL_WAVE + ' 웨이브를 모두 막았습니다!' : game.result)
     + '<p>WAVE ' + game.wave + ' · 처치 ' + game.kills + '</p>', options, 'result')
 }
 
@@ -907,9 +907,9 @@ function help(fromScreen = 'paused') {
   const backAction = fromScreen === 'title'
     ? () => { sfx.back(); setScreen('title') }
     : () => pause()
-  show('게임 방법', `<p><b>20 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 보스 포효 원형 경고(붉은 원)가 뜨면 분대를 드래그해 피하세요. 맞으면 1.6초간 기절합니다.</p>
+  show('게임 방법', `<p><b>60 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 보스 포효 원형 경고(붉은 원)가 뜨면 분대를 드래그해 피하세요. 맞으면 1.6초간 기절합니다.</p>
     <p><b>자율 이동 · 무제한 보관함 · 일괄보관</b><br>출격 분대와 보관함 모두 인원 제한이 없습니다. 하단 보관함은 등급별·캐릭터별로 자동 정리되며, [일괄보관]과 [펼치기(B)]로 등급별 대량 보관/출격이 가능합니다. 보관함 유닛도 조합식·무장 합체·인연 시너지가 100% 유지되며 자동 합성에서 보호됩니다.</p>
-    <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>1성 구매(E): 50G 또는 보스 처치 시 층별 무료 티켓(1~5장)</p>
+    <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>1성 구매(E): 50G 또는 보스 처치 시 층별 무료 티켓(1~6장)</p>
     <p>Space 소환　Q / W 도박　E 1성 구매　B 보관함<br>1 / 2 / 3 강화　R 조합식　F 속도　P 정지　M 음소거</p>`,
     [[backLabel, backAction]], fromScreen)
 }

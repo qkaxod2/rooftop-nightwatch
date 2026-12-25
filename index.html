@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#08070e">
   <title>Usual Saviors // 『야상척후』</title>
-  <meta name="description" content="비 내리는 옥상, 끝없이 몰려오는 그림자. 영웅을 소환하고 합성하여 20개의 웨이브를 방어하는 네오 느와르 32비트 픽셀 랜덤 타워 디펜스.">
+  <meta name="description" content="비 내리는 옥상, 끝없이 몰려오는 그림자. 영웅을 소환하고 합성하여 60개의 웨이브를 방어하는 네오 느와르 32비트 픽셀 랜덤 타워 디펜스.">
   <link rel="canonical" href="https://qkaxod2.github.io/rooftop-nightwatch/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Usual Saviors // 『야상척후』">
   <meta property="og:title" content="Usual Saviors // 『야상척후』">
-  <meta property="og:description" content="비 내리는 옥상, 끝없이 몰려오는 그림자. 영웅을 소환하고 합성하여 20개의 웨이브를 방어하세요.">
+  <meta property="og:description" content="비 내리는 옥상, 끝없이 몰려오는 그림자. 영웅을 소환하고 합성하여 60개의 웨이브를 방어하세요.">
   <meta property="og:url" content="https://qkaxod2.github.io/rooftop-nightwatch/">
   <meta property="og:image" content="https://qkaxod2.github.io/rooftop-nightwatch/assets/world/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
@@ -24,7 +24,7 @@
 <body>
   <main id="stage" data-screen="title" inert>
     <div id="battlefield">
-      <canvas id="board" width="1280" height="720" aria-label="옥상 6열 3행 방어 전장"></canvas>
+      <canvas id="board" width="1280" height="720" aria-label="비 내리는 옥상 자율 방어 전장"></canvas>
     </div>
 
     <!-- Neo-Noir Title Screen overlay (shares live animated rooftop behind it) -->
@@ -73,7 +73,7 @@
 
     <header id="top-hud">
       <div class="hud-group hud-wave">
-        <span>WAVE</span><strong id="wave">01</strong><span id="limit">/20</span>
+        <span>WAVE</span><strong id="wave">01</strong><span id="limit">/60</span>
       </div>
       <div class="vdiv"></div>
       <div class="hud-group hud-phase">
@@ -180,7 +180,7 @@
           <b id="phys-lv" class="micro">Lv.0</b>
           <span class="cost-tag"><b id="physical-cost">40</b>G</span>
         </button>
-        <button id="magic" class="sq-btn" title="마법·스킬 +20% (2)">
+        <button id="magic" class="sq-btn" title="마법·스킬 대폭 강화 · MP 충전 · 스킬 치명타 증가 (2)">
           <i data-icon="crosshair"></i>
           <span class="touch-upgrade-label">마법</span>
           <b id="magic-lv" class="micro">Lv.0</b>
