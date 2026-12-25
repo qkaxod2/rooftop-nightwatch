@@ -1,15 +1,15 @@
 import { STAGE_W, STAGE_H, tileAt } from './arena.js'
-import { Match, RECIPES, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
+import { Match, RECIPES, REROLL_COST, PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
 import { icons } from './icons.js'
 import { loadImage, loadAtlas, renderer, portrait, mergeHit } from './render.js'
 import { sfx } from './audio.js'
 
 const $ = id => document.getElementById(id)
-const stage = $('stage'), board = $('board'), modal = $('modal'), drawer = $('recipe-drawer'), gamblePop = $('gamble-popover')
+const stage = $('stage'), board = $('board'), modal = $('modal'), drawer = $('recipe-drawer'), gamblePop = $('gamble-popover'), pickPop = $('pick-popover')
 const titleItems = [...document.querySelectorAll('.title-item')]
 const tracks = { physical: 'phys', magic: 'magic', debuffer: 'debuff' }
 const keys = {
-  Space: 'summon', KeyS: 'summon', KeyQ: 'lucky', KeyW: 'jackpot',
+  Space: 'summon', KeyS: 'summon', KeyQ: 'lucky', KeyW: 'jackpot', KeyE: 'pick-toggle',
   KeyR: 'recipes', KeyF: 'speed', KeyP: 'pause', KeyA: 'auto-merge', KeyZ: 'auto-awaken',
   Digit1: 'physical', Digit2: 'magic', Digit3: 'debuffer'
 }
@@ -113,8 +113,65 @@ function notify(text, color = '#f4ecd8', banner = false) {
 }
 
 function setGambleOpen(open) {
+  if (open) setPickOpen(false)
   gamblePop.hidden = !open
+  if (open && window.innerWidth > 900) {
+    const sb = stage.getBoundingClientRect()
+    const bb = $('gamble-toggle').getBoundingClientRect()
+    const scale = sb.width / STAGE_W || 1
+    gamblePop.style.left = Math.round((bb.left - sb.left) / scale) + 'px'
+    gamblePop.style.right = 'auto'
+  }
   $('gamble-toggle').setAttribute('aria-expanded', String(open))
+}
+function setPickOpen(open) {
+  if (open) {
+    gamblePop.hidden = true
+    $('gamble-toggle').setAttribute('aria-expanded', 'false')
+    drawPickShop()
+  }
+  pickPop.hidden = !open
+  $('pick-toggle').setAttribute('aria-expanded', String(open))
+}
+function drawPickShop() {
+  const grid = $('pick-grid')
+  grid.replaceChildren()
+  const hasTicket = game.tickets > 0
+  const status = $('pick-status')
+  status.textContent = hasTicket ? `무료 티켓 ${game.tickets}장 (클릭 시 무료!)` : `${PICK_COST}G`
+  status.classList.toggle('free', hasTicket)
+  const missingForNear = new Set()
+  for (const r of RECIPES) {
+    const owned = r.ingredients.filter(id => game.countById(id) > 0)
+    if (owned.length === 2) {
+      const miss = r.ingredients.find(id => game.countById(id) === 0)
+      if (miss) missingForNear.add(miss)
+    }
+  }
+  const canAfford = hasTicket || game.gold >= PICK_COST
+  for (const d of data.filter(x => x.rank === 0)) {
+    const ownedCount = game.countById(d.id)
+    const needRecipe = missingForNear.has(d.id)
+    const btn = document.createElement('button')
+    btn.className = 'pick-item' + (needRecipe ? ' needed' : ownedCount >= 2 ? ' pair' : '') + (!canAfford ? ' poor' : '')
+    const tag = needRecipe ? '★조합!' : ownedCount >= 2 ? 'x2' : ownedCount === 1 ? 'x1' : '1성'
+    btn.innerHTML = `<canvas width="38" height="38"></canvas><span class="p-name">${d.name}</span><span class="p-tag">${tag}</span>`
+    portrait(btn.querySelector('canvas'), d)
+    btn.disabled = !canAfford
+    btn.onclick = () => {
+      if (screen !== 'playing') return
+      const u = game.buyCommon(d.id)
+      if (u) {
+        sfx.summon()
+        if (!runAutoSweep()) select(u.index)
+        else if (!game.at(game.selectedTile)) select(game.grid.findIndex(s => s.length > 0))
+        if (game.tickets === 0 && game.gold < PICK_COST) setPickOpen(false)
+        else drawPickShop()
+        refresh()
+      }
+    }
+    grid.append(btn)
+  }
 }
 function select(i = -1) {
   game.selectedTile = game.at(i) ? i : -1
@@ -140,6 +197,7 @@ function updateUnitDock(craftable) {
     put($('sell').querySelector('b'), 0)
     $('merge').disabled = true
     $('sell').disabled = true
+    $('reroll').hidden = true
     $('craft-quick').hidden = true
     return
   }
@@ -166,6 +224,9 @@ function updateUnitDock(craftable) {
   $('merge').title = legendary
     ? '같은 전설 2명으로 각성 · 별당 공격력 +120% · 공속 +15% · 스킬 위력/범위 강화'
     : '같은 유닛 3명으로 합성'
+  $('reroll').hidden = !legendary
+  $('reroll').disabled = !legendary || game.gems < REROLL_COST
+  $('reroll').classList.toggle('poor', game.gems < REROLL_COST)
   const recipe = craftable.find(r => r.ingredients.includes(d.id))
   $('craft-quick').hidden = !recipe
   $('craft-quick').dataset.id = recipe?.id || ''
@@ -265,6 +326,10 @@ function refresh() {
   $('summon').classList.toggle('poor', game.gold < game.cost)
   $('lucky').classList.toggle('poor', game.gems < 2)
   $('jackpot').classList.toggle('poor', game.gems < 5)
+  $('pick-toggle').classList.toggle('has-ticket', game.tickets > 0)
+  $('pick-toggle').classList.toggle('poor', game.tickets === 0 && game.gold < PICK_COST)
+  put('pick-cost', game.tickets > 0 ? '무료 x' + game.tickets : PICK_COST + 'G')
+  if (!pickPop.hidden) drawPickShop()
   const available = game.craftableRecipes()
   $('recipe-badge').hidden = !available.length
   put('recipe-badge', available.length + '!')
@@ -350,6 +415,7 @@ function switchCodexTab(tab) {
 
 function openCodex(tab = 'recipes') {
   setGambleOpen(false)
+  setPickOpen(false)
   cancelDrag()
   drawer.hidden = $('shade').hidden = false
   $('recipes').setAttribute('aria-expanded', 'true')
@@ -374,6 +440,7 @@ function initMatch() {
   speed = 1
   closeCodex()
   setGambleOpen(false)
+  setPickOpen(false)
   cancelDrag()
   juice.stopMs = juice.shakePx = juice.lastCritStopAt = 0
   $('toast').hidden = $('banner').hidden = true
@@ -407,6 +474,7 @@ function returnToTitle() {
 function show(title, html, options, targetScreen = screen) {
   closeCodex()
   setGambleOpen(false)
+  setPickOpen(false)
   if (targetScreen !== screen) setScreen(targetScreen)
   put('heading', title)
   $('message').innerHTML = html
@@ -445,8 +513,8 @@ function help(fromScreen = 'paused') {
     : () => pause()
   show('게임 방법', `<p><b>20 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 붉은 경고 칸을 피하세요. 포효에 맞으면 1.6초간 기절합니다.</p>
     <p><b>배치와 합성</b><br>근거리는 바깥쪽에 배치하세요. 분대를 끌어 이동하거나 서로 바꿀 수 있습니다. 같은 유닛은 한 칸에 3명까지 모입니다. 합성! 표시를 누르거나 칸을 두 번 눌러 합성하세요.</p>
-    <p><b>소환과 도박</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) · 희귀 72% / 영웅 28%<br>보석 5개(W) · 영웅 75% / 전설 25%</p>
-    <p>Space 소환　Q / W 도박　1 / 2 / 3 강화<br>R 조합식　F 속도　P 일시 정지　M 음소거　Esc 닫기</p>`,
+    <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>1성 구매(E): 50G 또는 보스 처치 시 층별 무료 티켓(1~5장)</p>
+    <p>Space 소환　Q / W 도박　E 1성 구매　1 / 2 / 3 강화<br>R 조합식　F 속도　P 일시 정지　M 음소거　Esc 닫기</p>`,
     [[backLabel, backAction]], fromScreen)
 }
 
@@ -508,13 +576,21 @@ $('gamble-toggle').onclick = () => {
   sfx.nav()
   setGambleOpen(gamblePop.hidden)
 }
+$('pick-toggle').onclick = () => {
+  if (!drawer.hidden) closeCodex()
+  sfx.nav()
+  setPickOpen(pickPop.hidden)
+}
 $('pause').onclick = () => { sfx.nav(); pause() }
 
 function command(id, action, keepGamble = false) {
   $(id).onclick = () => {
     if (screen !== 'playing') return
     if (!drawer.hidden) closeCodex()
-    if (!keepGamble) setGambleOpen(false)
+    if (!keepGamble) {
+      setGambleOpen(false)
+      setPickOpen(false)
+    }
     cancelDrag()
     action()
     refresh()
@@ -554,6 +630,14 @@ command('merge', () => {
 command('sell', () => {
   sfx.back()
   game.sell()
+})
+command('reroll', () => {
+  const u = game.reroll()
+  if (u) {
+    sfx.merge()
+    runAutoSweep()
+    if (game.at(u.index)) select(u.index)
+  }
 })
 for (const key of Object.keys(tracks)) {
   command(key, () => {
@@ -603,6 +687,9 @@ document.addEventListener('keydown', e => {
     } else if (!gamblePop.hidden) {
       sfx.back()
       setGambleOpen(false)
+    } else if (!pickPop.hidden) {
+      sfx.back()
+      setPickOpen(false)
     }
     return
   }
@@ -636,6 +723,7 @@ board.onpointerdown = e => {
   if (screen !== 'playing' || !game || !e.isPrimary || e.button !== 0) return
   sfx.unlock()
   setGambleOpen(false)
+  setPickOpen(false)
   const p = pointer(e)
   board.setPointerCapture(e.pointerId)
   press = { ...p, clientX: e.clientX, clientY: e.clientY, pill: mergeHit(game, p.x, p.y) }

@@ -139,6 +139,11 @@
             <i data-icon="shard"></i>
             <span class="micro">+<b>0</b>G</span>
           </button>
+          <button id="reroll" class="sq-btn" hidden title="보석 3개로 다른 전설 유닛으로 변환 (각성 ★ 유지)">
+            <i data-icon="ruby"></i>
+            <span class="micro">변환</span>
+            <span class="cost-tag">3◆</span>
+          </button>
           <button id="craft-quick" hidden>전설!</button>
         </div>
       </section>
@@ -155,6 +160,10 @@
           <i data-icon="dice_pair"></i>
           <span class="btn-main">GAMBLE</span>
           <span class="btn-cost">2/5◆</span>
+        </button>
+        <button id="pick-toggle" title="1성(일반) 유닛 지정 구매 · 50G 또는 보스 무료 티켓 (E)" aria-controls="pick-popover" aria-expanded="false">
+          <span class="btn-main">1성 구매</span>
+          <span class="btn-cost" id="pick-cost">50G</span>
         </button>
       </div>
 
@@ -199,6 +208,14 @@
         <span class="g-cost">5◆</span>
         <kbd>W</kbd>
       </button>
+    </div>
+
+    <div id="pick-popover" hidden role="menu" aria-label="1성(일반) 지정 구매">
+      <div class="pick-head">
+        <span>1성(일반) 지정 구매</span>
+        <b id="pick-status">50G</b>
+      </div>
+      <div id="pick-grid"></div>
     </div>
 
     <div id="shade" hidden></div>

@@ -4,6 +4,11 @@ export const ranks = ['일반', '희귀', '영웅', '전설']
 export const borders = ['#d2e3f1', '#62c5ff', '#d692ff', '#ffd452']
 export const types = {physical:'물리', magic:'마법', debuffer:'디버프', hybrid:'물/마'}
 export const ranges = {melee:'근거리', mid:'중거리', ranged:'원거리'}
+export const REROLL_COST = 3
+export const PICK_COST = 50
+export function bossTickets(wave) {
+  return wave <= 10 ? 1 : wave <= 15 ? 2 : wave <= 25 ? 3 : wave <= 35 ? 4 : 5
+}
 export const RECIPES = [
   ['cyansword_hero', 'dopo_club', 'katana_master', 'blonde_sword'],
   ['wolf_rubysword', 'sniper_elite', 'spear_veteran', 'dagger_rider'],
@@ -165,6 +170,7 @@ export class Match {
     this.shots = []
     this.gold = 135
     this.gems = 5
+    this.tickets = 0
     this.cost = 20
     this.levels = {physical:0, magic:0, debuffer:0}
     this.time = this.wave = this.remaining = this.kills = 0
@@ -373,6 +379,50 @@ export class Match {
     this.align(to)
   }
 
+  reroll(index = this.selectedTile) {
+    const u = this.at(index)
+    if (!u || u.def.rank !== 3) return
+    if (this.gems < REROLL_COST) return this.notify('보석이 부족합니다 (' + REROLL_COST + '◆ 필요)')
+    const pool = this.data.filter(d => d.rank === 3 && d.id !== u.def.id)
+    if (!pool.length) return
+    const prevName = u.def.name
+    const nextDef = pick(pool)
+    this.gems -= REROLL_COST
+    u.def = nextDef
+    u.mp = 0
+    u.selfBuff = 0
+    u.auraBoost = 0
+    u.cd = 0.2
+    u.target = null
+    u.state = 'idle'
+    u.age = 0
+    u.flash = 0.12
+    this.effect('ult_dim', {x:0, y:0}, nextDef.meta.color, .24)
+    this.effect('lightning', slot(u.index), nextDef.meta.color, .82)
+    this.juice(40, 5)
+    this.onUlt(nextDef, '전설 변환')
+    this.notify('전설 변환 · ' + prevName + ' → ' + nextDef.name, borders[3], true)
+    return u
+  }
+
+  buyCommon(id) {
+    const def = this.byId[id]
+    if (!def || def.rank !== 0) return
+    const useTicket = this.tickets > 0
+    if (!useTicket && this.gold < PICK_COST) return this.notify('골드가 부족합니다 (' + PICK_COST + 'G 필요)')
+    const partial = this.partial(def)
+    const empty = indices.filter(i => !this.at(i))
+    if (partial < 0 && !empty.length) return this.notify('전장이 가득 찼습니다! 합성하거나 판매하세요')
+    if (useTicket) this.tickets--
+    else this.gold -= PICK_COST
+    const u = this.place(def, partial >= 0 ? partial : pick(empty))
+    this.effect('pillar', slot(u.index), borders[0], .52)
+    const count = this.grid[u.index].length
+    const suffix = count === 3 ? ' (x3 합성 가능!)' : count === 2 ? ' (x2 분대 합류!)' : ''
+    this.notify((useTicket ? '티켓 사용 · ' : '지정 구매 · ') + def.name + suffix, useTicket ? '#ffd452' : '#7cf2ff')
+    return u
+  }
+
   sweepAuto() {
     let changed = false
     for (let guard = 0; guard < 16; guard++) {
@@ -442,7 +492,7 @@ export class Match {
   next() {
     this.wave++
     if (this.wave > 1) {
-      this.gold += 14 + this.wave * 3
+      this.gold += 18 + Math.round(this.wave * 3.5)
     }
     this.remaining = 14 + this.wave
     this.spawnCd = 0
@@ -484,8 +534,10 @@ export class Match {
     if (e.hp > 0) return
     u.kills++
     this.kills++
-    this.gold += e.boss ? 100 : (this.wave >= 11 ? 5 : 4)
-    const gems = e.boss ? 5 : (this.kills % 12 === 0 || Math.random() < .035 ? 1 : 0)
+    const bossGold = 120 + (this.wave >= 25 ? (this.wave - 20) * 4 : 0)
+    const mobGold = this.wave >= 21 ? 6 + Math.min(3, Math.floor((this.wave - 21) / 10)) : (this.wave >= 11 ? 5 : 4)
+    this.gold += e.boss ? bossGold : mobGold
+    const gems = e.boss ? (this.wave >= 25 ? 7 : 5) : (this.kills % 12 === 0 || Math.random() < .035 ? 1 : 0)
     if (gems) {
       this.gems += gems
       this.effect('loot', e, '#68f9ff', 1.25, {text:'+' + gems})
@@ -494,8 +546,10 @@ export class Match {
     this.fallen.push(e)
     if (e.boss) {
       this.boss = null
+      const tix = bossTickets(this.wave)
+      this.tickets += tix
       this.juice(45, 6)
-      this.notify('보스 처치!  +100 골드  +5 보석', '#ffe284', true)
+      this.notify('보스 처치!  +' + bossGold + 'G  +' + gems + '◆  +1성 티켓 ' + tix + '장', '#ffe284', true)
     }
   }
   impact(u, target, skill, scale = 1) {

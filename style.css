@@ -676,18 +676,18 @@ kbd {
 .dock-primary {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex: none;
 }
 
 #summon, #gamble-toggle {
   height: 58px;
-  padding: 0 16px;
-  gap: 10px;
+  padding: 0 12px;
+  gap: 8px;
   border: 2px solid var(--ivory);
 }
 #summon {
-  width: 220px;
+  width: 184px;
   background: var(--ivory);
   color: var(--bg);
 }
@@ -697,7 +697,7 @@ kbd {
 #summon:enabled:hover { background: #fff9e8; }
 
 #gamble-toggle {
-  width: 224px;
+  width: 186px;
   background: var(--crimson);
   color: var(--bg);
   border-color: var(--crimson);
@@ -709,9 +709,38 @@ kbd {
 }
 #gamble-toggle:enabled:hover { background: #ff6284; }
 
+#pick-toggle {
+  width: 122px;
+  height: 58px;
+  padding: 0 8px;
+  flex-direction: column;
+  gap: 3px;
+  background: #101d28;
+  color: var(--ivory);
+  border: 2px solid var(--cyan);
+}
+#pick-toggle .btn-main { font-size: 14px; letter-spacing: 0; }
+#pick-toggle .btn-cost { background: rgba(124, 242, 255, 0.16); color: var(--cyan); }
+#pick-toggle[aria-expanded="true"] { outline: 2px solid var(--ivory); outline-offset: -2px; }
+#pick-toggle.poor { opacity: 0.55; }
+#pick-toggle.has-ticket {
+  border-color: var(--gold);
+  background: #2c210e;
+  animation: pulse-gold .65s steps(2) infinite alternate;
+}
+#pick-toggle.has-ticket .btn-cost {
+  background: var(--gold);
+  color: var(--bg);
+}
+#pick-toggle:enabled:hover { background: #173042; }
+
+#reroll { border-color: var(--crimson); background: #24101a; }
+#reroll .cost-tag { color: var(--crimson); }
+#reroll.poor { opacity: 0.45; }
+
 .btn-main {
-  font-size: 21px;
-  letter-spacing: 1px;
+  font-size: 18px;
+  letter-spacing: 0.5px;
   line-height: 1;
 }
 .btn-cost {
@@ -760,7 +789,7 @@ kbd {
   position: absolute;
   bottom: 98px;
   left: 764px;
-  width: 224px;
+  width: 186px;
   background: #0b0c14;
   border: 2px solid var(--ivory);
   padding: 6px;
@@ -781,6 +810,69 @@ kbd {
 #gamble-popover .g-cost { color: var(--crimson); }
 #jackpot { border-color: var(--gold) !important; }
 #jackpot .g-cost { color: var(--gold); }
+
+#pick-popover {
+  position: absolute;
+  bottom: 98px;
+  right: 260px;
+  width: 520px;
+  background: #0b0c14;
+  border: 2px solid var(--ivory);
+  box-shadow: 0 0 0 4px #08070e;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  z-index: 26;
+}
+.pick-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ivory);
+  padding-bottom: 4px;
+  border-bottom: 1px solid #2b3047;
+}
+.pick-head b { color: var(--cyan); }
+.pick-head b.free { color: var(--gold); }
+#pick-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.pick-item {
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 3px;
+  height: auto;
+  background: #131624;
+  border: 2px solid #3c435e;
+  font-size: 11px;
+  color: var(--ivory);
+}
+.pick-item canvas {
+  width: 38px;
+  height: 38px;
+  background: var(--slate);
+  border: 1px solid #59607a;
+}
+.pick-item .p-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.pick-item .p-tag {
+  font-size: 9px;
+  color: var(--cyan);
+  min-height: 11px;
+}
+.pick-item.pair { border-color: var(--cyan); background: #102430; }
+.pick-item.needed { border-color: var(--gold); background: #291f0c; }
+.pick-item.needed .p-tag { color: var(--gold); }
+.pick-item.poor { opacity: 0.45; }
+.pick-item:enabled:hover { border-color: var(--cyan); background: #1c2438; }
 
 /* ==================== PANELS, 2-TAB CODEX & MODALS ==================== */
 .panel {
@@ -1076,6 +1168,9 @@ kbd {
   border: 2px solid var(--ivory);
   font-size: 14px;
 }
+#pick-popover:not([hidden]) ~ #toast {
+  bottom: 214px;
+}
 #banner {
   top: 52px;
   padding: 4px 18px;
@@ -1269,8 +1364,9 @@ dialog#modal[open] {
   .sq-btn i { --size: 19px; }
   .sq-btn .micro, .sq-btn .cost-tag { font-size: 10px; }
   #craft-quick { min-width: 42px; height: 46px; padding: 0 4px; font-size: 10px; }
-  .dock-primary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .dock-primary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   #summon, #gamble-toggle { width: 100%; height: 46px; padding: 0 5px; gap: 5px; }
+  #pick-toggle { width: 100%; height: 46px; padding: 0 4px; }
   #summon i, #gamble-toggle i { --size: 20px; }
   .btn-main { font-size: 14px; letter-spacing: 0; }
   .btn-cost { font-size: 11px; padding: 2px 3px; }
@@ -1284,6 +1380,8 @@ dialog#modal[open] {
   #gamble-popover { bottom: 173px; right: 6px; left: auto; width: min(230px, calc(100% - 12px)); }
   #gamble-popover button { height: 44px; }
   #gamble-popover kbd { display: none; }
+  #pick-popover { left: 6px; right: 6px; width: auto; bottom: 173px; }
+  #pick-grid { grid-template-columns: repeat(4, 1fr); }
   #shade { inset: 0; }
   #recipe-drawer { inset: 8px; width: auto; max-height: none; padding: 8px; }
   .codex-head { flex-wrap: wrap; gap: 5px; margin-bottom: 6px; padding-bottom: 6px; }
@@ -1337,11 +1435,12 @@ dialog#modal[open] {
     #portrait { width: 60px; height: 60px; }
     .unit-name-row { font-size: 13px; }
     .unit-atk-row { font-size: 18px; }
-    #summon, #gamble-toggle { height: 54px; }
+    #summon, #gamble-toggle, #pick-toggle { height: 54px; }
     .btn-main { font-size: 16px; }
     .dock-upgrades .sq-btn, .dock-upgrades .book-btn { height: 64px; }
     .touch-upgrade-label { font-size: 13px; }
     #gamble-popover { bottom: 209px; }
+    #pick-popover { bottom: 209px; }
     #toast { bottom: 223px; }
   }
   @media (orientation: landscape) {
@@ -1365,6 +1464,7 @@ dialog#modal[open] {
     #summon i, #gamble-toggle i { --size: 16px; }
     .btn-cost { font-size: 10px; padding: 2px; }
     #gamble-popover { bottom: 8px; right: calc(30% + 5px); }
+    #pick-popover { bottom: 8px; right: calc(30% + 5px); left: auto; width: min(360px, 66vw); }
     #cards, #roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #ult-cutin, #banner { top: 90px; }
     #toast { bottom: 12px; left: 35%; }
