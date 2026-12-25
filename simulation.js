@@ -1,7 +1,7 @@
 import { TILE_SIZE, PERSPECTIVE_Y, slot, formationSlot, path, distance, worldDistance } from './arena.js'
 
-export const ranks = ['일반', '희귀', '영웅', '전설']
-export const borders = ['#d2e3f1', '#62c5ff', '#d692ff', '#ffd452']
+export const ranks = ['일반', '희귀', '영웅', '전설', '무장']
+export const borders = ['#d2e3f1', '#62c5ff', '#d692ff', '#ffd452', '#ff3d7f']
 export const types = {physical:'물리', magic:'마법', debuffer:'디버프', hybrid:'물/마'}
 export const ranges = {melee:'근거리', mid:'중거리', ranged:'원거리'}
 export const REROLL_COST = 3
@@ -9,6 +9,25 @@ export const PICK_COST = 50
 export function bossTickets(wave) {
   return wave <= 10 ? 1 : wave <= 15 ? 2 : wave <= 25 ? 3 : wave <= 35 ? 4 : 5
 }
+export const ARMED_FUSIONS = [
+  { id: 'armed_soratetsu', parts: [['katana_master', 3], ['hakama_iaido', 1]], gold: 0, gems: 0, inheritFrom: 'hakama_iaido', title: '신기합일' },
+  { id: 'armed_rin', parts: [['sniper_elite', 3], ['cloak_rifle', 3]], gold: 180, gems: 6, inheritFrom: '', title: '마탄 자미엘 동화' },
+  { id: 'armed_wilson', parts: [['blonde_kunai', 3], ['kunoichi', 3]], gold: 240, gems: 8, inheritFrom: '', title: '천영 키라 동화' }
+]
+export const BONDS = [
+  { id: 'vampire_friends', name: '진조의 벗', relation: '진조 친구', members: [['furcoat_boss', 1], ['redcoat_chain', 1]],
+    desc: '엘리리프 약화·기절 적에게 미르칼라 피해 +35% · 진조재림 중 엘리리프 공속 +25% & 평타 MP +6' },
+  { id: 'blood_thorn_pact', name: '피와 가시의 계약', relation: '계약자', members: [['wolf_rubysword', 1], ['pink_flower', 1]],
+    desc: '바르테스 저주 적에게 하디 타격 시 25% 추가 진홍 폭발 · 바르테스 스킬 시 하디 MP +25 충전' },
+  { id: 'back_to_back', name: '백투백 파트너', relation: '파트너', members: [['blonde_sword', 3], ['pistol_girl', 3]],
+    desc: '양쪽 공격력 +35% · 공속 +28% · 오티나 스킬 시 클레이 회전일섬(160% + 기절) 합동 추격' },
+  { id: 'blade_lineage', name: '검의 계승', relation: '부녀', members: [['blonde_sword', 3], ['cyansword_hero', 1]],
+    desc: '리베르 피해 +22% · 치명 +15% · 스킬 시 MP +25 반환 / 클레이 공격력 +50%' },
+  { id: 'paradox_self', name: '패러독스', relation: '동일인물', members: [['blonde_sword', 3], ['batwing_demon', 1]],
+    desc: 'C 공격력 +25% · 클레이 공격력 +45% · 클레이 회전일섬 시 C가 암흑 일섬(180%) 복제 발사' },
+  { id: 'echo_partner', name: '잔향의 파트너', relation: '파트너', members: [['batwing_demon', 1], ['pistol_girl', 3]],
+    desc: '오티나 탄환에 C 공격력 35% 암흑 마력탄 합산 · 오티나 스킬 2회마다 C 추가 암흑 참격(200%)' }
+]
 export const RECIPES = [
   ['cyansword_hero', 'dopo_club', 'katana_master', 'blonde_sword'],
   ['wolf_rubysword', 'sniper_elite', 'spear_veteran', 'dagger_rider'],
@@ -70,9 +89,12 @@ const abilities = {
   furcoat_boss: ['스턴 완전 면역(피격 시 MP+25). 스킬 시 6초 자버프.', 'crimson_slash'],
   whitewing_angel: ['주변 8칸 아군 딜+24%·MP+35%. 스킬 시 MP+20 충전.', 'golden_slash'],
   hakama_iaido: ['치명 38%. 스킬 3연 발도 확정 치명 · 보스 피해 2배.', 'cyan_slash'],
-  garm_claw: ['물리·마법 강화 동시 적용 & 맵 전체 평타. 스킬 시 6초 광폭 자버프.', 'crimson_slash']
+  garm_claw: ['물리·마법 강화 동시 적용 & 맵 전체 평타. 스킬 시 6초 광폭 자버프.', 'crimson_slash'],
+  armed_soratetsu: ['치명 45%. 스킬 3연 발도 확정 치명 · 보스 2.4배 · 강기절.', 'cyan_slash'],
+  armed_rin: ['평타 마탄 폭발. 스킬 직선 전열 관통 + 적중마다 연쇄 폭발.', 'sniper_bullet', 'sniper_pierce_beam'],
+  armed_wilson: ['평타 비표 2회 도탄. 스킬 5연 도탄 비표 폭풍 + 일제 기절.', 'spinning_kunai_alt']
 }
-const volleys = {pistol_girl:3, poncho_recon:4, kunoichi:5, hairpin_needle:5, gumiho_fire:3, suit_gunfu:2}
+const volleys = {pistol_girl:3, poncho_recon:4, kunoichi:5, hairpin_needle:5, gumiho_fire:3, suit_gunfu:2, armed_wilson:5}
 
 // Distinct per-character VFX identity (color, core highlight, signature shape, title)
 const SKILL_META = {
@@ -107,7 +129,10 @@ const SKILL_META = {
   furcoat_boss:    { style: 'vampire_awaken',color: '#ff3b77', core: '#ffe0eb', title: '진조재림' },
   whitewing_angel: { style: 'ult_gabriel',   color: '#ffe994', core: '#ffffff', title: '하늘의 자비' },
   hakama_iaido:    { style: 'ult_shino',     color: '#d8f4ff', core: '#ffffff', title: '생자필멸/청천' },
-  garm_claw:       { style: 'ult_garm',      color: '#ff1e42', core: '#ffd0da', title: '혈광 폭주' }
+  garm_claw:       { style: 'ult_garm',      color: '#ff1e42', core: '#ffd0da', title: '혈광 폭주' },
+  armed_soratetsu: { style: 'ult_armed_sora',   color: '#42f5ff', core: '#fff0fb', title: '淸天' },
+  armed_rin:       { style: 'ult_armed_rin',    color: '#ff9b39', core: '#7cf2ff', title: '종언마탄 · 자미엘', echoId: 'cloak_rifle' },
+  armed_wilson:    { style: 'ult_armed_wilson', color: '#d97aff', core: '#fff4d8', title: '천영비도 · 키라', echoId: 'kunoichi' }
 }
 const pick = list => list[Math.floor(Math.random() * list.length)]
 const indices = Array.from({length:18}, (_, i) => i)
@@ -115,26 +140,27 @@ const sumKills = units => units.reduce((n, u) => n + u.kills, 0)
 
 export function prepare(data) {
   return data.map((d, i) => {
-    const rank = ['common','rare','epic','legendary'].indexOf(d.tier)
+    const rank = ['common','rare','epic','legendary','armed'].indexOf(d.tier)
     const delay = [1.34,1.28,1.58,1.42,1.26,1.5][i % 6]
-    const power = {melee:32, mid:26, ranged:22}[d.rangeType] * [1,2.35,5.4,13.5][rank]
+    const power = {melee:32, mid:26, ranged:22}[d.rangeType] * [1,2.35,5.4,13.5,22.5][rank]
     const range = {sniper_elite:4.40, spear_veteran:2.65, gumiho_fire:3.75,
       whitewing_angel:3.50, hakama_iaido:2.50, blood_dress:2.65, spiral_brawler:2.15, furcoat_boss:1.65,
-      garm_claw:12.0}[d.id]
+      garm_claw:12.0, armed_soratetsu:2.60, armed_rin:4.80, armed_wilson:2.55}[d.id]
       || {melee:1.60, mid:2.45, ranged:3.40}[d.rangeType]
     const [description, attack, skill = attack] = abilities[d.id]
     const base = d.id === 'garm_claw'
       ? Math.round(23 * 13.5 * delay)
       : Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
     const meta = SKILL_META[d.id] || { style: 'iaido_line', color: '#7cf2ff', core: '#ffffff', title: '스킬' }
-    const heavyStun = d.id === 'oni_brawler' || d.id === 'dopo_club' || d.id === 'spiral_brawler'
-    const isStunner = (d.rangeType === 'melee' && d.id !== 'furcoat_boss') || d.id === 'redcoat_chain' || d.id === 'spiral_brawler'
+    const heavyStun = d.id === 'oni_brawler' || d.id === 'dopo_club' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu'
+    const isStunner = (d.rangeType === 'melee' && d.id !== 'furcoat_boss') || d.id === 'redcoat_chain' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu' || d.id === 'armed_wilson'
     const isDebuffer = (d.damageType === 'debuffer' && d.id !== 'suit_gunfu' && d.id !== 'whitewing_angel') || d.id === 'monk_whip' || d.id === 'blood_dress'
     const isBuffer = d.id === 'suit_gunfu' || d.id === 'whitewing_angel'
     const stunImmune = d.id === 'furcoat_boss'
     const globalRange = d.id === 'garm_claw'
     const isHybrid = d.damageType === 'hybrid'
-    return {...d, rank, range, delay, base, mpGain:18 + i * 3 % 8, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, isHybrid}
+    const isArmed = rank === 4
+    return {...d, rank, range, delay, base, mpGain:18 + i * 3 % 8, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, isHybrid, isArmed}
   })
 }
 
@@ -222,7 +248,55 @@ export class Match {
     }
     return { atkMult: 1 + gabAtk, spdAdd: waldoSpd, mpMult: 1 + gabMp }
   }
-  refund(u) { return [10,22,48,105][u.def.rank] + u.stars * 60 }
+  refund(u) { return [10,22,48,105,210][u.def.rank] + u.stars * 60 }
+  isBondMemberMet(id, need) {
+    return need === 3 ? this.grid.some(s => s.length === 3 && s[0].def.id === id) : this.countById(id) >= need
+  }
+  activeBonds() {
+    return BONDS.filter(b => b.members.every(([id, need]) => this.isBondMemberMet(id, need)))
+  }
+  hasBond(bondId) {
+    const b = BONDS.find(x => x.id === bondId)
+    return !!b && b.members.every(([id, need]) => this.isBondMemberMet(id, need))
+  }
+  bondsForTile(index) {
+    const stack = this.grid[index]
+    if (!stack?.length) return []
+    const uid = stack[0].def.id, n = stack.length
+    return this.activeBonds().filter(b => b.members.some(([id, need]) => id === uid && n >= need))
+  }
+  partnerTilesFor(index) {
+    const stack = this.grid[index]
+    if (!stack?.length) return []
+    const uid = stack[0].def.id
+    const out = []
+    for (const b of this.bondsForTile(index)) {
+      for (const [mid, need] of b.members) {
+        if (mid === uid) continue
+        for (let ti = 0; ti < 18; ti++) {
+          if (this.grid[ti][0]?.def.id === mid && this.grid[ti].length >= need) out.push({ tile: ti, kind: 'bond' })
+        }
+      }
+    }
+    for (const f of ARMED_FUSIONS) {
+      const part = f.parts.find(([pid]) => pid === uid)
+      if (!part || stack.length < part[1]) continue
+      for (const [pid, need] of f.parts) {
+        if (pid === uid) continue
+        for (let ti = 0; ti < 18; ti++) {
+          if (this.grid[ti][0]?.def.id === pid && this.grid[ti].length >= need) out.push({ tile: ti, kind: 'armed' })
+        }
+      }
+    }
+    return out
+  }
+  isProtectedStack(index) {
+    const stack = this.grid[index]
+    if (!stack || stack.length !== 3 || stack[0].def.rank >= 3) return false
+    if (this.bondsForTile(index).length > 0) return true
+    const uid = stack[0].def.id
+    return ARMED_FUSIONS.some(f => f.parts.some(([pid]) => pid === uid) && f.parts.every(([pid]) => this.countById(pid) > 0))
+  }
   price(track) {
     const lv = this.levels[track]
     return 30 + lv * 20 + lv * lv * 3
@@ -235,16 +309,33 @@ export class Match {
     this.notify((track === 'debuffer' ? '전술' : types[track]) + ' 강화 Lv.' + this.levels[track], '#69ffcc')
   }
   stats(u, skill = false) {
-    const type = u.def.damageType
+    const type = u.def.damageType, id = u.def.id
+    const squadLen = this.grid[u.index]?.length || 1
     const buffs = this.buffsAt(u.index)
-    const selfAtk = u.selfBuff > 0 ? (u.def.id === 'garm_claw' ? 1.40 : 1.55) : 1
-    const selfSpd = u.selfBuff > 0 ? (u.def.id === 'garm_claw' ? 0.50 : 0.45) : 0
+    const selfAtk = u.selfBuff > 0 ? (id === 'garm_claw' ? 1.40 : 1.55) : 1
+    const selfSpd = u.selfBuff > 0 ? (id === 'garm_claw' ? 0.50 : 0.45) : 0
+    let bondAtk = 1, bondSpd = 0
+    if (id === 'redcoat_chain' && this.hasBond('vampire_friends') && this.units.some(x => x.def.id === 'furcoat_boss' && x.selfBuff > 0)) {
+      bondSpd += 0.25
+    }
+    if ((id === 'blonde_sword' || id === 'pistol_girl') && squadLen === 3 && this.hasBond('back_to_back')) {
+      bondAtk *= 1.35
+      bondSpd += 0.28
+    }
+    if (this.hasBond('blade_lineage')) {
+      if (id === 'cyansword_hero') bondAtk *= 1.22
+      else if (id === 'blonde_sword' && squadLen === 3) bondAtk *= 1.50
+    }
+    if (this.hasBond('paradox_self')) {
+      if (id === 'batwing_demon') bondAtk *= 1.25
+      else if (id === 'blonde_sword' && squadLen === 3) bondAtk *= 1.45
+    }
     const baseMult = type === 'hybrid'
       ? 1 + 0.15 * (this.levels.physical + this.levels.magic)
       : 1 + (type === 'debuffer' ? .15 : .2) * this.levels[type]
     const skillAmp = skill ? (1 + .12 * this.levels.magic) * (1 + .25 * u.stars) : 1
-    const atk = Math.round(u.def.base * baseMult * skillAmp * (1 + 1.20 * u.stars) * buffs.atkMult * selfAtk)
-    const interval = u.def.delay / (1 + .1 * this.levels.debuffer + .15 * u.stars + buffs.spdAdd + selfSpd)
+    const atk = Math.round(u.def.base * baseMult * skillAmp * (1 + 1.20 * u.stars) * buffs.atkMult * selfAtk * bondAtk)
+    const interval = u.def.delay / (1 + .1 * this.levels.debuffer + .15 * u.stars + buffs.spdAdd + selfSpd + bondSpd)
     return {atk, interval, dps:Math.round(atk / interval)}
   }
   effect(kind, pos, color, duration, extra = {}) {
@@ -266,7 +357,7 @@ export class Match {
   }
   place(def, index, instant = false) {
     const stack = this.grid[index]
-    if (stack.length && (def.rank === 3 || stack.length >= 3 || stack[0].def.id !== def.id)) return
+    if (stack.length && (def.rank >= 3 || stack.length >= 3 || stack[0].def.id !== def.id)) return
     const phase = .23 * stack.length
     const u = {def, index, face:index % 6 < 3 ? -1 : 1, state:'idle', age:phase, cd:phase,
       target:null, mp:0, kills:0, stars:0, flash:0, stun:0}
@@ -327,7 +418,8 @@ export class Match {
     this.notify('판매 완료  +' + this.refund(u) + 'G', '#ffd168')
   }
   partner(hero) {
-    return this.units.find(u => u !== hero && u.def.id === hero.def.id)
+    return this.units.find(u => u !== hero && (u.def.id === hero.def.id
+      || (hero.def.id === 'armed_soratetsu' && u.def.id === 'hakama_iaido')))
   }
   awaken(hero, donor) {
     if (donor) {
@@ -335,17 +427,18 @@ export class Match {
       hero.kills += donor.kills
     }
     hero.stars += 1 + (donor?.stars || 0)
+    const label = '★' + hero.stars + (hero.def.rank === 4 ? ' 무장 각성' : ' 전설 각성')
     this.effect('ult_dim', {x:0, y:0}, hero.def.meta.color, .28)
     this.effect('lightning', slot(hero.index), hero.def.meta.color, .92)
     this.juice(45, 6)
-    this.onUlt(hero.def, '★' + hero.stars + ' 전설 각성')
-    this.notify('★' + hero.stars + ' 각성 · ' + hero.def.name, borders[3], true)
+    this.onUlt(hero.def, label)
+    this.notify('★' + hero.stars + ' 각성 · ' + hero.def.name, borders[hero.def.rank], true)
     return hero
   }
   merge(index = this.selectedTile) {
     const lead = this.at(index)
     if (!lead) return
-    if (lead.def.rank === 3) {
+    if (lead.def.rank >= 3) {
       const donor = this.partner(lead)
       if (donor) return this.awaken(lead, donor)
       return
@@ -367,8 +460,11 @@ export class Match {
     const a = this.grid[from], b = this.grid[to]
     if (!a?.length || !b || a === b) return
     this.selectedTile = -1
+    if (a[0].def.id === 'hakama_iaido' && b[0]?.def.id === 'armed_soratetsu') {
+      return this.awaken(b[0], a[0])
+    }
     if (a[0].def.id === b[0]?.def.id) {
-      if (a[0].def.rank === 3) return this.awaken(b[0], a[0])
+      if (a[0].def.rank >= 3) return this.awaken(b[0], a[0])
       if (b.length === 3) return this.merge(to)
       b.push(...a.splice(-Math.min(a.length, 3 - b.length)))
     } else {
@@ -428,10 +524,10 @@ export class Match {
     for (let guard = 0; guard < 16; guard++) {
       let did = false
       if (this.autoAwaken) {
-        const legTiles = indices.filter(i => this.at(i)?.def.rank === 3)
-        outer: for (let a = 0; a < legTiles.length; a++) {
-          for (let b = a + 1; b < legTiles.length; b++) {
-            const ua = this.at(legTiles[a]), ub = this.at(legTiles[b])
+        const highTiles = indices.filter(i => this.at(i)?.def.rank >= 3)
+        outer: for (let a = 0; a < highTiles.length; a++) {
+          for (let b = a + 1; b < highTiles.length; b++) {
+            const ua = this.at(highTiles[a]), ub = this.at(highTiles[b])
             if (ua && ub && ua.def.id === ub.def.id) {
               const keep = ub.stars > ua.stars ? ub : ua
               const donor = keep === ua ? ub : ua
@@ -444,7 +540,7 @@ export class Match {
         }
       }
       if (!did && this.autoMerge) {
-        const fullIdx = this.grid.findIndex(s => s.length === 3 && s[0].def.rank < 3)
+        const fullIdx = this.grid.findIndex((s, idx) => s.length === 3 && s[0].def.rank < 3 && !this.isProtectedStack(idx))
         if (fullIdx >= 0) {
           this.merge(fullIdx)
           did = changed = true
@@ -453,6 +549,71 @@ export class Match {
       if (!did) break
     }
     return changed
+  }
+
+  armedPartsFor(id) {
+    const f = ARMED_FUSIONS.find(x => x.id === id)
+    if (!f) return null
+    return f.parts.map(([pid, need]) => {
+      const matches = indices.filter(i => this.at(i)?.def.id === pid && this.grid[i].length >= need)
+      if (!matches.length) return undefined
+      if (pid === f.inheritFrom) return matches.sort((a, b) => (this.at(b).stars || 0) - (this.at(a).stars || 0))[0]
+      return matches.sort((a, b) => this.grid[a].length - this.grid[b].length)[0]
+    })
+  }
+  canFuseArmed(id, checkCost = true) {
+    const f = ARMED_FUSIONS.find(x => x.id === id)
+    const tiles = this.armedPartsFor(id)
+    if (!f || !tiles || !tiles.every(i => i !== undefined)) return false
+    const freesTile = f.parts.some(([, need], idx) => this.grid[tiles[idx]].length === need) || this.grid.some(s => !s.length)
+    if (!freesTile) return false
+    return !checkCost || (this.gold >= f.gold && this.gems >= f.gems)
+  }
+  fusableArmed(checkCost = false) {
+    return ARMED_FUSIONS.filter(f => this.canFuseArmed(f.id, checkCost))
+  }
+  fuseArmed(id) {
+    const f = ARMED_FUSIONS.find(x => x.id === id)
+    if (!f) return
+    if (!this.canFuseArmed(id, false)) return this.notify('무장 합체 재료가 부족합니다')
+    if (this.gold < f.gold) return this.notify('골드가 부족합니다 (' + f.gold + 'G 필요)')
+    if (this.gems < f.gems) return this.notify('보석이 부족합니다 (' + f.gems + '◆ 필요)')
+    const tiles = this.armedPartsFor(id)
+    this.gold -= f.gold
+    this.gems -= f.gems
+    let inheritedStars = 0, totalKills = 0
+    f.parts.forEach(([pid, need], idx) => {
+      const ti = tiles[idx]
+      const removed = this.grid[ti].splice(-need)
+      for (const ru of removed) {
+        totalKills += ru.kills
+        if (pid === f.inheritFrom) inheritedStars = Math.max(inheritedStars, ru.stars || 0)
+      }
+      this.align(ti)
+    })
+    const existing = this.units.find(u => u.def.id === id)
+    if (existing) {
+      existing.kills += totalKills
+      existing.stars += 1 + inheritedStars
+      this.selectedTile = existing.index
+      this.effect('ult_dim', {x:0, y:0}, existing.def.meta.color, .30)
+      this.effect('lightning', slot(existing.index), borders[4], .95)
+      this.juice(48, 6.5)
+      this.onUlt(existing.def, '★' + existing.stars + ' 무장 초월')
+      this.notify('★' + existing.stars + ' 무장 각성 · ' + existing.def.name, borders[4], true)
+      return existing
+    }
+    const dest = tiles.find(i => !this.at(i)) ?? this.grid.findIndex(s => !s.length)
+    const hero = this.place(this.byId[id], dest)
+    hero.kills = totalKills
+    hero.stars = inheritedStars
+    this.selectedTile = dest
+    this.effect('ult_dim', {x:0, y:0}, borders[4], .32)
+    this.effect('lightning', slot(dest), hero.def.meta.color, 1.0)
+    this.juice(50, 7)
+    this.onUlt(hero.def, f.title)
+    this.notify('『' + hero.def.name + '』 무장 합체!', borders[4], true)
+    return hero
   }
 
   countById(id) {
@@ -555,35 +716,44 @@ export class Match {
   impact(u, target, skill, scale = 1) {
     const d = u.def, id = d.id
     const melee = d.rangeType === 'melee'
-    const heavy = id === 'oni_brawler' || id === 'dopo_club' || id === 'spiral_brawler'
-    const pierce = ['sniper_elite', 'spear_veteran', 'hairpin_needle', 'scar_fighter'].includes(id)
+    const heavy = id === 'oni_brawler' || id === 'dopo_club' || id === 'spiral_brawler' || id === 'armed_soratetsu'
+    const pierce = ['sniper_elite', 'spear_veteran', 'hairpin_needle', 'scar_fighter', 'armed_rin'].includes(id)
     const extraSplash = skill && id === 'necro_scythe' ? 0.35 : 0
     const starAoEMult = skill ? 1 + .15 * u.stars : 1
-    let radius = (skill ? (1.12 + d.rank * .31 + extraSplash) * starAoEMult
-      : melee ? .77 : id === 'garm_claw' && u.selfBuff > 0 ? .85 : pierce ? .42 : 0) * TILE_SIZE
+    let radius = (skill ? (1.12 + Math.min(3.5, d.rank) * .31 + extraSplash) * starAoEMult
+      : melee ? .77 : id === 'armed_rin' ? .85 : id === 'garm_claw' && u.selfBuff > 0 ? .85 : pierce ? .42 : 0) * TILE_SIZE
     if (skill && id === 'hakama_iaido') radius *= 0.52
-    const power = this.stats(u, skill).atk * scale * (skill ? 2.35 + .35 * d.rank : 1)
+    if (skill && id === 'armed_soratetsu') radius *= 0.78
+    const power = this.stats(u, skill).atk * scale * (skill ? 2.35 + .35 * Math.min(4, d.rank) : 1)
     const angle = Math.atan2(target.y - u.y, target.x - u.x)
     const fxKey = skill ? d.skill : d.attack
     const meta = d.meta
     if (fxKey.endsWith('_slash')) {
       this.effect('sprite', target, meta.color, .24, {key:fxKey, angle, size:skill ? 132 : 90, core:meta.core})
     }
+    if (!skill && id === 'armed_rin') {
+      this.effect('muzzle_blast', target, '#ff9b39', .28, {core: '#7cf2ff'})
+    }
     this.effect('sprite', target, meta.color, .18, {key:'impact_sparks', angle, size:48})
     if (skill) {
-      this.effect('nova', target, meta.color, d.rank === 3 ? .62 : .42, {size:radius})
-      // Distinct per-character / legendary signature skill VFX
+      this.effect('nova', target, meta.color, d.rank >= 3 ? .62 : .42, {size:radius})
       if (meta.style === 'rail_beam') {
         this.effect('rail_beam', u, meta.color, .34, {tx:target.x, ty:target.y - 12, core:meta.core, angle})
+      } else if (meta.style === 'ult_armed_rin') {
+        this.effect('ult_armed_rin', u, meta.color, .55, {tx:target.x, ty:target.y - 12, core:meta.core, angle})
       } else {
-        const dur = meta.style === 'ult_necro' ? .95 : d.rank === 3 ? .82 : .42
+        const dur = meta.style === 'ult_necro' ? .95 : d.rank >= 3 ? .85 : .42
         this.effect(meta.style, target, meta.color, dur, {angle, size:radius, core:meta.core, ox:u.x, oy:u.y - 14})
       }
     }
     const dx = target.x - u.x, dy = (target.y - u.y) / PERSPECTIVE_Y
     const length = Math.hypot(dx, dy) || 1
-    const pierceRange = id === 'scar_fighter' ? 2.4 : d.range + 0.8
-    const pierceWidth = id === 'scar_fighter' ? 42 : 38
+    const pierceRange = id === 'scar_fighter' ? 2.4 : id === 'armed_rin' ? d.range + 1.2 : d.range + 0.8
+    const pierceWidth = id === 'armed_rin' ? 48 : id === 'scar_fighter' ? 42 : 38
+    const vampBond = id === 'furcoat_boss' && this.hasBond('vampire_friends')
+    const pactBond = id === 'wolf_rubysword' && this.hasBond('blood_thorn_pact')
+    const lineageCrit = id === 'cyansword_hero' && this.hasBond('blade_lineage') ? 0.15 : 0
+    const echoC = id === 'pistol_girl' && this.hasBond('echo_partner') ? this.units.find(x => x.def.id === 'batwing_demon') : null
     for (const e of this.enemies) {
       if (e.hp <= 0) continue
       const ex = e.x - u.x, ey = (e.y - u.y) / PERSPECTIVE_Y
@@ -591,6 +761,9 @@ export class Match {
         && ex * dx + ey * dy > 0
         && Math.abs(ex * dy - ey * dx) < length * pierceWidth
       if (worldDistance(target, e) > radius && !inLine) continue
+      if (skill && id === 'armed_rin' && inLine) {
+        this.effect('muzzle_blast', e, '#ff9b39', .38, {core: '#7cf2ff'})
+      }
       if (d.damageType === 'debuffer' && !d.isBuffer) {
         const mult = (1 + .1 * this.levels.debuffer) * (skill ? 2 : 1) * (id === 'pink_flower' ? 1.25 : 1)
         const slowCap = id === 'pink_flower' ? .75 : .72
@@ -613,9 +786,10 @@ export class Match {
         e.stun = Math.max(e.stun, .35 * (e.boss ? .42 : 1))
         animate(e, 'stun')
       }
-      if ((heavy && (skill || (id !== 'spiral_brawler' && Math.random() < .19)))
-        || (skill && ((melee && id !== 'furcoat_boss') || id === 'redcoat_chain'))) {
-        const dur = id === 'spiral_brawler' ? 1.20 : heavy ? 1.45 : id === 'scar_fighter' ? .70 : .66
+      if ((heavy && (skill || (id !== 'spiral_brawler' && id !== 'armed_soratetsu' && Math.random() < .19)))
+        || (skill && ((melee && id !== 'furcoat_boss') || id === 'redcoat_chain' || id === 'armed_wilson'))) {
+        const dur = id === 'spiral_brawler' ? 1.20 : id === 'armed_soratetsu' ? 1.05 : heavy ? 1.45
+          : id === 'armed_wilson' ? .85 : id === 'scar_fighter' ? .70 : .66
         e.stun = Math.max(e.stun, dur * (e.boss ? .42 : 1))
         animate(e, 'stun')
       }
@@ -627,13 +801,24 @@ export class Match {
       const isExecute = skill && id === 'blackwing_angel' && e.hp < e.max * .30
       const execute = isExecute ? 2.2 : 1
       if (isExecute && e.hp > 0) this.effect('execute_mark', e, '#f5476c', .58)
-      const critChance = id === 'hakama_iaido' ? (skill ? 1.0 : .38)
+      const critChance = id === 'armed_soratetsu' ? (skill ? 1.0 : .45)
+        : id === 'hakama_iaido' ? (skill ? 1.0 : .38)
         : id === 'garm_claw' ? (u.selfBuff > 0 ? .37 : .15)
-        : id === 'katana_master' ? .34 : id === 'sniper_elite' ? .20
-        : (u.selfBuff > 0 ? .32 : .12)
+        : id === 'katana_master' ? .34 : id === 'armed_rin' ? .28 : id === 'armed_wilson' ? .26 : id === 'sniper_elite' ? .20
+        : (u.selfBuff > 0 ? .32 : .12) + lineageCrit
       const crit = Math.random() < critChance
-      const bossMult = (skill && id === 'hakama_iaido' && e.boss) ? 2.0 : 1.0
-      this.damage(u, e, power * (e === target || skill ? 1 : .62) * execute * bossMult, crit, heavy || skill)
+      const bossMult = (skill && id === 'armed_soratetsu' && e.boss) ? 2.4
+        : (skill && id === 'hakama_iaido' && e.boss) ? 2.0 : 1.0
+      const vampMult = vampBond && (e.vuln > 0 || e.stun > 0) ? 1.35 : 1.0
+      const hitDmg = power * (e === target || skill ? 1 : .62) * execute * bossMult * vampMult
+      this.damage(u, e, hitDmg, crit, heavy || skill)
+      if (pactBond && (e.vuln > 0 || e.slow > 0) && e.hp > 0) {
+        if (e === target) this.effect('blood_detonate', e, '#ff2f5e', .34, {core: '#ffe0f1'})
+        this.damage(u, e, hitDmg * 0.25, false, false)
+      }
+      if (echoC && e.hp > 0 && e === target) {
+        this.damage(echoC, e, this.stats(echoC, false).atk * 0.35, false, false)
+      }
     }
   }
   find(u) {
@@ -653,17 +838,66 @@ export class Match {
     if (skill) {
       u.mp = 0
       u.flash = .06
-      const isLeg = d.rank === 3
-      if (isLeg) {
-        this.juice(45, 5.5)
-        this.effect('ult_dim', {x:0, y:0}, d.meta.color, .26)
+      const isHigh = d.rank >= 3
+      if (isHigh) {
+        this.juice(d.rank === 4 ? 50 : 45, d.rank === 4 ? 6.5 : 5.5)
+        this.effect('ult_dim', {x:0, y:0}, d.meta.color, d.rank === 4 ? .30 : .26)
         this.onUlt(d, d.meta.title)
       }
-      this.effect('cast_sigil', slot(u.index), d.meta.color, isLeg ? .68 : .40, {
+      this.effect('cast_sigil', slot(u.index), d.meta.color, isHigh ? .68 : .40, {
         style: d.meta.style,
         rank: d.rank,
         label: d.rank >= 2 ? d.meta.title : ''
       })
+      if (d.id === 'cyansword_hero' && this.hasBond('blade_lineage')) {
+        u.mp = 25
+      }
+      if (d.id === 'pink_flower' && this.hasBond('blood_thorn_pact')) {
+        for (const ally of this.units) {
+          if (ally.def.id === 'wolf_rubysword') ally.mp = Math.min(100, ally.mp + 25)
+        }
+      }
+      if (d.id === 'blonde_sword' && this.hasBond('paradox_self') && (this._paradoxCd || 0) <= 0) {
+        this._paradoxCd = 1.8
+        for (const cUnit of this.units.filter(x => x.def.id === 'batwing_demon')) {
+          this.effect('dark_cleave', e, '#b474ff', .48, {core: '#f1e3ff'})
+          const cDmg = this.stats(cUnit, true).atk * 1.80
+          for (const foe of this.enemies) {
+            if (foe.hp > 0 && worldDistance(e, foe) <= 1.25 * TILE_SIZE) this.damage(cUnit, foe, cDmg, false, true)
+          }
+        }
+      }
+      if (d.id === 'pistol_girl') {
+        if (this.hasBond('back_to_back') && (this._b2bCd || 0) <= 0) {
+          this._b2bCd = 1.6
+          const clay = this.units.find(x => x.def.id === 'blonde_sword')
+          if (clay) {
+            this.effect('iaido_line', e, '#a8e6ff', .40, {core: '#ffffff', angle: Math.atan2(e.y - clay.y, e.x - clay.x)})
+            const kDmg = this.stats(clay, true).atk * 1.60
+            for (const foe of this.enemies) {
+              if (foe.hp > 0 && worldDistance(e, foe) <= 1.15 * TILE_SIZE) {
+                foe.stun = Math.max(foe.stun, .45 * (foe.boss ? .42 : 1))
+                animate(foe, 'stun')
+                this.damage(clay, foe, kDmg, false, true)
+              }
+            }
+          }
+        }
+        if (this.hasBond('echo_partner')) {
+          this._echoCount = (this._echoCount || 0) + 1
+          if (this._echoCount >= 2) {
+            this._echoCount = 0
+            const cUnit = this.units.find(x => x.def.id === 'batwing_demon')
+            if (cUnit) {
+              this.effect('dark_cleave', e, '#b474ff', .50, {core: '#7cf2ff'})
+              const cDmg = this.stats(cUnit, true).atk * 2.0
+              for (const foe of this.enemies) {
+                if (foe.hp > 0 && worldDistance(e, foe) <= 1.35 * TILE_SIZE) this.damage(cUnit, foe, cDmg, false, true)
+              }
+            }
+          }
+        }
+      }
       if (d.id === 'suit_gunfu') {
         u.auraBoost = 3.0
         this.effect('merc_aura', slot(u.index), d.meta.color, .55, {size: 118, core: d.meta.core})
@@ -713,14 +947,18 @@ export class Match {
       }
     } else if (!(u.selfBuff > 0)) {
       const buffs = this.buffsAt(u.index)
-      u.mp = Math.min(100, u.mp + (d.mpGain + 5 * u.stars) * buffs.mpMult)
+      const bonusMp = d.id === 'redcoat_chain' && this.hasBond('vampire_friends') && this.units.some(x => x.def.id === 'furcoat_boss' && x.selfBuff > 0) ? 6 : 0
+      u.mp = Math.min(100, u.mp + (d.mpGain + 5 * u.stars + bonusMp) * buffs.mpMult)
     }
     if (key.endsWith('_slash')) return this.impact(u, e, skill)
     const count = skill ? volleys[d.id] || 1 : 1
     const targets = this.enemies.filter(a => a.hp > 0 && worldDistance(slot(u.index), a) <= d.range * TILE_SIZE)
+    const bounces = d.id === 'armed_wilson' ? 2 : 0
     for (let i = 0; i < count; i++) {
-      this.shots.push({x:u.x, y:u.y - 10, u, e:i ? targets[i % targets.length] || e : e,
-        key:i ? d.attack : key, skill:skill && !i, delay:i * .08, volley:i > 0, age:0})
+      const firstTarget = i ? targets[i % targets.length] || e : e
+      this.shots.push({x:u.x, y:u.y - 10, u, e:firstTarget,
+        key:i ? d.attack : key, skill:skill && !i, delay:i * .08, volley:i > 0, age:0,
+        bounces, hitSet: bounces ? new Set([firstTarget]) : null})
     }
   }
   projectile(s, dt) {
@@ -737,7 +975,22 @@ export class Match {
     }
     s.age += dt
     if (len <= travel) {
-      this.impact(s.u, s.e, s.skill, s.volley ? .55 : 1)
+      this.impact(s.u, s.e, s.skill, s.bounced ? .48 : s.volley ? .55 : 1)
+      if (s.bounces > 0) {
+        const nextE = this.enemies
+          .filter(a => a.hp > 0 && a !== s.e && (!s.hitSet || !s.hitSet.has(a)) && worldDistance(s.e, a) <= 2.4 * TILE_SIZE)
+          .sort((a, b) => worldDistance(s.e, a) - worldDistance(s.e, b))[0]
+        if (nextE) {
+          s.bounces--
+          s.bounced = true
+          s.skill = false
+          s.hitSet?.add(nextE)
+          s.x = s.e.x
+          s.y = s.e.y - 12
+          s.e = nextE
+          return true
+        }
+      }
       return false
     }
     s.x += dx * travel / len
@@ -839,6 +1092,8 @@ export class Match {
   step(dt) {
     if (this.result) return
     this.time += dt
+    this._paradoxCd = Math.max(0, (this._paradoxCd || 0) - dt)
+    this._b2bCd = Math.max(0, (this._b2bCd || 0) - dt)
     this.effects = this.effects.filter(f => (f.age += dt) < f.duration)
     for (const e of [...this.fallen, ...this.enemies]) {
       e.age += dt

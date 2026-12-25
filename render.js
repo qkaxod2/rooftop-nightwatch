@@ -1,6 +1,6 @@
 import { bakeWorld, ambient, slot, tileQuad, depthScale, path, PERIMETER, TILE_SIZE, PERSPECTIVE_Y } from './arena.js'
 import { stamp } from './icons.js'
-import { borders, RECIPES, auraTiles } from './simulation.js'
+import { borders, RECIPES, ARMED_FUSIONS, auraTiles } from './simulation.js'
 
 const ink = '#08070e'
 const ivory = '#f4ecd8'
@@ -33,7 +33,8 @@ export async function loadAtlas(d) {
 const portraitCrops = {
   necro_scythe: [542, 290, 64],
   blackwing_angel: [150, 406, 84],
-  whitewing_angel: [40, 44, 48]
+  whitewing_angel: [40, 44, 48],
+  armed_soratetsu: [36, 22, 54]
 }
 export function portrait(canvas, d) {
   const ctx = canvas.getContext('2d')
@@ -123,12 +124,8 @@ function ring(ctx, pos, radius, color, phase = 0, step = 15, height = PERSPECTIV
   }
 }
 
-export function mergeHit(game, x, y) {
-  return game.grid.findIndex((s, i) => {
-    if (s.length !== 3) return false
-    const center = slot(i)
-    return Math.abs(center.x - x) <= 32 && Math.abs(center.y - 46 - y) <= 13
-  })
+export function mergeHit() {
+  return -1
 }
 function badge(ctx, x, y, w, h, label, color, bg, border = color) {
   rect(ctx, x - w/2, y - h/2, w, h, ink)
@@ -140,13 +137,21 @@ function roleMark(ctx, x, y, kind) {
   const rx = round(x), ry = round(y)
   const border = kind === 'heavy' ? '#ff9b39' : kind === 'stun' ? '#ffd452'
     : kind === 'buff' ? '#ffe994' : kind === 'immune' ? '#ff7ab8'
-    : kind === 'hybrid' ? '#ff4d6d' : '#c98aff'
+    : kind === 'hybrid' ? '#ff4d6d' : kind === 'bond' ? '#7cf2ff' : '#c98aff'
   const bg = kind === 'heavy' ? '#331a0a' : kind === 'stun' ? '#2c200b'
     : kind === 'buff' ? '#2b2410' : kind === 'immune' ? '#301325'
-    : kind === 'hybrid' ? '#330d18' : '#241436'
+    : kind === 'hybrid' ? '#330d18' : kind === 'bond' ? '#0c2230' : '#241436'
   rect(ctx, rx, ry, 14, 14, ink)
   rect(ctx, rx + 1, ry + 1, 12, 12, border)
   rect(ctx, rx + 2, ry + 2, 10, 10, bg)
+  if (kind === 'bond') {
+    // Crisp interlocking pixel link mark in neon cyan
+    rect(ctx, rx + 3, ry + 4, 4, 4, '#7cf2ff')
+    rect(ctx, rx + 4, ry + 5, 2, 2, '#0c2230')
+    rect(ctx, rx + 7, ry + 6, 4, 4, '#ffffff')
+    rect(ctx, rx + 8, ry + 7, 2, 2, '#0c2230')
+    return
+  }
   if (kind === 'debuff') {
     // Crisp downward pixel chevron / hex mark (▼) in mint-violet
     rect(ctx, rx + 3, ry + 4, 8, 2, '#5cf2b8')
@@ -183,16 +188,19 @@ function roleMark(ctx, x, y, kind) {
 function squadUI(ctx, game, stack, i) {
   const { x, y } = slot(i)
   const u = stack[0], n = stack.length
-  const bright = Math.floor(game.time * 5) % 2
   const barY = y + 34
+  const bonded = game.bondsForTile(i).length > 0
   if (n === 3) {
-    badge(ctx, x, y - 46, 60, 22, '합성!', bright ? ivory : '#fff', bright ? crimson : '#8e203b', ivory)
-    badge(ctx, x + 28, barY + 2, 48, 17, 'x3 MAX', ivory, '#161522', crimson)
+    const col = bonded ? cyan : '#ffd452'
+    badge(ctx, x + 36, barY + 2, 26, 17, 'x3', col, bonded ? '#0e2230' : '#241c0d', col)
   } else if (n === 2) {
     badge(ctx, x + 36, barY + 2, 26, 17, 'x2', cyan, '#121826', cyan)
   }
-  if (u.stars) badge(ctx, x + 34, barY + 2, 34, 17, '★' + u.stars, '#ffd452', '#261b0c', '#ffd452')
-  const totalW = n === 3 ? 42 : 56
+  if (u.stars) {
+    const isArmed = u.def.rank === 4
+    badge(ctx, x + 34, barY + 2, 34, 17, '★' + u.stars, isArmed ? '#ff7aa8' : '#ffd452', isArmed ? '#2a0e1d' : '#261b0c', isArmed ? '#ff3d7f' : '#ffd452')
+  }
+  const totalW = 56
   const start = x - (n > 1 || u.stars ? 46 : totalW / 2)
   const gap = 2
   const segW = Math.floor((totalW - gap * (n - 1)) / n)
@@ -200,13 +208,40 @@ function squadUI(ctx, game, stack, i) {
   stack.forEach((member, idx) => {
     const sx = start + idx * (segW + gap)
     rect(ctx, sx, barY, segW, 3, '#252a3f')
-    rect(ctx, sx, barY, segW * member.mp / 100, 3, member.mp >= 100 ? ivory : cyan)
+    rect(ctx, sx, barY, segW * member.mp / 100, 3, member.mp >= 100 ? ivory : u.def.rank === 4 ? '#ff6b9d' : cyan)
   })
 }
-function hero(ctx, u, n, time) {
+function echoSprite(ctx, echoDef, u, x, y, scale, time) {
+  if (!echoDef?.image) return
+  const acting = u.state === 'attack' || u.state === 'skill'
+  const state = echoDef.states[acting ? u.state : 'idle'] || echoDef.states.idle
+  const age = acting ? u.age / (u.cycle || 1) : time * 1.15
+  const frame = Math.floor(age * state.fps)
+  const n = state.loop ? frame % state.frame_count : Math.min(frame, state.frame_count - 1)
+  const ox = x - u.face * (acting ? 8 : 15) * scale
+  const oy = y - (acting ? 3 : 6 + Math.sin(time * 4) * 2) * scale
+  ctx.save()
+  ctx.translate(round(ox), round(oy))
+  ctx.scale(u.face, 1)
+  ctx.globalAlpha = acting ? 0.62 : 0.30 + 0.08 * Math.sin(time * 5)
+  ctx.drawImage(acting ? echoDef.white : echoDef.image,
+    n * echoDef.frameWidth, state.row * echoDef.frameHeight, echoDef.frameWidth, echoDef.frameHeight,
+    -round(echoDef.pivot.x * scale), -round(echoDef.pivot.y * scale),
+    round(echoDef.frameWidth * scale), round(echoDef.frameHeight * scale))
+  ctx.restore()
+}
+function hero(ctx, u, n, time = 0, byId = null) {
   const ds = depthScale(u.y)
-  const s = (n > 1 ? 0.78 : 0.90) * ds
-  // Radiant golden-tier aura ring beneath awakened Legendary units
+  const s = (n > 1 ? 0.78 : u.def.rank === 4 ? 0.94 : 0.90) * ds
+  // Signature counter-rotating dual seal under Rank-4 Armed units
+  if (u.def.rank === 4) {
+    ctx.save()
+    ctx.globalAlpha = 0.78
+    ring(ctx, {x: u.x, y: u.y + 24}, 30 * ds, '#ff3d7f', time * 3.2, 8, PERSPECTIVE_Y)
+    ring(ctx, {x: u.x, y: u.y + 24}, 22 * ds, u.def.meta?.color || cyan, -time * 4.5, 9, PERSPECTIVE_Y)
+    ctx.restore()
+  }
+  // Radiant golden-tier aura ring beneath awakened Legendary / Armed units
   if (u.stars > 0) {
     const auraPulse = 0.50 + 0.35 * Math.sin(time * 5.5)
     ctx.save()
@@ -214,7 +249,7 @@ function hero(ctx, u, n, time) {
     ring(ctx, {x: u.x, y: u.y + 24}, (27 + Math.min(8, u.stars * 2)) * ds, u.def.meta?.color || '#ffd452', -time * 2.5, 8, PERSPECTIVE_Y)
     ctx.restore()
   }
-  // Pulsing crimson self-buff ring under Mirkkala (진조재림)
+  // Pulsing crimson self-buff ring under Mirkkala / Garm
   if (u.selfBuff > 0) {
     const bp = 0.60 + 0.35 * Math.sin(time * 12)
     ctx.save()
@@ -230,8 +265,23 @@ function hero(ctx, u, n, time) {
     ring(ctx, {x: u.x, y: u.y + 24}, (n > 1 ? 20 : 25) * ds, u.def.meta.color, time * 4, 9, PERSPECTIVE_Y)
     ctx.restore()
   }
-  shadow(ctx, u.x, u.y + 24, (n > 1 ? 30 : 38) * ds)
+  shadow(ctx, u.x, u.y + 24, (n > 1 ? 30 : u.def.rank === 4 ? 42 : 38) * ds)
+  if (u.def.meta?.echoId && byId?.[u.def.meta.echoId]) {
+    echoSprite(ctx, byId[u.def.meta.echoId], u, u.x, u.y + 24, s * 0.94, time)
+  }
   sprite(ctx, u, u.x, u.y + 24, s)
+  // Bespoke orbiting weapon motes for Armed Wilson (Kira blades) & Armed Rin (Zamiel mana shells)
+  if (u.def.id === 'armed_wilson' || u.def.id === 'armed_rin') {
+    const isWil = u.def.id === 'armed_wilson'
+    const c1 = isWil ? '#d97aff' : '#ff9b39', c2 = isWil ? '#ffd452' : '#7cf2ff'
+    for (let k = 0; k < 3; k++) {
+      const a = time * (isWil ? 4.4 : 3.2) + k * (tau / 3)
+      const ox = u.x + Math.cos(a) * 24 * ds
+      const oy = u.y + 4 + Math.sin(a) * 11 * ds
+      rect(ctx, ox - 3, oy - 3, 6, 6, ink)
+      rect(ctx, ox - 2, oy - 2, 4, 4, k % 2 ? c1 : c2)
+    }
+  }
 }
 function monster(ctx, atlas, e, time) {
   const ds = depthScale(e.y)
@@ -335,19 +385,20 @@ function fx(ctx, atlas, f) {
       ctx.restore()
       break
     case 'cast_sigil': {
-      const r = (f.rank === 3 ? 46 : 30) * (0.6 + p * 0.7)
+      const high = f.rank >= 3
+      const r = (f.rank === 4 ? 54 : high ? 46 : 30) * (0.6 + p * 0.7)
       ctx.save()
       ctx.globalAlpha = 1 - p * 0.85
       ring(ctx, {x, y: y + 24}, r, color, p * 4, 8, PERSPECTIVE_Y)
-      if (f.rank === 3) {
-        ring(ctx, {x, y: y + 24}, r * 0.65, core, -p * 6, 10, PERSPECTIVE_Y)
-        const beamW = round((1 - p) * 34)
-        ctx.globalAlpha = 0.28 * (1 - p)
+      if (high) {
+        ring(ctx, {x, y: y + 24}, r * 0.65, f.rank === 4 ? '#ff3d7f' : core, -p * 6, 10, PERSPECTIVE_Y)
+        const beamW = round((1 - p) * (f.rank === 4 ? 44 : 34))
+        ctx.globalAlpha = (f.rank === 4 ? 0.34 : 0.28) * (1 - p)
         rect(ctx, x - beamW / 2, 40, beamW, y - 16, color)
       }
       ctx.globalAlpha = 1 - p
-      const labelSize = f.rank === 3 ? (f.label.length >= 11 ? 12 : 14) : (f.label.length >= 11 ? 10 : 11)
-      if (f.label) text(ctx, f.label, x, y - 34 - p * 22, f.rank === 3 ? ivory : color, labelSize)
+      const labelSize = high ? (f.label.length >= 11 ? 12 : 14) : (f.label.length >= 11 ? 10 : 11)
+      if (f.label) text(ctx, f.label, x, y - 34 - p * 22, high ? ivory : color, labelSize)
       ctx.restore()
       break
     }
@@ -715,6 +766,82 @@ function fx(ctx, atlas, f) {
       ctx.restore()
       break
     }
+    // ==================== RANK-4 ARMED BESPOKE ULTIMATES ====================
+    case 'ult_armed_sora': {
+      ctx.save()
+      const fade = 1 - p * 0.75
+      // Black-moon eclipse backdrop + magenta/cyan double seal
+      ctx.globalAlpha = 0.52 * fade
+      ctx.fillStyle = '#0d0618'
+      ctx.beginPath()
+      const mr = 44 + p * 66
+      ctx.ellipse(round(x), round(y - 10), round(mr), round(mr * 0.85), 0, 0, tau)
+      ctx.fill()
+      ctx.globalAlpha = fade
+      ring(ctx, {x, y: y + 8}, 26 + p * 104, '#ff3d7f', -p * 6, 7, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 8}, 18 + p * 78, '#42f5ff', p * 8, 8, PERSPECTIVE_Y)
+      const angles = [-0.52, 0.44, -0.06, 1.15]
+      angles.forEach((ang, idx) => {
+        ctx.save()
+        ctx.translate(round(x), round(y - 12 + (idx - 1.5) * 11))
+        ctx.rotate(ang)
+        const lw = 210 + p * 150, lh = Math.max(2, round((1 - p) * (idx === 2 ? 18 : 11)))
+        rect(ctx, -lw / 2, -lh / 2, lw, lh, idx === 3 ? '#ff3d7f' : '#42f5ff')
+        rect(ctx, -lw * 0.46, -Math.max(1, lh / 4), lw * 0.92, Math.max(2, lh / 2), '#ffffff')
+        ctx.restore()
+      })
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * tau + p * 3.2
+        const r = 20 + p * 110
+        rect(ctx, x + Math.cos(a) * r - 3, y - 8 + Math.sin(a) * r * PERSPECTIVE_Y - 3, 6, 4, i % 3 === 0 ? '#ff3d7f' : i % 2 ? '#42f5ff' : '#ffffff')
+      }
+      ctx.restore()
+      break
+    }
+    case 'ult_armed_rin': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.80
+      const w = Math.max(4, round((1 - p) * 26))
+      ctx.strokeStyle = '#ff9b39'
+      ctx.lineWidth = w
+      ctx.beginPath()
+      ctx.moveTo(round(f.x), round(f.y - 12))
+      ctx.lineTo(round(f.tx), round(f.ty))
+      ctx.stroke()
+      ctx.strokeStyle = '#7cf2ff'
+      ctx.lineWidth = Math.max(2, round(w * 0.56))
+      ctx.beginPath()
+      ctx.moveTo(round(f.x), round(f.y - 12))
+      ctx.lineTo(round(f.tx), round(f.ty))
+      ctx.stroke()
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = Math.max(1, round(w * 0.24))
+      ctx.beginPath()
+      ctx.moveTo(round(f.x), round(f.y - 12))
+      ctx.lineTo(round(f.tx), round(f.ty))
+      ctx.stroke()
+      ring(ctx, {x: f.x, y: f.y + 8}, 16 + p * 46, '#ff3d7f', -p * 5, 8, PERSPECTIVE_Y)
+      ring(ctx, {x: f.tx, y: f.ty}, 22 + p * 84, '#ff9b39', p * 6, 8, PERSPECTIVE_Y)
+      ring(ctx, {x: f.tx, y: f.ty}, 14 + p * 56, '#7cf2ff', -p * 7, 9, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'ult_armed_wilson': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.76
+      crossSlash(ctx, x, y - 12, 112, p, '#d97aff', '#ffffff', 0.78)
+      crossSlash(ctx, x, y - 12, 88, p, '#ffd452', '#fff9e6', 0)
+      ring(ctx, {x, y: y + 8}, 24 + p * 98, '#ff3d7f', p * 6, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 8}, 16 + p * 72, '#d97aff', -p * 8, 9, PERSPECTIVE_Y)
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * tau + p * 7
+        const r = 18 + p * 96
+        const kx = x + Math.cos(a) * r, ky = y - 8 + Math.sin(a) * r * PERSPECTIVE_Y
+        stamp(ctx, atlas, 'spinning_kunai_alt', kx, ky, 34, a + p * 12)
+      }
+      ctx.restore()
+      break
+    }
     case 'execute_mark':
       crossSlash(ctx, x, y - 18, 42, p, crimson, ivory, 0.78)
       text(ctx, 'EXECUTE!', x, y - 46 - p * 28, crimson, 15)
@@ -903,15 +1030,37 @@ export function renderer(board, image, atlas) {
     }
     if (lead) {
       quadBrackets(ctx, tileQuad(selected), ivory, 6, 0.24, 3.5)
+      const partners = game.partnerTilesFor(selected)
+      if (partners.length) {
+        const p0 = slot(selected)
+        for (const { tile, kind } of partners) {
+          const p1 = slot(tile)
+          const col = kind === 'armed' ? '#ff3d7f' : cyan
+          ctx.save()
+          ctx.strokeStyle = kind === 'armed' ? 'rgba(255, 61, 127, 0.78)' : 'rgba(124, 242, 255, 0.68)'
+          ctx.lineWidth = 2
+          ctx.setLineDash([6, 4])
+          ctx.beginPath()
+          ctx.moveTo(round(p0.x), round(p0.y))
+          ctx.lineTo(round(p1.x), round(p1.y))
+          ctx.stroke()
+          ctx.restore()
+          quadBrackets(ctx, tileQuad(tile), col, 5, 0.24, 3)
+        }
+      }
     }
 
-    // Highlight hovered Legendary recipe ingredients on the rooftop with gold brackets & link lines
+    // Highlight hovered Legendary recipe or Armed fusion ingredients on the rooftop
     if (highlightRecipeId) {
-      const tiles = (game.ingredientsFor(highlightRecipeId) || []).filter(idx => idx !== undefined)
-      const pulseGold = Math.floor(game.time * 8) % 2 ? '#ffe985' : '#f8c957'
+      const isArmedHi = ARMED_FUSIONS.some(f => f.id === highlightRecipeId)
+      const rawTiles = isArmedHi ? game.armedPartsFor(highlightRecipeId) : game.ingredientsFor(highlightRecipeId)
+      const tiles = (rawTiles || []).filter(idx => idx !== undefined)
+      const pulseCol = isArmedHi
+        ? (Math.floor(game.time * 8) % 2 ? '#ff7aa8' : '#ff3d7f')
+        : (Math.floor(game.time * 8) % 2 ? '#ffe985' : '#f8c957')
       if (tiles.length >= 2) {
         ctx.save()
-        ctx.strokeStyle = 'rgba(248, 201, 87, 0.72)'
+        ctx.strokeStyle = isArmedHi ? 'rgba(255, 61, 127, 0.80)' : 'rgba(248, 201, 87, 0.72)'
         ctx.lineWidth = 2
         ctx.setLineDash([6, 4])
         ctx.beginPath()
@@ -925,8 +1074,8 @@ export function renderer(board, image, atlas) {
         ctx.restore()
       }
       for (const ti of tiles) {
-        quadFill(ctx, tileQuad(ti), 'rgba(248, 201, 87, 0.18)')
-        quadBrackets(ctx, tileQuad(ti), pulseGold, 5, 0.28, 3.5)
+        quadFill(ctx, tileQuad(ti), isArmedHi ? 'rgba(255, 61, 127, 0.18)' : 'rgba(248, 201, 87, 0.18)')
+        quadBrackets(ctx, tileQuad(ti), pulseCol, 5, 0.28, 3.5)
       }
     }
 
@@ -937,7 +1086,7 @@ export function renderer(board, image, atlas) {
     ].sort((a, b) => a.footY - b.footY)
     for (const a of actors) {
       if (a.kind === 'enemy') monster(ctx, atlas, a.e, game.time)
-      else hero(ctx, a.u, game.grid[a.u.index].length, game.time)
+      else hero(ctx, a.u, game.grid[a.u.index].length, game.time, game.byId)
     }
 
     for (const s of game.shots) {
@@ -969,6 +1118,31 @@ export function renderer(board, image, atlas) {
           rect(ctx, tx - 4, ty - 4, 8, 8, k % 2 ? '#ff7b29' : '#fff1ad')
         }
         ctx.restore()
+      } else if (s.u?.def.id === 'armed_wilson') {
+        ctx.save()
+        ctx.globalAlpha = 0.85
+        for (let k = 1; k <= 3; k++) {
+          const tx = s.x - Math.cos(s.angle) * (k * 13)
+          const ty = s.y - Math.sin(s.angle) * (k * 13)
+          rect(ctx, tx - 4, ty - 4, 8, 8, k % 2 ? '#d97aff' : '#ffd452')
+        }
+        ctx.restore()
+      } else if (s.u?.def.id === 'armed_rin') {
+        const len = beam ? 78 : 34
+        ctx.save()
+        ctx.strokeStyle = '#ff9b39'
+        ctx.lineWidth = beam ? 7 : 4
+        ctx.beginPath()
+        ctx.moveTo(round(s.x - Math.cos(s.angle) * len), round(s.y - Math.sin(s.angle) * len))
+        ctx.lineTo(round(s.x), round(s.y))
+        ctx.stroke()
+        ctx.strokeStyle = cyan
+        ctx.lineWidth = beam ? 3 : 2
+        ctx.beginPath()
+        ctx.moveTo(round(s.x - Math.cos(s.angle) * len), round(s.y - Math.sin(s.angle) * len))
+        ctx.lineTo(round(s.x), round(s.y))
+        ctx.stroke()
+        ctx.restore()
       } else if (s.key === 'sniper_bullet' || beam) {
         const len = beam ? 58 : 22
         ctx.save()
@@ -989,10 +1163,12 @@ export function renderer(board, image, atlas) {
     game.grid.forEach((s, i) => {
       if (!s.length) return
       squadUI(ctx, game, s, i)
-      // Tiny gold star tag on top-right corner of tiles holding a 3/3 craftable Legendary ingredient
+      // Tiny gold star tag on top-right corner of tiles holding a 3/3 craftable Legendary ingredient, or bond link mark
+      const qCorner = tileQuad(i)
       if (craftableTiles.has(i)) {
-        const q = tileQuad(i)
-        text(ctx, '★', q[1].x - 14, q[1].y + 12, Math.floor(game.time * 4) % 2 ? '#fff2a6' : '#f8c957', 13)
+        text(ctx, '★', qCorner[1].x - 14, qCorner[1].y + 12, Math.floor(game.time * 4) % 2 ? '#fff2a6' : '#f8c957', 13)
+      } else if (game.bondsForTile(i).length > 0) {
+        roleMark(ctx, qCorner[1].x - 21, qCorner[1].y + 5, 'bond')
       }
       // Crisp top-left Stun / Debuff / Buff / Immune / Hybrid role identification emblems
       const leadDef = s[0].def

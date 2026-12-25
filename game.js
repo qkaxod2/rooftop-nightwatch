@@ -1,7 +1,7 @@
 import { STAGE_W, STAGE_H, tileAt } from './arena.js'
-import { Match, RECIPES, REROLL_COST, PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
+import { Match, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
 import { icons } from './icons.js'
-import { loadImage, loadAtlas, renderer, portrait, mergeHit } from './render.js'
+import { loadImage, loadAtlas, renderer, portrait } from './render.js'
 import { sfx } from './audio.js'
 
 const $ = id => document.getElementById(id)
@@ -65,14 +65,16 @@ function runAutoSweep() {
   return changed
 }
 
-function roleBadgesHtml(d) {
+function roleBadgesHtml(d, activeBonds = []) {
   let out = ''
+  if (d.isArmed) out += '<span class="role-tag armed">★무장</span>'
   if (d.heavyStun) out += '<span class="role-tag heavy">⚡강기절</span>'
   else if (d.isStunner) out += '<span class="role-tag stun">⚡기절</span>'
   if (d.isDebuffer) out += `<span class="role-tag debuff">${d.id === 'monk_whip' ? '▼둔화' : '▼디버프'}</span>`
   if (d.isBuffer) out += `<span class="role-tag buff">${d.id === 'whitewing_angel' ? '▲딜·가속' : '▲공속버프'}</span>`
   if (d.stunImmune) out += '<span class="role-tag immune">🛡면역</span>'
   if (d.isHybrid) out += '<span class="role-tag hybrid">✦물마·전맵</span>'
+  for (const b of activeBonds) out += `<span class="role-tag bond" title="${b.desc}">◆${b.name}</span>`
   return out
 }
 
@@ -213,6 +215,8 @@ function updateUnitDock(craftable) {
     return
   }
   const d = u.def, squad = game.grid[i], n = squad.length
+  const tileBonds = game.bondsForTile(i)
+  const roleHtml = roleBadgesHtml(d, tileBonds)
   if (lastPortrait !== d) {
     portrait($('portrait'), d)
     lastPortrait = d
@@ -220,8 +224,8 @@ function updateUnitDock(craftable) {
     put('name', d.name)
     put('type', types[d.damageType])
     put('reach', d.globalRange ? '전체 맵' : ranges[d.rangeType] + ' ' + d.range.toFixed(1))
-    $('role-tags').innerHTML = roleBadgesHtml(d)
   }
+  if ($('role-tags').innerHTML !== roleHtml) $('role-tags').innerHTML = roleHtml
   put('tier', ranks[d.rank] + (u.stars ? ' ★' + u.stars : ''))
   put('stack-badge', n === 3 ? 'x3' : n > 1 ? 'x' + n : '')
   const stats = game.stats(u)
@@ -229,18 +233,39 @@ function updateUnitDock(craftable) {
   put('dps', stats.dps * n)
   put($('sell').querySelector('b'), game.refund(u))
   $('sell').disabled = false
-  const legendary = d.rank === 3
-  $('merge').disabled = legendary ? !game.partner(u) : n < 3
-  put($('merge').querySelector('.micro'), legendary ? '각성' : '합성')
-  $('merge').title = legendary
-    ? '같은 전설 2명으로 각성 · 별당 공격력 +120% · 공속 +15% · 스킬 위력/범위 강화'
+  const highTier = d.rank >= 3
+  $('merge').disabled = highTier ? !game.partner(u) : n < 3
+  put($('merge').querySelector('.micro'), highTier ? '각성' : '합성')
+  $('merge').title = highTier
+    ? '동일 전설/무장 유닛으로 각성 · 별당 공격력 +120% · 공속 +15% · 스킬 강화'
     : '같은 유닛 3명으로 합성'
-  $('reroll').hidden = !legendary
-  $('reroll').disabled = !legendary || game.gems < REROLL_COST
+  $('reroll').hidden = d.rank !== 3
+  $('reroll').disabled = d.rank !== 3 || game.gems < REROLL_COST
   $('reroll').classList.toggle('poor', game.gems < REROLL_COST)
-  const recipe = craftable.find(r => r.ingredients.includes(d.id))
-  $('craft-quick').hidden = !recipe
-  $('craft-quick').dataset.id = recipe?.id || ''
+  const armed = ARMED_FUSIONS.find(f => f.parts.some(([pid]) => pid === d.id) && game.canFuseArmed(f.id, false))
+  const recipe = !armed && craftable.find(r => r.ingredients.includes(d.id))
+  const quick = $('craft-quick')
+  if (armed) {
+    quick.hidden = false
+    quick.classList.add('armed')
+    quick.dataset.mode = 'armed'
+    quick.dataset.id = armed.id
+    const ready = game.canFuseArmed(armed.id, true)
+    quick.disabled = !ready
+    put(quick, armed.gems ? `무장 ${armed.gems}◆` : '무장!')
+  } else if (recipe) {
+    quick.hidden = false
+    quick.classList.remove('armed')
+    quick.dataset.mode = 'recipe'
+    quick.dataset.id = recipe.id
+    quick.disabled = false
+    put(quick, '전설!')
+  } else {
+    quick.hidden = true
+    quick.classList.remove('armed')
+    quick.dataset.mode = ''
+    quick.dataset.id = ''
+  }
 }
 function triggerUltCutin(def, skillLabel) {
   const el = $('ult-cutin')
@@ -266,19 +291,32 @@ function updateTracker() {
     }
     return
   }
-  const items = RECIPES.map(r => {
+  const armedItems = ARMED_FUSIONS.map(f => {
+    const metParts = f.parts.map(([pid, need]) => game.grid.some(s => s[0]?.def.id === pid && s.length >= need))
+    const present = f.parts.filter(([pid]) => game.countById(pid) > 0).length
+    const met = metParts.filter(Boolean).length
+    const can = game.canFuseArmed(f.id, true)
+    const partsReady = game.canFuseArmed(f.id, false)
+    const info = can ? '무장 합체!' : partsReady ? `${f.gold}G·${f.gems}◆` : `${met}/2 준비`
+    return { id: f.id, name: game.byId[f.id].name, owned: met + present, can, partsReady, info, isArmed: true }
+  }).filter(x => x.partsReady || x.owned >= 3)
+
+  const recipeItems = RECIPES.map(r => {
     const ownedList = r.ingredients.map(k => game.countById(k) > 0)
     const owned = ownedList.filter(Boolean).length
     const missingIdx = ownedList.indexOf(false)
     const missingId = missingIdx >= 0 ? r.ingredients[missingIdx] : ''
     const missingName = missingId ? game.byId[missingId].name : ''
     const can = game.canCraft(r.id)
-    return { id: r.id, name: game.byId[r.id].name, owned, can, missingId, missingName }
+    const info = can ? '즉시 조합!' : `2/3 · ${missingName}`
+    return { id: r.id, name: game.byId[r.id].name, owned, can, partsReady: can, info, isArmed: false }
   }).filter(x => x.owned >= 2)
-    .sort((a, b) => (b.can - a.can) || (b.owned - a.owned))
+
+  const items = [...armedItems, ...recipeItems]
+    .sort((a, b) => (b.can - a.can) || (b.isArmed - a.isArmed) || (b.owned - a.owned))
     .slice(0, 3)
 
-  const sig = items.map(x => `${x.id}:${x.owned}:${x.can ? 1 : 0}:${x.missingId}`).join('|')
+  const sig = items.map(x => `${x.id}:${x.owned}:${x.can ? 1 : 0}:${x.info}`).join('|')
   if (sig === lastTrackerSig) return
   lastTrackerSig = sig
   box.replaceChildren()
@@ -286,14 +324,14 @@ function updateTracker() {
 
   for (const item of items) {
     const btn = document.createElement('button')
-    btn.className = 'tracker-pill ' + (item.can ? 'ready' : 'near')
+    btn.className = 'tracker-pill ' + (item.isArmed ? 'armed ' : '') + (item.can ? 'ready' : 'near')
     btn.innerHTML = `<span class="t-name">${item.can ? '★ ' : ''}${item.name}</span>
-      <span class="t-info">${item.can ? '즉시 조합!' : `2/3 · ${item.missingName}`}</span>`
+      <span class="t-info">${item.info}</span>`
     btn.onpointerenter = () => { highlightRecipeId = item.id }
     btn.onpointerleave = () => { if (highlightRecipeId === item.id) highlightRecipeId = '' }
     btn.onclick = () => {
-      if (item.can) craft(item.id)
-      else { sfx.nav(); openCodex('recipes') }
+      if (item.can) item.isArmed ? fuseArmed(item.id) : craft(item.id)
+      else { sfx.nav(); openCodex(item.isArmed ? 'bonds' : 'recipes') }
     }
     box.append(btn)
   }
@@ -342,9 +380,11 @@ function refresh() {
   put('pick-cost', game.tickets > 0 ? '무료 x' + game.tickets : PICK_COST + 'G')
   if (!pickPop.hidden) drawPickShop()
   const available = game.craftableRecipes()
-  $('recipe-badge').hidden = !available.length
-  put('recipe-badge', available.length + '!')
-  $('recipes').classList.toggle('ready', available.length > 0)
+  const armedReady = game.fusableArmed(true)
+  const readyCount = available.length + armedReady.length
+  $('recipe-badge').hidden = !readyCount
+  put('recipe-badge', readyCount + '!')
+  $('recipes').classList.toggle('ready', readyCount > 0)
   updateTracker()
   updateUnitDock(available)
 }
@@ -356,6 +396,14 @@ function cancelDrag() {
 }
 function craft(id) {
   if (game.craft(id)) {
+    sfx.merge()
+    runAutoSweep()
+    closeCodex()
+    refresh()
+  }
+}
+function fuseArmed(id) {
+  if (game.fuseArmed(id)) {
     sfx.merge()
     runAutoSweep()
     closeCodex()
@@ -410,17 +458,94 @@ function drawRoster() {
   }
 }
 
+function drawBonds() {
+  const box = $('bonds-grid')
+  box.replaceChildren()
+  const hArmed = document.createElement('div')
+  hArmed.className = 'bond-section-label armed'
+  hArmed.textContent = '★ 무장 각성 합체 (3) — 파트너가 무기로 동화되어 최상위 1칸 무장 유닛으로 승급'
+  box.append(hArmed)
+
+  for (const f of ARMED_FUSIONS) {
+    const d = game.byId[f.id]
+    const card = document.createElement('article')
+    card.className = 'recipe armed-card'
+    const costLabel = f.gems ? `${f.gold}G · ${f.gems}◆` : '촉매 무료 · ★계승'
+    card.innerHTML = `<canvas width="48" height="48"></canvas>
+      <h3>${d.name}<small>${costLabel} · ${d.meta.title}</small></h3>
+      <button></button><p>${d.description}</p><div class="ingredients"></div>`
+    portrait(card.querySelector('canvas'), d)
+    let metCount = 0
+    for (const [pid, need] of f.parts) {
+      const unit = game.byId[pid]
+      const has = screen !== 'title' && game.grid.some(s => s[0]?.def.id === pid && s.length >= need)
+      if (has) metCount++
+      const chip = document.createElement('div')
+      chip.className = 'chip' + (has ? ' owned' : '')
+      chip.style.setProperty('--tier', borders[unit.rank])
+      chip.innerHTML = `<canvas width="34" height="34"></canvas>
+        <b>${ranks[unit.rank]} ${need > 1 ? 'x' + need : '1기'}${has ? ' <em>✓</em>' : ''}</b><span>${unit.name}</span>`
+      portrait(chip.querySelector('canvas'), unit)
+      card.querySelector('.ingredients').append(chip)
+    }
+    const button = card.querySelector('button')
+    const canAll = screen !== 'title' && game.canFuseArmed(f.id, true)
+    const partsOk = screen !== 'title' && game.canFuseArmed(f.id, false)
+    button.disabled = !canAll
+    button.textContent = screen === 'title' ? '합체 전용' : canAll ? '무장 합체!' : partsOk ? `${f.gold}G·${f.gems}◆ 필요` : `${metCount}/2`
+    button.onclick = () => fuseArmed(f.id)
+    box.append(card)
+  }
+
+  const hBond = document.createElement('div')
+  hBond.className = 'bond-section-label'
+  hBond.textContent = '◆ 인연 시너지 (6) — 전장 내 동시 배치 시 자동 발동 (일반 유닛은 x3 분대 유지 시 활성)'
+  box.append(hBond)
+
+  const activeIds = new Set(screen === 'title' ? [] : game.activeBonds().map(b => b.id))
+  for (const b of BONDS) {
+    const isOn = activeIds.has(b.id)
+    const card = document.createElement('article')
+    card.className = 'bond-card' + (isOn ? ' active' : '')
+    card.innerHTML = `<div class="bond-head">
+        <h3>${b.name}<small>${b.relation}</small></h3>
+        <span class="bond-state">${isOn ? '발동 중' : '대기'}</span>
+      </div>
+      <div class="bond-pair"></div>
+      <p>${b.desc}</p>`
+    const pairBox = card.querySelector('.bond-pair')
+    for (const [mid, need] of b.members) {
+      const unit = game.byId[mid]
+      const has = screen !== 'title' && game.isBondMemberMet(mid, need)
+      const chip = document.createElement('div')
+      chip.className = 'chip' + (has ? ' owned' : '')
+      chip.style.setProperty('--tier', borders[unit.rank])
+      chip.innerHTML = `<canvas width="34" height="34"></canvas>
+        <b>${ranks[unit.rank]} ${need === 3 ? 'x3 분대' : '배치'}${has ? ' <em>✓</em>' : ''}</b><span>${unit.name}</span>`
+      portrait(chip.querySelector('canvas'), unit)
+      pairBox.append(chip)
+    }
+    box.append(card)
+  }
+}
+
 function switchCodexTab(tab) {
   codexTab = tab
-  const isRecipes = tab === 'recipes'
+  const isRecipes = tab === 'recipes', isBonds = tab === 'bonds', isRoster = tab === 'roster'
   $('tab-recipes').classList.toggle('active', isRecipes)
   $('tab-recipes').setAttribute('aria-selected', String(isRecipes))
-  $('tab-roster').classList.toggle('active', !isRecipes)
-  $('tab-roster').setAttribute('aria-selected', String(!isRecipes))
+  $('tab-bonds').classList.toggle('active', isBonds)
+  $('tab-bonds').setAttribute('aria-selected', String(isBonds))
+  $('tab-roster').classList.toggle('active', isRoster)
+  $('tab-roster').setAttribute('aria-selected', String(isRoster))
   $('cards').hidden = !isRecipes
-  $('roster-grid').hidden = isRecipes
-  put('codex-hint', isRecipes ? '영웅 + 희귀 + 일반 · 각 1명 소모' : '총 32명의 영웅 명단 (전설→일반)')
+  $('bonds-grid').hidden = !isBonds
+  $('roster-grid').hidden = !isRoster
+  put('codex-hint', isRecipes ? '영웅 + 희귀 + 일반 · 각 1명 소모'
+    : isBonds ? '무장 합체 3종 & 전장 인연 시너지 6종'
+    : `총 ${data.length}명의 영웅 명단 (무장→전설→일반)`)
   if (isRecipes) drawRecipes()
+  else if (isBonds) drawBonds()
   else drawRoster()
 }
 
@@ -523,7 +648,7 @@ function help(fromScreen = 'paused') {
     ? () => { sfx.back(); setScreen('title') }
     : () => pause()
   show('게임 방법', `<p><b>20 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 붉은 경고 칸을 피하세요. 포효에 맞으면 1.6초간 기절합니다.</p>
-    <p><b>배치와 합성</b><br>근거리는 바깥쪽에 배치하세요. 분대를 끌어 이동하거나 서로 바꿀 수 있습니다. 같은 유닛은 한 칸에 3명까지 모입니다. 합성! 표시를 누르거나 칸을 두 번 눌러 합성하세요.</p>
+    <p><b>배치 · 합성 · 인연</b><br>근거리는 바깥쪽에 배치하세요. 같은 유닛은 한 칸에 3명까지 모이며 하단 [합성] 버튼이나 칸 더블클릭으로 합성합니다. 인연 시너지나 무장 합체 조건이 켜진 x3 분대는 자동 합성에서 보호됩니다. 도감(R)에서 무장 합체 3종과 인연 6종을 확인하세요.</p>
     <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>1성 구매(E): 50G 또는 보스 처치 시 층별 무료 티켓(1~5장)</p>
     <p>Space 소환　Q / W 도박　E 1성 구매　1 / 2 / 3 강화<br>R 조합식　F 속도　P 일시 정지　M 음소거　Esc 닫기</p>`,
     [[backLabel, backAction]], fromScreen)
@@ -572,16 +697,25 @@ $('title-sound').onclick = () => {
 
 // Codex drawer wiring
 $('tab-recipes').onclick = () => { sfx.nav(); switchCodexTab('recipes') }
+$('tab-bonds').onclick = () => { sfx.nav(); switchCodexTab('bonds') }
 $('tab-roster').onclick = () => { sfx.nav(); switchCodexTab('roster') }
 $('recipes').onclick = () => {
-  if (drawer.hidden) { sfx.nav(); openCodex('recipes') }
+  if (drawer.hidden) {
+    sfx.nav()
+    const goArmed = game && game.fusableArmed(true).length > 0 && !game.craftableRecipes().length
+    openCodex(goArmed ? 'bonds' : 'recipes')
+  }
   else { sfx.back(); closeCodex() }
 }
 $('close-recipes').onclick = $('shade').onclick = () => {
   sfx.back()
   closeCodex()
 }
-$('craft-quick').onclick = () => craft($('craft-quick').dataset.id)
+$('craft-quick').onclick = () => {
+  const btn = $('craft-quick')
+  if (btn.dataset.mode === 'armed') fuseArmed(btn.dataset.id)
+  else craft(btn.dataset.id)
+}
 $('gamble-toggle').onclick = () => {
   if (!drawer.hidden) closeCodex()
   sfx.nav()
@@ -737,7 +871,7 @@ board.onpointerdown = e => {
   setPickOpen(false)
   const p = pointer(e)
   board.setPointerCapture(e.pointerId)
-  press = { ...p, clientX: e.clientX, clientY: e.clientY, pill: mergeHit(game, p.x, p.y) }
+  press = { ...p, clientX: e.clientX, clientY: e.clientY }
 }
 board.onpointermove = e => {
   if (screen !== 'playing' || !game || !e.isPrimary) return
@@ -750,25 +884,21 @@ board.onpointermove = e => {
     select()
     drag = { ...p, from: press.index }
   }
-  board.style.cursor = drag ? 'grabbing' : mergeHit(game, p.x, p.y) >= 0 ? 'pointer' : game.at(hover) ? 'grab' : 'default'
+  board.style.cursor = drag ? 'grabbing' : game.at(hover) ? 'grab' : 'default'
 }
 board.onpointercancel = cancelDrag
 board.onpointerleave = () => hover = -1
 board.onpointerup = e => {
   if (screen !== 'playing' || !press || !e.isPrimary) return
-  const { x, y, index } = pointer(e)
+  const { index } = pointer(e)
   const now = performance.now(), unit = game.at(index)
   if (drag) {
     game.move(drag.from, index)
     if (!runAutoSweep() && game.at(index)) select(index)
     cancelDrag()
-  } else if (press.pill >= 0 && press.pill === mergeHit(game, x, y)) {
-    select()
-    const fused = game.merge(press.pill)
-    if (fused) { sfx.merge(); runAutoSweep(); if (game.at(fused.index)) select(fused.index) }
-    cancelDrag()
   } else if (index === press.index && unit) {
-    const canDoubleFuse = game.grid[index].length === 3 || (unit.def.rank === 3 && game.partner(unit))
+    const canDoubleFuse = (game.grid[index].length === 3 && !game.isProtectedStack(index))
+      || (unit.def.rank >= 3 && game.partner(unit))
     if (unit === lastTap?.unit && now - lastTap.time < 380 && canDoubleFuse) {
       const fused = game.merge(index)
       if (fused) { sfx.merge(); runAutoSweep(); if (game.at(fused.index)) select(fused.index) }

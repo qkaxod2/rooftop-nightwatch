@@ -549,9 +549,10 @@ kbd {
 #unit-dock {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 #unit-dock.empty .portrait-wrap,
 #unit-dock.empty .unit-meta {
@@ -573,7 +574,7 @@ kbd {
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  min-width: 140px;
+  min-width: 90px;
   flex: 1;
   overflow: hidden;
 }
@@ -607,6 +608,8 @@ kbd {
 .role-tag.buff { color: #ffe994; background: #2b2410; }
 .role-tag.immune { color: #ff9bd1; background: #301325; }
 .role-tag.hybrid { color: #ff6b8a; background: #330d18; }
+.role-tag.armed { color: #ff5c97; background: #2c0b1c; }
+.role-tag.bond { color: #7cf2ff; background: #0e2430; }
 
 .unit-atk-row {
   font-size: 20px;
@@ -666,11 +669,15 @@ kbd {
 
 #craft-quick {
   height: 58px;
-  padding: 0 10px;
-  font-size: 12px;
+  padding: 0 8px;
+  font-size: 11px;
   background: var(--gold);
   color: var(--bg);
   border: 2px solid var(--ivory);
+}
+#craft-quick.armed {
+  background: #ff3d7f;
+  color: var(--ivory);
 }
 
 .dock-primary {
@@ -1006,7 +1013,107 @@ kbd {
 .chip span { overflow: hidden; text-overflow: ellipsis; }
 .chip em { color: #74ffac; font-style: normal; }
 
-/* 24-Hero Roster Tab */
+/* Armed Fusions & Relationship Bonds Tab */
+#bonds-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  max-height: 444px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.bond-section-label {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: var(--cyan);
+  padding: 4px 8px;
+  background: #101626;
+  border-left: 3px solid var(--cyan);
+}
+.bond-section-label.armed {
+  color: #ff5c97;
+  border-left-color: #ff3d7f;
+}
+.recipe.armed-card {
+  border-color: #6a2144;
+  background: #19101d;
+}
+.recipe.armed-card > canvas {
+  border-color: #ff3d7f;
+}
+.recipe.armed-card .ingredients {
+  grid-template-columns: repeat(2, 1fr);
+}
+.recipe.armed-card button:enabled {
+  background: #ff3d7f;
+  color: var(--ivory);
+}
+.bond-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px;
+  background: #131624;
+  border: 2px solid #2e344d;
+}
+.bond-card.active {
+  border-color: var(--cyan);
+  background: #10202e;
+}
+.bond-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.bond-head h3 {
+  font-size: 14px;
+  color: var(--ivory);
+}
+.bond-head small {
+  font-size: 11px;
+  color: var(--cyan);
+  margin-left: 6px;
+}
+.bond-state {
+  font-size: 10px;
+  padding: 2px 6px;
+  border: 1px solid #49506a;
+  color: var(--muted);
+  background: #0c0e18;
+}
+.bond-card.active .bond-state {
+  border-color: var(--cyan);
+  color: var(--bg);
+  background: var(--cyan);
+}
+.bond-pair {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+.bond-card p {
+  font-size: 11px;
+  color: #c7cce0;
+  line-height: 1.35;
+}
+
+.tracker-pill.armed {
+  border-color: #ff3d7f;
+}
+.tracker-pill.armed .t-name {
+  color: #ff7aa8;
+}
+.tracker-pill.armed.ready {
+  background: #301022;
+}
+.tracker-pill.armed.ready .t-info {
+  background: #ff3d7f;
+  color: var(--ivory);
+}
+
+/* 35-Hero Roster Tab */
 #roster-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1391,7 +1498,7 @@ dialog#modal[open] {
   .tab-btn i { --size: 16px; }
   .codex-head #close-recipes { height: 43px; padding: 0 6px; font-size: 11px; }
   .codex-head span { order: 3; flex: 1 1 100%; font-size: 10px; margin: 0; }
-  #cards, #roster-grid { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-template-columns: 1fr; }
+  #cards, #bonds-grid, #roster-grid { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; align-content: start; grid-template-columns: 1fr; }
   .recipe { height: auto; min-height: 130px; grid-template: auto auto auto / 48px minmax(0, 1fr) auto; padding: 6px; gap: 4px; }
   .recipe button { height: 40px; padding: 0 5px; }
   .recipe h3 { font-size: 13px; }
@@ -1466,7 +1573,7 @@ dialog#modal[open] {
     .btn-cost { font-size: 10px; padding: 2px; }
     #gamble-popover { bottom: 8px; right: calc(30% + 5px); }
     #pick-popover { bottom: 8px; right: calc(30% + 5px); left: auto; width: min(360px, 66vw); }
-    #cards, #roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #cards, #bonds-grid, #roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     #ult-cutin, #banner { top: 90px; }
     #toast { bottom: 12px; left: 35%; }
     .title-lockup { align-items: flex-start; text-align: left; width: min(52%, 450px); left: auto; right: 12px; padding: 6px; }
