@@ -246,7 +246,15 @@ function drawBench() {
   const unitCount = game.benchUnitCount()
   put('field-cap', `출격 ${fieldCount}팀`)
   put('bench-cap', `보관 ${unitCount}명`)
-  $('store-all').disabled = fieldCount === 0
+  const tierPrefix = benchTierFilter >= 0 ? ranks[benchTierFilter] + ' ' : ''
+  const hasFieldInTier = game.squads.some(s => benchTierFilter < 0 || s.def.rank === benchTierFilter)
+  const hasBenchInTier = game.bench.some(s => benchTierFilter < 0 || s.def.rank === benchTierFilter)
+  const storeAllBtn = $('store-all')
+  const deployAllBtn = $('deploy-all')
+  storeAllBtn.disabled = !hasFieldInTier
+  put(storeAllBtn, tierPrefix + '일괄보관')
+  deployAllBtn.disabled = !hasBenchInTier
+  put(deployAllBtn, tierPrefix + '일괄출격')
 
   // Update tier filter tabs with active state + live presence
   const tierCounts = [0, 0, 0, 0, 0]
@@ -317,11 +325,9 @@ function drawBench() {
 }
 function drawVault(force = false) {
   if (!game || benchPop.hidden) return
-  const fieldByTier = [0, 0, 0, 0, 0]
-  for (const s of game.squads) fieldByTier[s.def.rank]++
   const sigParts = [
     game.selectedUid,
-    fieldByTier.join(','),
+    game.squads.map(s => `${s.uid}:${s.def.id}:${s.members.length}:${s.members[0]?.stars || 0}`).join(','),
     game.bench.map(s => `${s.uid}:${s.def.id}:${s.members.length}:${s.members[0]?.stars || 0}:${game.bondsForSquad(s).length ? 1 : 0}`).join('|'),
     game.gold, game.gems
   ]
@@ -339,21 +345,22 @@ function drawVault(force = false) {
   container.replaceChildren()
   let renderedAny = false
   for (const t of [4, 3, 2, 1, 0]) {
-    const groups = game.benchGroups(t)
-    const fCnt = fieldByTier[t]
-    if (!groups.length && fCnt === 0) continue
+    const groups = game.ownedGroups(t)
+    if (!groups.length) continue
     renderedAny = true
-    const bUnits = groups.reduce((n, g) => n + g.totalUnits, 0)
-    const bSquads = groups.reduce((n, g) => n + g.squads.length, 0)
+    const bUnits = groups.reduce((n, g) => n + g.benchUnits, 0)
+    const bSquads = groups.reduce((n, g) => n + g.benchSquads.length, 0)
+    const fUnits = groups.reduce((n, g) => n + g.fieldUnits, 0)
+    const fSquads = groups.reduce((n, g) => n + g.fieldSquads.length, 0)
     const sec = document.createElement('section')
     sec.className = 'vault-tier-sec'
     sec.style.setProperty('--tier', borders[t])
     const head = document.createElement('div')
     head.className = 'vault-tier-head'
-    head.innerHTML = `<div class="vault-tier-label"><strong>${ranks[t]}</strong><span>보관 ${bUnits}명 (${bSquads}팀) · 전장 ${fCnt}팀</span></div>
+    head.innerHTML = `<div class="vault-tier-label"><strong>${ranks[t]}</strong><span>보관 ${bUnits}명(${bSquads}팀) · 전장 ${fUnits}명(${fSquads}팀)</span></div>
       <div class="vault-tier-btns">
-        <button type="button" class="vt-store" ${fCnt === 0 ? 'disabled' : ''}>일괄보관</button>
-        <button type="button" class="vt-deploy" ${bSquads === 0 ? 'disabled' : ''}>일괄출격</button>
+        <button type="button" class="vt-store" ${fSquads === 0 ? 'disabled' : ''}>등급 일괄보관</button>
+        <button type="button" class="vt-deploy" ${bSquads === 0 ? 'disabled' : ''}>등급 일괄출격</button>
       </div>`
     head.querySelector('.vt-store').onclick = () => {
       if (screen !== 'playing' || !game) return
@@ -364,48 +371,59 @@ function drawVault(force = false) {
       if (game.deployAll(t)) { sfx.nav(); refresh() }
     }
     sec.append(head)
-    if (groups.length) {
-      const grid = document.createElement('div')
-      grid.className = 'vault-grid'
-      for (const g of groups) {
-        const card = document.createElement('div')
-        const isSel = g.squads.some(s => s.uid === game.selectedUid)
-        card.className = 'vault-card' + (isSel ? ' selected' : '') + (g.bonded ? ' bonded' : '')
-        const statText = g.maxStars ? `★${g.maxStars} · ${g.squads.length}팀` : `x${g.totalUnits}${g.squads.length > 1 ? ` · ${g.squads.length}팀` : ''}`
-        const mergeTarget = g.squads.find(s => s.def.rank < 3 ? s.members.length === 3 : (s.members[0] && !!game.partner(s.members[0])))
-        card.innerHTML = `<canvas width="36" height="36"></canvas>
-          <div class="vault-card-info">
-            <span class="vault-card-name">${g.def.name}</span>
-            <span class="vault-card-sub"><span>${statText}</span>${g.bonded ? '<span class="v-bond">◆인연</span>' : ''}</span>
-          </div>
-          <div class="vault-card-btns">
-            <button type="button" class="vc-deploy">출격</button>
-            ${mergeTarget ? `<button type="button" class="vc-merge">${g.rank >= 3 ? '각성' : '합성'}</button>` : ''}
-          </div>`
-        portrait(card.querySelector('canvas'), g.def)
-        card.onclick = e => {
-          if (e.target.closest('button')) return
-          sfx.nav()
-          select(g.squads[0].uid)
-          refresh()
-        }
-        card.querySelector('.vc-deploy').onclick = () => {
+    const grid = document.createElement('div')
+    grid.className = 'vault-grid'
+    for (const g of groups) {
+      const card = document.createElement('div')
+      const allSq = [...g.benchSquads, ...g.fieldSquads]
+      const isSel = allSq.some(s => s.uid === game.selectedUid)
+      card.className = 'vault-card' + (isSel ? ' selected' : '') + (g.bonded ? ' bonded' : '')
+      const starText = g.maxStars ? `★${g.maxStars}` : ''
+      card.innerHTML = `<canvas width="38" height="38"></canvas>
+        <div class="vault-card-info">
+          <span class="vault-card-name">${g.def.name}${starText ? ' ' + starText : ''}</span>
+          <span class="vault-card-sub"><span class="v-field">전장 ${g.fieldUnits}</span><span class="v-bench">보관 ${g.benchUnits}</span>${g.bonded ? '<span class="v-bond">◆인연</span>' : ''}</span>
+        </div>
+        <div class="vault-card-btns">
+          <button type="button" class="vc-store" ${g.fieldSquads.length === 0 ? 'disabled' : ''}>일괄보관</button>
+          <button type="button" class="vc-deploy" ${g.benchSquads.length === 0 ? 'disabled' : ''}>일괄출격</button>
+          ${g.benchSquads.length > 1 ? '<button type="button" class="vc-one">1팀</button>' : ''}
+          ${g.mergeUid ? `<button type="button" class="vc-merge">${g.rank >= 3 ? '각성' : '합성'}</button>` : ''}
+        </div>`
+      portrait(card.querySelector('canvas'), g.def)
+      card.onclick = e => {
+        if (e.target.closest('button')) return
+        sfx.nav()
+        select((g.benchSquads[0] || g.fieldSquads[0]).uid)
+        refresh()
+      }
+      card.querySelector('.vc-store').onclick = () => {
+        if (screen !== 'playing' || !game) return
+        if (game.storeByDef(g.id)) { sfx.nav(); refresh() }
+      }
+      card.querySelector('.vc-deploy').onclick = () => {
+        if (screen !== 'playing' || !game) return
+        if (game.deployByDef(g.id)) { sfx.nav(); refresh() }
+      }
+      const oneBtn = card.querySelector('.vc-one')
+      if (oneBtn && g.benchSquads[0]) {
+        oneBtn.onclick = () => {
           if (screen !== 'playing' || !game) return
-          const dep = game.deploySquad(g.squads[0].uid)
+          const dep = game.deploySquad(g.benchSquads[0].uid)
           if (dep) { sfx.nav(); select(dep.uid); refresh() }
         }
-        const mBtn = card.querySelector('.vc-merge')
-        if (mBtn && mergeTarget) {
-          mBtn.onclick = () => {
-            if (screen !== 'playing' || !game) return
-            const res = game.merge(mergeTarget.uid)
-            if (res) { sfx.merge(); runAutoSweep(); refresh() }
-          }
-        }
-        grid.append(card)
       }
-      sec.append(grid)
+      const mBtn = card.querySelector('.vc-merge')
+      if (mBtn && g.mergeUid) {
+        mBtn.onclick = () => {
+          if (screen !== 'playing' || !game) return
+          const res = game.merge(g.mergeUid)
+          if (res) { sfx.merge(); runAutoSweep(); refresh() }
+        }
+      }
+      grid.append(card)
     }
+    sec.append(grid)
     container.append(sec)
   }
   if (!renderedAny) {
@@ -1026,7 +1044,11 @@ $('vault-close').onclick = () => {
 }
 $('store-all').onclick = () => {
   if (screen !== 'playing' || !game) return
-  if (game.storeAll(-1)) { sfx.nav(); refresh() }
+  if (game.storeAll(benchTierFilter)) { sfx.nav(); refresh() }
+}
+$('deploy-all').onclick = () => {
+  if (screen !== 'playing' || !game) return
+  if (game.deployAll(benchTierFilter)) { sfx.nav(); refresh() }
 }
 $('vault-store-all').onclick = () => {
   if (screen !== 'playing' || !game) return

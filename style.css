@@ -812,7 +812,7 @@ kbd {
   bottom: 94px;
   left: 50%;
   transform: translateX(-50%);
-  width: 1080px;
+  width: 1240px;
   max-width: calc(100% - 24px);
   height: 46px;
   padding: 2px 8px;
@@ -853,7 +853,7 @@ kbd {
   padding-right: 6px;
   border-right: 1px solid #30364d;
 }
-#store-all, #bench-expand {
+#store-all, #deploy-all, #bench-expand {
   height: 30px;
   padding: 0 7px;
   font-size: 10px;
@@ -868,6 +868,12 @@ kbd {
   color: var(--cyan);
 }
 #store-all:enabled:hover { background: #143040; }
+#deploy-all {
+  border-color: #69ffcc;
+  color: #69ffcc;
+  background: #0e2820;
+}
+#deploy-all:enabled:hover { background: #14382c; }
 #bench-expand[aria-expanded="true"] {
   border-color: var(--gold);
   color: var(--gold);
@@ -979,9 +985,9 @@ kbd {
   bottom: 146px;
   left: 50%;
   transform: translateX(-50%);
-  width: 880px;
+  width: 980px;
   max-width: calc(100% - 24px);
-  max-height: 390px;
+  max-height: 410px;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -1093,14 +1099,14 @@ kbd {
 .vt-deploy { border-color: #69ffcc; color: #69ffcc; background: #0e2820; }
 .vault-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 .vault-card {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 6px;
+  padding: 6px 7px;
   background: #171c2e;
   border: 1px solid #353d59;
   min-width: 0;
@@ -1114,8 +1120,8 @@ kbd {
   box-shadow: inset 0 0 0 1px var(--cyan);
 }
 .vault-card canvas {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   flex: none;
   border: 1px solid var(--tier, var(--ivory));
   background: var(--slate);
@@ -1123,11 +1129,14 @@ kbd {
 .vault-card-info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
   flex: 1;
 }
 .vault-card-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   font-size: 11px;
   color: var(--tier, var(--ivory));
   white-space: nowrap;
@@ -1137,16 +1146,20 @@ kbd {
 .vault-card-sub {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   font-size: 9px;
   color: var(--muted);
   white-space: nowrap;
 }
+.vault-card-sub .v-field { color: var(--ivory); }
+.vault-card-sub .v-bench { color: var(--cyan); }
 .vault-card-sub .v-bond { color: var(--cyan); }
 .vault-card-btns {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+  max-width: 112px;
   flex: none;
 }
 .vault-card-btns button {
@@ -1155,7 +1168,9 @@ kbd {
   font-size: 9px;
   border-width: 1px;
 }
+.vc-store { border-color: var(--cyan); color: var(--cyan); background: #0e1e2b; }
 .vc-deploy { border-color: #69ffcc; color: #69ffcc; background: #0e2820; }
+.vc-one { border-color: #7c85a6; color: var(--ivory); background: #141828; }
 .vc-merge { border-color: var(--gold); color: var(--gold); background: #2b2110; }
 
 /* ==================== GAMBLE POPOVER ==================== */
@@ -1738,7 +1753,7 @@ dialog#modal[open] {
     max-height: 62svh;
   }
   .vault-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
   }
   .vault-head {
     flex-wrap: wrap;

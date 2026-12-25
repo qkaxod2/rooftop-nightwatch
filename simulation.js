@@ -276,6 +276,59 @@ export class Match {
       b.rank - a.rank || a.def.name.localeCompare(b.def.name, 'ko')
     )
   }
+  ownedGroups(tierRank = -1) {
+    const map = new Map()
+    const ensure = s => {
+      let g = map.get(s.def.id)
+      if (!g) {
+        g = {
+          id: s.def.id,
+          def: s.def,
+          rank: s.def.rank,
+          fieldSquads: [],
+          benchSquads: [],
+          fieldUnits: 0,
+          benchUnits: 0,
+          maxStars: 0,
+          hasMergeable: false,
+          mergeUid: 0,
+          bonded: false
+        }
+        map.set(s.def.id, g)
+      }
+      return g
+    }
+    for (const s of this.squads) {
+      if (tierRank >= 0 && s.def.rank !== tierRank) continue
+      const g = ensure(s)
+      g.fieldSquads.push(s)
+      g.fieldUnits += s.members.length
+      const lead = s.members[0]
+      if (lead?.stars > g.maxStars) g.maxStars = lead.stars
+      if (this.bondsForSquad(s).length > 0) g.bonded = true
+    }
+    for (const s of this.bench) {
+      if (tierRank >= 0 && s.def.rank !== tierRank) continue
+      const g = ensure(s)
+      g.benchSquads.push(s)
+      g.benchUnits += s.members.length
+      const lead = s.members[0]
+      if (lead?.stars > g.maxStars) g.maxStars = lead.stars
+      if (this.bondsForSquad(s).length > 0) g.bonded = true
+    }
+    for (const g of map.values()) {
+      const m = [...g.benchSquads, ...g.fieldSquads].find(s =>
+        s.def.rank < 3 ? s.members.length === 3 : (s.members[0] && !!this.partner(s.members[0]))
+      )
+      if (m) {
+        g.hasMergeable = true
+        g.mergeUid = m.uid
+      }
+    }
+    return [...map.values()].sort((a, b) =>
+      b.rank - a.rank || a.def.name.localeCompare(b.def.name, 'ko')
+    )
+  }
 
   // ---- Positioning & Formation ----
   _pickSpawnPos() {
@@ -435,6 +488,18 @@ export class Match {
     return count
   }
 
+  storeByDef(defId) {
+    const targets = this.squads.filter(s => s.def.id === defId)
+    if (!targets.length) return 0
+    const count = targets.length
+    let landed = null
+    for (const s of [...targets]) landed = this.storeSquad(s.uid, true) || landed
+    if (landed) this.selectedUid = landed.uid
+    const name = this.byId[defId]?.name || defId
+    this.notify(`${name} 일괄 보관 · ${count}팀`, '#7cf2ff')
+    return count
+  }
+
   deploySquad(uid, x = null, y = null, targetFieldUid = 0, silent = false) {
     const idx = this.bench.findIndex(q => q.uid === uid)
     if (idx < 0) return null
@@ -486,6 +551,18 @@ export class Match {
     }
     const label = tierRank >= 0 ? ranks[tierRank] + ' ' : ''
     this.notify(`${label}일괄 출격 · ${count}팀`, '#69ffcc')
+    return count
+  }
+
+  deployByDef(defId) {
+    const targets = this.bench.filter(s => s.def.id === defId)
+    if (!targets.length) return 0
+    const count = targets.length
+    let deployed = null
+    for (const s of [...targets]) deployed = this.deploySquad(s.uid, null, null, 0, true) || deployed
+    if (deployed) this.selectedUid = deployed.uid
+    const name = this.byId[defId]?.name || defId
+    this.notify(`${name} 일괄 출격 · ${count}팀`, '#69ffcc')
     return count
   }
 
