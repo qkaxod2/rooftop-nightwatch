@@ -851,6 +851,7 @@ kbd {
   font-size: 11px;
   color: var(--ivory);
 }
+.pick-item > * { pointer-events: none; }
 .pick-item canvas {
   width: 38px;
   height: 38px;

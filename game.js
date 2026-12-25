@@ -134,11 +134,35 @@ function setPickOpen(open) {
   $('pick-toggle').setAttribute('aria-expanded', String(open))
 }
 function drawPickShop() {
+  if (!data || !game) return
   const grid = $('pick-grid')
-  grid.replaceChildren()
+  const commons = data.filter(x => x.rank === 0)
+  if (grid.children.length !== commons.length) {
+    grid.replaceChildren()
+    for (const d of commons) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.dataset.id = d.id
+      btn.innerHTML = `<canvas width="38" height="38"></canvas><span class="p-name">${d.name}</span><span class="p-tag"></span>`
+      portrait(btn.querySelector('canvas'), d)
+      btn.onclick = () => {
+        if (screen !== 'playing' || !game) return
+        const u = game.buyCommon(d.id)
+        if (u) {
+          sfx.summon()
+          if (!runAutoSweep()) select(u.index)
+          else if (!game.at(game.selectedTile)) select(game.grid.findIndex(s => s.length > 0))
+          if (game.tickets === 0 && game.gold < PICK_COST) setPickOpen(false)
+          else drawPickShop()
+          refresh()
+        }
+      }
+      grid.append(btn)
+    }
+  }
   const hasTicket = game.tickets > 0
   const status = $('pick-status')
-  status.textContent = hasTicket ? `무료 티켓 ${game.tickets}장 (클릭 시 무료!)` : `${PICK_COST}G`
+  put(status, hasTicket ? `무료 티켓 ${game.tickets}장 (클릭 시 무료!)` : `${PICK_COST}G`)
   status.classList.toggle('free', hasTicket)
   const missingForNear = new Set()
   for (const r of RECIPES) {
@@ -149,28 +173,15 @@ function drawPickShop() {
     }
   }
   const canAfford = hasTicket || game.gold >= PICK_COST
-  for (const d of data.filter(x => x.rank === 0)) {
+  for (const btn of grid.children) {
+    const d = game.byId[btn.dataset.id]
     const ownedCount = game.countById(d.id)
     const needRecipe = missingForNear.has(d.id)
-    const btn = document.createElement('button')
-    btn.className = 'pick-item' + (needRecipe ? ' needed' : ownedCount >= 2 ? ' pair' : '') + (!canAfford ? ' poor' : '')
+    const cls = 'pick-item' + (needRecipe ? ' needed' : ownedCount >= 2 ? ' pair' : '') + (!canAfford ? ' poor' : '')
+    if (btn.className !== cls) btn.className = cls
     const tag = needRecipe ? '★조합!' : ownedCount >= 2 ? 'x2' : ownedCount === 1 ? 'x1' : '1성'
-    btn.innerHTML = `<canvas width="38" height="38"></canvas><span class="p-name">${d.name}</span><span class="p-tag">${tag}</span>`
-    portrait(btn.querySelector('canvas'), d)
-    btn.disabled = !canAfford
-    btn.onclick = () => {
-      if (screen !== 'playing') return
-      const u = game.buyCommon(d.id)
-      if (u) {
-        sfx.summon()
-        if (!runAutoSweep()) select(u.index)
-        else if (!game.at(game.selectedTile)) select(game.grid.findIndex(s => s.length > 0))
-        if (game.tickets === 0 && game.gold < PICK_COST) setPickOpen(false)
-        else drawPickShop()
-        refresh()
-      }
-    }
-    grid.append(btn)
+    put(btn.querySelector('.p-tag'), tag)
+    if (btn.disabled !== !canAfford) btn.disabled = !canAfford
   }
 }
 function select(i = -1) {
