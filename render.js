@@ -308,7 +308,8 @@ function fx(ctx, atlas, f) {
         rect(ctx, x - beamW / 2, 40, beamW, y - 16, color)
       }
       ctx.globalAlpha = 1 - p
-      if (f.label) text(ctx, f.label, x, y - 34 - p * 22, f.rank === 3 ? ivory : color, f.rank === 3 ? 14 : 11)
+      const labelSize = f.rank === 3 ? (f.label.length >= 11 ? 12 : 14) : (f.label.length >= 11 ? 10 : 11)
+      if (f.label) text(ctx, f.label, x, y - 34 - p * 22, f.rank === 3 ? ivory : color, labelSize)
       ctx.restore()
       break
     }

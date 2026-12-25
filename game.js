@@ -291,7 +291,7 @@ function drawRecipes() {
     const card = document.createElement('article')
     card.className = 'recipe'
     card.innerHTML = `<canvas width="48" height="48"></canvas>
-      <h3>${d.name}<small>${types[d.damageType]}</small></h3>
+      <h3>${d.name}<small>${types[d.damageType]} · ${d.meta.title}</small></h3>
       <button></button><p>${d.description}</p><div class="ingredients"></div>`
     portrait(card.querySelector('canvas'), d)
     let owned = 0
@@ -325,7 +325,7 @@ function drawRoster() {
     card.innerHTML = `<canvas width="48" height="48"></canvas>
       <h3>${d.name}</h3>
       <div class="r-meta"><span>${ranks[d.rank]} · ${types[d.damageType]} · ${ranges[d.rangeType]}</span>${roleBadgesHtml(d)}</div>
-      <p>${d.description}</p>`
+      <p><b class="r-skill">[${d.meta.title}]</b> ${d.description}</p>`
     portrait(card.querySelector('canvas'), d)
     grid.append(card)
   }

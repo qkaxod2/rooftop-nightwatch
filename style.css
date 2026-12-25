@@ -863,7 +863,7 @@ kbd {
   background: var(--slate);
   border: 2px solid var(--gold);
 }
-.recipe h3 { font-size: 15px; color: var(--ivory); }
+.recipe h3 { font-size: 15px; color: var(--ivory); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .recipe h3 small { font-size: 11px; margin-left: 6px; color: var(--cyan); }
 .recipe p { font-size: 12px; grid-column: 2 / 4; color: #c7cce0; }
 .recipe button {
@@ -950,6 +950,7 @@ kbd {
   color: #c7cce0;
   line-height: 1.3;
 }
+.roster-card .r-skill { color: var(--gold); font-weight: 400; }
 
 /* ==================== QUICK RECIPE TRACKER & LEGENDARY CUT-IN ==================== */
 #recipe-tracker {
@@ -1044,6 +1045,7 @@ kbd {
   color: var(--ivory);
   letter-spacing: 1px;
   text-shadow: 2px 2px 0 #08070e;
+  white-space: nowrap;
 }
 @keyframes cutin-slide {
   from { transform: translateX(-28px); opacity: 0.2; }
