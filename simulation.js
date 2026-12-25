@@ -1,7 +1,5 @@
 import { TILE_SIZE, PERSPECTIVE_Y, clampToDeck, memberOffset, roamSpawnPos, path, distance, worldDistance } from './arena.js'
 
-export const MAX_FIELD_SQUADS = 15
-export const BENCH_SIZE = 8
 export const AURA_RADIUS = { suit_gunfu: 1.55, whitewing_angel: 1.95 }
 export const ROAM_SPEED = { melee: 220, mid: 180, ranged: 145 }
 
@@ -179,7 +177,7 @@ export class Match {
     this.juice = juice
     this.onUlt = onUlt
     this.squads = []
-    this.bench = Array(BENCH_SIZE).fill(null)
+    this.bench = []
     this.selectedUid = 0
     this._nextUid = 1
     this.enemies = []
@@ -214,7 +212,7 @@ export class Match {
 
   // ---- Accessors ----
   get units() { return this.squads.flatMap(s => s.members) }
-  allSquads() { return [...this.squads, ...this.bench.filter(Boolean)] }
+  allSquads() { return [...this.squads, ...this.bench] }
   allUnits() { return this.allSquads().flatMap(s => s.members) }
   selectedSquad() {
     if (!this.selectedUid) return null
@@ -229,11 +227,54 @@ export class Match {
     }
     return best
   }
-  emptyBenchIndex() {
-    return this.bench.findIndex(s => !s)
+  benchSquadCount() {
+    return this.bench.length
+  }
+  benchUnitCount() {
+    return this.bench.reduce((n, s) => n + s.members.length, 0)
   }
   benchCount() {
-    return this.bench.filter(Boolean).length
+    return this.bench.length
+  }
+  sortBench() {
+    this.bench.sort((a, b) =>
+      b.def.rank - a.def.rank
+      || a.def.name.localeCompare(b.def.name, 'ko')
+      || b.members.length - a.members.length
+      || (b.members[0]?.stars || 0) - (a.members[0]?.stars || 0)
+      || a.uid - b.uid
+    )
+  }
+  benchGroups(tierRank = -1) {
+    const map = new Map()
+    for (const s of this.bench) {
+      if (tierRank >= 0 && s.def.rank !== tierRank) continue
+      let g = map.get(s.def.id)
+      if (!g) {
+        g = {
+          id: s.def.id,
+          def: s.def,
+          rank: s.def.rank,
+          squads: [],
+          totalUnits: 0,
+          maxStars: 0,
+          hasMergeable: false,
+          bonded: false
+        }
+        map.set(s.def.id, g)
+      }
+      g.squads.push(s)
+      g.totalUnits += s.members.length
+      const lead = s.members[0]
+      if (lead?.stars > g.maxStars) g.maxStars = lead.stars
+      if (s.def.rank < 3 ? s.members.length === 3 : (lead && !!this.partner(lead))) {
+        g.hasMergeable = true
+      }
+      if (this.bondsForSquad(s).length > 0) g.bonded = true
+    }
+    return [...map.values()].sort((a, b) =>
+      b.rank - a.rank || a.def.name.localeCompare(b.def.name, 'ko')
+    )
   }
 
   // ---- Positioning & Formation ----
@@ -242,7 +283,16 @@ export class Match {
       const p = roamSpawnPos(this._nextUid + k)
       if (this.squads.every(s => Math.hypot(s.x - p.x, s.y - p.y) >= 48)) return p
     }
-    return roamSpawnPos(this._nextUid)
+    // Uncapped fallback: sample 24 deck positions and maximize distance to nearest squad
+    let best = roamSpawnPos(this._nextUid), bestMin = -1
+    for (let k = 0; k < 24; k++) {
+      const rx = 250 + Math.random() * 780
+      const ry = 205 + Math.random() * 285
+      const p = clampToDeck(rx, ry, 28, 18)
+      const minD = this.squads.reduce((m, s) => Math.min(m, Math.hypot(s.x - p.x, s.y - p.y)), Infinity)
+      if (minD > bestMin) { bestMin = minD; best = p }
+    }
+    return best
   }
   syncMembers(s, instant = false) {
     const n = s.members.length
@@ -270,7 +320,7 @@ export class Match {
     this.syncMembers(squad, instant)
     return u
   }
-  _makeSquad(def, x, y, onBench = false, benchIdx = -1) {
+  _makeSquad(def, x, y, onBench = false) {
     const p = clampToDeck(x, y, 28, 18)
     const s = {
       uid: this._nextUid++,
@@ -281,14 +331,15 @@ export class Match {
       goalX: p.x, goalY: p.y, hasGoal: false,
       aiCd: Math.random() * 0.25,
       moving: false,
-      onBench, benchIdx,
+      onBench,
       members: []
     }
     return s
   }
   _removeSquad(s) {
     if (s.onBench) {
-      if (this.bench[s.benchIdx] === s) this.bench[s.benchIdx] = null
+      const idx = this.bench.indexOf(s)
+      if (idx >= 0) this.bench.splice(idx, 1)
     } else {
       const idx = this.squads.indexOf(s)
       if (idx >= 0) this.squads.splice(idx, 1)
@@ -301,21 +352,21 @@ export class Match {
     if (def.rank >= 3) return null
     const field = this.squads.find(s => s.def.id === def.id && s.members.length < 3)
     if (field) return field
-    return this.bench.find(s => s && s.def.id === def.id && s.members.length < 3) || null
+    return this.bench.find(s => s.def.id === def.id && s.members.length < 3) || null
   }
-  canAcceptDef(def) {
-    return !!this.partialSquad(def) || this.squads.length < MAX_FIELD_SQUADS || this.emptyBenchIndex() >= 0
+  canAcceptDef() {
+    return true
   }
 
   place(def, posOrOpt = null, instant = false) {
     if (posOrOpt && typeof posOrOpt === 'object' && 'bench' in posOrOpt) {
-      const bi = posOrOpt.bench
-      let s = this.bench[bi]
-      if (s && (def.rank >= 3 || s.members.length >= 3 || s.def.id !== def.id)) return null
-      if (!s) {
-        s = this._makeSquad(def, 640, 340, true, bi)
-        this.bench[bi] = s
+      if (def.rank < 3) {
+        const part = this.bench.find(s => s.def.id === def.id && s.members.length < 3)
+        if (part) return this._makeActor(def, part, true)
       }
+      const s = this._makeSquad(def, 640, 340, true)
+      this.bench.push(s)
+      this.sortBench()
       return this._makeActor(def, s, true)
     }
     // Try stacking onto an existing partial field squad if matching spawn pos
@@ -327,94 +378,69 @@ export class Match {
     if (!posOrOpt) {
       const part = this.partialSquad(def)
       if (part) return this._makeActor(def, part, instant)
-      if (this.squads.length < MAX_FIELD_SQUADS) {
-        const p = this._pickSpawnPos()
-        const s = this._makeSquad(def, p.x, p.y, false, -1)
-        this.squads.push(s)
-        return this._makeActor(def, s, instant)
-      }
-      const bi = this.emptyBenchIndex()
-      if (bi >= 0) {
-        const s = this._makeSquad(def, 640, 340, true, bi)
-        this.bench[bi] = s
-        return this._makeActor(def, s, true)
-      }
-      return null
+      const p = this._pickSpawnPos()
+      const s = this._makeSquad(def, p.x, p.y, false)
+      this.squads.push(s)
+      return this._makeActor(def, s, instant)
     }
-    if (this.squads.length >= MAX_FIELD_SQUADS) {
-      const bi = this.emptyBenchIndex()
-      if (bi >= 0) {
-        const s = this._makeSquad(def, 640, 340, true, bi)
-        this.bench[bi] = s
-        return this._makeActor(def, s, true)
-      }
-      return null
-    }
-    const s = this._makeSquad(def, posOrOpt.x, posOrOpt.y, false, -1)
+    const s = this._makeSquad(def, posOrOpt.x, posOrOpt.y, false)
     this.squads.push(s)
     return this._makeActor(def, s, instant)
   }
 
-  // ---- Bench <-> Field Operations ----
-  storeSquad(uid = this.selectedUid, targetBenchIdx = -1) {
+  // ---- Bench <-> Field Operations (Uncapped) ----
+  storeSquad(uid = this.selectedUid, silent = false) {
     const s = this.squads.find(x => x.uid === uid)
     if (!s) return null
-    if (targetBenchIdx >= 0 && targetBenchIdx < BENCH_SIZE) {
-      const dst = this.bench[targetBenchIdx]
-      if (!dst) {
-        this._removeSquad(s)
-        s.onBench = true; s.benchIdx = targetBenchIdx
-        s.vx = s.vy = 0; s.moving = false; s.holdTime = 0; s.hasGoal = false
-        for (const u of s.members) { u.stun = 0; animate(u, 'idle') }
-        this.bench[targetBenchIdx] = s
-        this.selectedUid = s.uid
-        this.notify('보관 완료 · ' + s.def.name, '#7cf2ff')
-        return s
+    this._removeSquad(s)
+    s.onBench = true
+    s.vx = s.vy = 0; s.moving = false; s.holdTime = 0; s.hasGoal = false
+    for (const u of s.members) { u.stun = 0; animate(u, 'idle') }
+    let landed = s
+    if (s.def.rank < 3) {
+      const partials = this.bench.filter(q => q.def.id === s.def.id && q.members.length < 3)
+      for (const dst of partials) {
+        if (!s.members.length) break
+        const take = Math.min(s.members.length, 3 - dst.members.length)
+        const moved = s.members.splice(-take)
+        for (const u of moved) { u.squad = dst; u.stun = 0; animate(u, 'idle') }
+        dst.members.push(...moved)
+        this.syncMembers(dst, true)
+        landed = dst
       }
-      if (dst.def.id === s.def.id) {
-        if (s.def.rank >= 3) return this.awaken(dst.members[0], s.members[0])
-        if (dst.members.length < 3) {
-          const take = Math.min(s.members.length, 3 - dst.members.length)
-          const moved = s.members.splice(-take)
-          for (const u of moved) { u.squad = dst; u.stun = 0; animate(u, 'idle') }
-          dst.members.push(...moved)
-          this.syncMembers(dst, true)
-          if (!s.members.length) this._removeSquad(s)
-          else this.syncMembers(s, false)
-          this.selectedUid = dst.uid
-          return dst
-        }
-      }
-      if (s.def.id === 'hakama_iaido' && dst.def.id === 'armed_soratetsu') {
-        return this.awaken(dst.members[0], s.members[0])
-      }
-      // Swap field squad <-> bench squad
-      const fx = s.x, fy = s.y
-      this._removeSquad(s)
-      this.bench[targetBenchIdx] = s
-      s.onBench = true; s.benchIdx = targetBenchIdx
-      s.vx = s.vy = 0; s.moving = false; s.holdTime = 0; s.hasGoal = false
-      for (const u of s.members) { u.stun = 0; animate(u, 'idle') }
-
-      dst.onBench = false; dst.benchIdx = -1
-      const p = clampToDeck(fx, fy, 28, 18)
-      dst.x = p.x; dst.y = p.y; dst.holdX = p.x; dst.holdY = p.y; dst.holdTime = 1.6
-      this.squads.push(dst)
-      this.syncMembers(dst, true)
-      this.selectedUid = dst.uid
-      this.notify('교대 배치 · ' + dst.def.name, '#7cf2ff')
-      return dst
     }
-    const bi = this.emptyBenchIndex()
-    if (bi < 0) return this.notify('보관함이 가득 찼습니다! (8/8)')
-    return this.storeSquad(uid, bi)
+    if (s.members.length) {
+      this.bench.push(s)
+      this.syncMembers(s, true)
+      landed = s
+    }
+    this.sortBench()
+    if (!silent) {
+      this.selectedUid = landed.uid
+      this.notify('보관 완료 · ' + landed.def.name, '#7cf2ff')
+    }
+    return landed
   }
 
-  deploySquad(benchIdx, x = null, y = null, swapFieldUid = 0) {
-    const s = this.bench[benchIdx]
-    if (!s) return null
-    if (swapFieldUid) {
-      const dst = this.squads.find(q => q.uid === swapFieldUid)
+  storeAll(tierRank = -1) {
+    const targets = this.squads.filter(s => tierRank < 0 || s.def.rank === tierRank)
+    if (!targets.length) return 0
+    const count = targets.length
+    for (const s of [...targets]) this.storeSquad(s.uid, true)
+    if (!this.allSquads().some(s => s.uid === this.selectedUid)) {
+      this.selectedUid = this.bench[0]?.uid || 0
+    }
+    const label = tierRank >= 0 ? ranks[tierRank] + ' ' : ''
+    this.notify(`${label}일괄 보관 · ${count}팀`, '#7cf2ff')
+    return count
+  }
+
+  deploySquad(uid, x = null, y = null, targetFieldUid = 0, silent = false) {
+    const idx = this.bench.findIndex(q => q.uid === uid)
+    if (idx < 0) return null
+    const s = this.bench[idx]
+    if (targetFieldUid) {
+      const dst = this.squads.find(q => q.uid === targetFieldUid)
       if (dst) {
         if (s.def.id === 'hakama_iaido' && dst.def.id === 'armed_soratetsu') {
           return this.awaken(dst.members[0], s.members[0])
@@ -432,54 +458,35 @@ export class Match {
             return dst
           }
         }
-        if (this.squads.length >= MAX_FIELD_SQUADS) {
-          return this.storeSquad(dst.uid, benchIdx)
-        }
       }
     }
-    if (this.squads.length >= MAX_FIELD_SQUADS) {
-      return this.notify('전장이 가득 찼습니다! (' + MAX_FIELD_SQUADS + '/' + MAX_FIELD_SQUADS + ')')
-    }
     const p = (x !== null && y !== null) ? clampToDeck(x, y, 28, 18) : this._pickSpawnPos()
-    this.bench[benchIdx] = null
-    s.onBench = false; s.benchIdx = -1
+    this.bench.splice(idx, 1)
+    s.onBench = false
     s.x = p.x; s.y = p.y
     s.holdX = p.x; s.holdY = p.y
     s.holdTime = (x !== null && y !== null) ? 2.0 : 0.4
     s.vx = s.vy = 0; s.moving = false
     this.squads.push(s)
     this.syncMembers(s, true)
-    this.selectedUid = s.uid
-    this.notify('출격 배치 · ' + s.def.name, '#69ffcc')
+    if (!silent) {
+      this.selectedUid = s.uid
+      this.notify('출격 배치 · ' + s.def.name, '#69ffcc')
+    }
     return s
   }
 
-  swapBench(fromIdx, toIdx) {
-    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= BENCH_SIZE || toIdx >= BENCH_SIZE) return
-    const a = this.bench[fromIdx], b = this.bench[toIdx]
-    if (!a) return
-    if (b && a.def.id === b.def.id) {
-      if (a.def.rank >= 3) return this.awaken(b.members[0], a.members[0])
-      if (b.members.length < 3) {
-        const take = Math.min(a.members.length, 3 - b.members.length)
-        const moved = a.members.splice(-take)
-        for (const u of moved) u.squad = b
-        b.members.push(...moved)
-        this.syncMembers(b, true)
-        if (!a.members.length) this.bench[fromIdx] = null
-        this.selectedUid = b.uid
-        return b
-      }
+  deployAll(tierRank = -1) {
+    const targets = this.bench.filter(s => tierRank < 0 || s.def.rank === tierRank)
+    if (!targets.length) return 0
+    const count = targets.length
+    for (const s of [...targets]) this.deploySquad(s.uid, null, null, 0, true)
+    if (!this.allSquads().some(s => s.uid === this.selectedUid)) {
+      this.selectedUid = this.squads[0]?.uid || 0
     }
-    if (b && a.def.id === 'hakama_iaido' && b.def.id === 'armed_soratetsu') {
-      return this.awaken(b.members[0], a.members[0])
-    }
-    this.bench[fromIdx] = b
-    this.bench[toIdx] = a
-    if (a) a.benchIdx = toIdx
-    if (b) b.benchIdx = fromIdx
-    this.selectedUid = a.uid
-    return a
+    const label = tierRank >= 0 ? ranks[tierRank] + ' ' : ''
+    this.notify(`${label}일괄 출격 · ${count}팀`, '#69ffcc')
+    return count
   }
 
   dragFieldSquad(uid, x, y, targetFieldUid = 0) {
@@ -663,35 +670,21 @@ export class Match {
     const r = Math.random()
     const rank = gems === 5 ? (r < .25 ? 3 : 2) : gems === 2 ? (r < .28 ? 2 : 1)
       : r < .60 ? 0 : r < .88 ? 1 : r < .982 ? 2 : 3
-    const hasOpenSpace = this.squads.length < MAX_FIELD_SQUADS || this.emptyBenchIndex() >= 0
-    let result
-    if (!hasOpenSpace && rank === 3) {
-      const hero = pick(this.allUnits().filter(u => u.def.rank === 3))
-      if (!hero) return this.notify('빈 공간이 필요합니다! 3스택 유닛을 합성하거나 판매하세요')
-      result = this.awaken(hero)
+    const def = this.random(rank)
+    const result = this.place(def, null)
+    const sq = result.squad
+    const count = sq.members.length
+    const where = sq.onBench ? ' (보관함 자동 수납)' : ''
+    const suffix = count === 3 ? ' (x3 합성 가능!)' : count === 2 ? ' (x2 분대 합류!)' : ' 소환!'
+    if (def.rank === 3) {
+      this.effect('ult_dim', {x:0, y:0}, def.meta.color, .26)
+      if (!sq.onBench) this.effect('lightning', {x:sq.x, y:sq.y}, def.meta.color, .85)
+      this.juice(45, 6)
+      this.onUlt(def, '전설 강림')
+      this.notify('『' + def.name + '』 강림!' + where, borders[3], true)
     } else {
-      let def
-      if (!hasOpenSpace) {
-        const candidates = this.data.filter(d => this.partialSquad(d))
-        def = pick(candidates.filter(d => d.rank === rank)) || pick(candidates)
-        if (!def) return this.notify('전장과 보관함이 가득 찼습니다! 합성하거나 판매하세요')
-      } else def = this.random(rank)
-      result = this.place(def, null)
-      if (!result) return this.notify('전장과 보관함이 가득 찼습니다!')
-      const sq = result.squad
-      const count = sq.members.length
-      const where = sq.onBench ? ' (보관함 자동 수납)' : ''
-      const suffix = count === 3 ? ' (x3 합성 가능!)' : count === 2 ? ' (x2 분대 합류!)' : ' 소환!'
-      if (def.rank === 3) {
-        this.effect('ult_dim', {x:0, y:0}, def.meta.color, .26)
-        if (!sq.onBench) this.effect('lightning', {x:sq.x, y:sq.y}, def.meta.color, .85)
-        this.juice(45, 6)
-        this.onUlt(def, '전설 강림')
-        this.notify('『' + def.name + '』 강림!' + where, borders[3], true)
-      } else {
-        if (!sq.onBench) this.effect('pillar', {x:sq.x, y:sq.y}, borders[def.rank], .52)
-        this.notify(ranks[def.rank] + ' · ' + def.name + suffix + where, borders[def.rank])
-      }
+      if (!sq.onBench) this.effect('pillar', {x:sq.x, y:sq.y}, borders[def.rank], .52)
+      this.notify(ranks[def.rank] + ' · ' + def.name + suffix + where, borders[def.rank])
     }
     if (gems) this.gems -= gems
     else {
@@ -749,7 +742,6 @@ export class Match {
     }
     if (s.members.length !== 3) return
     const wasBench = s.onBench
-    const prevBenchIdx = s.benchIdx
     const px = s.x, py = s.y
     const kills = sumKills(s.members)
     this._removeSquad(s)
@@ -758,8 +750,8 @@ export class Match {
     const part = this.partialSquad(def)
     if (part) {
       u = this._makeActor(def, part, false)
-    } else if (wasBench && this.bench[prevBenchIdx] === null) {
-      u = this.place(def, { bench: prevBenchIdx }, true)
+    } else if (wasBench) {
+      u = this.place(def, { bench: true }, true)
     } else {
       u = this.place(def, { x: px, y: py }, true)
     }
@@ -798,7 +790,6 @@ export class Match {
     if (!def || def.rank !== 0) return
     const useTicket = this.tickets > 0
     if (!useTicket && this.gold < PICK_COST) return this.notify('골드가 부족합니다 (' + PICK_COST + 'G 필요)')
-    if (!this.canAcceptDef(def)) return this.notify('전장과 보관함이 가득 찼습니다! 합성하거나 판매하세요')
     if (useTicket) this.tickets--
     else this.gold -= PICK_COST
     const u = this.place(def, null)
@@ -867,11 +858,6 @@ export class Match {
     const f = ARMED_FUSIONS.find(x => x.id === id)
     const parts = this.armedPartsFor(id)
     if (!f || !parts || !parts.every(Boolean)) return false
-    const existing = this.allSquads().find(s => s.def.id === id)
-    const freesField = parts.some((s, idx) => !s.onBench && s.members.length === f.parts[idx][1])
-    const freesBench = parts.some((s, idx) => s.onBench && s.members.length === f.parts[idx][1])
-    const hasSpace = !!existing || this.squads.length < MAX_FIELD_SQUADS || freesField || this.emptyBenchIndex() >= 0 || freesBench
-    if (!hasSpace) return false
     return !checkCost || (this.gold >= f.gold && this.gems >= f.gems)
   }
   fusableArmed(checkCost = false) {
@@ -910,7 +896,7 @@ export class Match {
       this.notify('★' + existing.stars + ' 무장 각성 · ' + existing.def.name, borders[4], true)
       return existing
     }
-    const hero = this.place(this.byId[id], this.squads.length < MAX_FIELD_SQUADS ? (spawnPos || this._pickSpawnPos()) : null, true)
+    const hero = this.place(this.byId[id], spawnPos || this._pickSpawnPos(), true)
     hero.kills = totalKills
     hero.stars = inheritedStars
     this.selectedUid = hero.squad.uid
@@ -934,10 +920,7 @@ export class Match {
   }
   canCraft(id) {
     const parts = this.ingredientsFor(id)
-    if (!parts || !parts.every(Boolean)) return false
-    const freesField = parts.some(s => !s.onBench && s.members.length === 1)
-    const freesBench = parts.some(s => s.onBench && s.members.length === 1)
-    return this.squads.length < MAX_FIELD_SQUADS || freesField || this.emptyBenchIndex() >= 0 || freesBench
+    return !!(parts && parts.every(Boolean))
   }
   craftableRecipes() { return RECIPES.filter(r => this.canCraft(r.id)) }
   craft(id) {
@@ -951,7 +934,7 @@ export class Match {
       else this.syncMembers(sq, false)
       return u
     })
-    const hero = this.place(this.byId[id], this.squads.length < MAX_FIELD_SQUADS ? (spawnPos || this._pickSpawnPos()) : null, true)
+    const hero = this.place(this.byId[id], spawnPos || this._pickSpawnPos(), true)
     hero.kills = sumKills(consumed)
     this.selectedUid = hero.squad.uid
     this.effect('ult_dim', {x:0, y:0}, hero.def.meta.color, .28)
@@ -1440,14 +1423,17 @@ export class Match {
       vy += (dy / dist) * stepSpd
     }
 
-    // Soft Boids separation (48px) so roaming squads fan out smoothly along the railing instead of dogpiling
+    // Adaptive soft Boids separation so unlimited roaming squads fan out smoothly without piling
+    const squadN = this.squads.length
+    const sepR = Math.max(26, Math.min(48, 52 - Math.max(0, squadN - 10) * 1.4))
+    const sepPush = Math.max(70, 135 - Math.max(0, squadN - 14) * 3)
     let sx = 0, sy = 0
     for (const o of this.squads) {
       if (o === s) continue
       const dx = s.x - o.x, dy = s.y - o.y
       const d = Math.hypot(dx, dy)
-      if (d > 0.01 && d < 48) {
-        const push = ((48 - d) / 48) * (s.holdTime > 0 ? 45 : 135)
+      if (d > 0.01 && d < sepR) {
+        const push = ((sepR - d) / sepR) * (s.holdTime > 0 ? Math.min(45, sepPush * 0.4) : sepPush)
         sx += (dx / d) * push
         sy += (dy / d) * push
       } else if (d <= 0.01) {

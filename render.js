@@ -1016,7 +1016,7 @@ export function renderer(board, image, atlas) {
 
     // Highlight circular aura buff radius when Waldo or Gabriel is selected or dragged
     const dragSq = drag?.source === 'field' ? game.squads.find(q => q.uid === drag.uid)
-      : drag?.source === 'bench' ? game.bench[drag.benchIdx] : null
+      : drag?.source === 'bench' ? game.bench.find(q => q.uid === drag.uid) : null
     const dragPos = drag ? clampToDeck(drag.x, drag.y, 28, 18) : null
     const auraSourceSq = (dragSq?.def.isBuffer && dragPos) ? { ...dragPos, def: dragSq.def }
       : (selField?.def.isBuffer ? selField : null)

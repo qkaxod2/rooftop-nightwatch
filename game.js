@@ -1,16 +1,16 @@
 import { STAGE_W, STAGE_H } from './arena.js'
-import { Match, MAX_FIELD_SQUADS, BENCH_SIZE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
+import { Match, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
 import { icons } from './icons.js'
 import { loadImage, loadAtlas, renderer, portrait } from './render.js'
 import { sfx } from './audio.js'
 
 const $ = id => document.getElementById(id)
-const stage = $('stage'), board = $('board'), modal = $('modal'), drawer = $('recipe-drawer'), gamblePop = $('gamble-popover'), pickPop = $('pick-popover')
+const stage = $('stage'), board = $('board'), modal = $('modal'), drawer = $('recipe-drawer'), gamblePop = $('gamble-popover'), pickPop = $('pick-popover'), benchPop = $('bench-popover')
 const titleItems = [...document.querySelectorAll('.title-item')]
 const tracks = { physical: 'phys', magic: 'magic', debuffer: 'debuff' }
 const keys = {
   Space: 'summon', KeyS: 'summon', KeyQ: 'lucky', KeyW: 'jackpot', KeyE: 'pick-toggle',
-  KeyR: 'recipes', KeyF: 'speed', KeyP: 'pause', KeyA: 'auto-merge', KeyZ: 'auto-awaken',
+  KeyB: 'bench-expand', KeyR: 'recipes', KeyF: 'speed', KeyP: 'pause', KeyA: 'auto-merge', KeyZ: 'auto-awaken',
   Digit1: 'physical', Digit2: 'magic', Digit3: 'debuffer'
 }
 
@@ -28,8 +28,8 @@ let codexTab = 'recipes', highlightRecipeId = '', lastTrackerSig = ''
 let titleIndex = 0, titleTime = 0, deployAge = 0
 const DEPLOY_DUR = 0.48
 let speed = 1, hover = null, press = null, drag = null, lastTap = null, lastPortrait, ultTimer = null
-let hoverBenchIdx = -1
-const benchPortraitCache = Array(BENCH_SIZE).fill(null)
+let benchTierFilter = -1, lastVaultSig = '', hoverBenchZone = false
+const benchSlotPortraits = new Map()
 const juice = { stopMs: 0, shakePx: 0, shakeAge: 0, shakeDur: .22, lastCritStopAt: 0 }
 
 function resize() {
@@ -117,7 +117,7 @@ function notify(text, color = '#f4ecd8', banner = false) {
 }
 
 function setGambleOpen(open) {
-  if (open) setPickOpen(false)
+  if (open) { setPickOpen(false); setBenchOpen(false) }
   gamblePop.hidden = !open
   if (open && window.innerWidth > 900) {
     const sb = stage.getBoundingClientRect()
@@ -132,10 +132,28 @@ function setPickOpen(open) {
   if (open) {
     gamblePop.hidden = true
     $('gamble-toggle').setAttribute('aria-expanded', 'false')
+    setBenchOpen(false)
     drawPickShop()
   }
   pickPop.hidden = !open
   $('pick-toggle').setAttribute('aria-expanded', String(open))
+}
+function setBenchOpen(open) {
+  if (open) {
+    gamblePop.hidden = true
+    $('gamble-toggle').setAttribute('aria-expanded', 'false')
+    pickPop.hidden = true
+    $('pick-toggle').setAttribute('aria-expanded', 'false')
+    if (!drawer.hidden) closeCodex()
+    benchPop.hidden = false
+    $('bench-expand').setAttribute('aria-expanded', 'true')
+    put('bench-expand', '접기▼')
+    drawVault(true)
+  } else {
+    benchPop.hidden = true
+    $('bench-expand').setAttribute('aria-expanded', 'false')
+    put('bench-expand', '펼치기▲')
+  }
 }
 function drawPickShop() {
   if (!data || !game) return
@@ -192,81 +210,209 @@ function select(uid = 0) {
   if (!game) return
   game.selectedUid = uid && game.allSquads().some(s => s.uid === uid) ? uid : 0
 }
-function benchSlotAtClient(clientX, clientY) {
+function benchDropZoneAtClient(clientX, clientY) {
   const el = document.elementFromPoint(clientX, clientY)
-  const slotBtn = el?.closest?.('.bench-slot')
-  return slotBtn ? Number(slotBtn.dataset.idx) : -1
+  if (!el) return false
+  if (el.closest?.('#bench-bar')) return true
+  if (!benchPop.hidden && el.closest?.('#bench-popover')) return true
+  return false
 }
 function clearBenchDropHover() {
-  for (const el of $('bench-slots').children) el.classList.remove('drop-hover')
-  hoverBenchIdx = -1
+  $('bench-bar').classList.remove('drop-hover')
+  benchPop.classList.remove('drop-hover')
+  hoverBenchZone = false
 }
-function ensureBenchSlots() {
-  const box = $('bench-slots')
-  if (box.children.length === BENCH_SIZE) return
-  box.replaceChildren()
-  for (let i = 0; i < BENCH_SIZE; i++) {
-    const btn = document.createElement('button')
-    btn.type = 'button'
-    btn.className = 'bench-slot'
-    btn.dataset.idx = String(i)
-    btn.innerHTML = '<canvas width="34" height="34"></canvas><span class="b-bond" hidden></span><span class="b-badge" hidden></span>'
-    btn.onpointerdown = e => {
-      if (screen !== 'playing' || !game || !e.isPrimary || e.button !== 0) return
-      const sq = game.bench[i]
-      if (!sq) return
-      e.preventDefault()
-      sfx.unlock()
-      setGambleOpen(false)
-      setPickOpen(false)
-      press = { source: 'bench', benchIdx: i, uid: sq.uid, clientX: e.clientX, clientY: e.clientY }
-    }
-    box.append(btn)
+function makeBenchSlotButton(g) {
+  const btn = document.createElement('button')
+  btn.type = 'button'
+  btn.className = 'bench-slot'
+  btn.dataset.id = g.id
+  btn.innerHTML = '<canvas width="34" height="34"></canvas><span class="b-bond" hidden></span><span class="b-merge" hidden></span><span class="b-badge" hidden></span>'
+  btn.onpointerdown = e => {
+    if (screen !== 'playing' || !game || !e.isPrimary || e.button !== 0) return
+    const uid = Number(btn.dataset.uid)
+    if (!uid) return
+    e.preventDefault()
+    sfx.unlock()
+    setGambleOpen(false)
+    setPickOpen(false)
+    press = { source: 'bench', uid, defId: g.id, clientX: e.clientX, clientY: e.clientY }
   }
+  return btn
 }
 function drawBench() {
   if (!game) return
-  ensureBenchSlots()
-  put('field-cap', `출격 ${game.squads.length}/${MAX_FIELD_SQUADS}`)
-  put('bench-cap', `보관 ${game.benchCount()}/${BENCH_SIZE}`)
+  const fieldCount = game.squads.length
+  const unitCount = game.benchUnitCount()
+  put('field-cap', `출격 ${fieldCount}팀`)
+  put('bench-cap', `보관 ${unitCount}명`)
+  $('store-all').disabled = fieldCount === 0
+
+  // Update tier filter tabs with active state + live presence
+  const tierCounts = [0, 0, 0, 0, 0]
+  for (const s of game.bench) tierCounts[s.def.rank] += s.members.length
+  for (const tab of $('bench-filters').children) {
+    const t = Number(tab.dataset.tier)
+    const active = t === benchTierFilter
+    tab.classList.toggle('active', active)
+    tab.setAttribute('aria-selected', String(active))
+    tab.classList.toggle('has-items', t >= 0 ? tierCounts[t] > 0 : unitCount > 0)
+    const baseLabel = t < 0 ? '전체' : ranks[t]
+    const n = t < 0 ? unitCount : tierCounts[t]
+    put(tab, n > 0 ? `${baseLabel} ${n}` : baseLabel)
+  }
+
+  // Reconcile grouped character slots IN PLACE (never replaceChildren during 75ms refresh!)
   const box = $('bench-slots')
-  for (let i = 0; i < BENCH_SIZE; i++) {
-    const btn = box.children[i]
-    const sq = game.bench[i]
-    const cv = btn.querySelector('canvas')
-    const badgeEl = btn.querySelector('.b-badge')
-    const bondEl = btn.querySelector('.b-bond')
-    if (!sq) {
-      if (benchPortraitCache[i] !== null) {
-        portrait(cv, null)
-        benchPortraitCache[i] = null
+  const groups = game.benchGroups(benchTierFilter)
+  let emptyEl = box.querySelector('.bench-empty-msg')
+  if (!groups.length) {
+    for (const el of [...box.querySelectorAll('.bench-slot')]) {
+      benchSlotPortraits.delete(el.dataset.id)
+      el.remove()
+    }
+    if (!emptyEl) {
+      emptyEl = document.createElement('span')
+      emptyEl.className = 'bench-empty-msg'
+      box.append(emptyEl)
+    }
+    put(emptyEl, benchTierFilter >= 0 ? `${ranks[benchTierFilter]} 보관 유닛 없음` : '드래그 또는 [일괄보관]으로 수납 (무제한)')
+  } else {
+    if (emptyEl) emptyEl.remove()
+    const keepIds = new Set(groups.map(g => g.id))
+    const existing = new Map()
+    for (const el of [...box.querySelectorAll('.bench-slot')]) {
+      if (!keepIds.has(el.dataset.id)) {
+        benchSlotPortraits.delete(el.dataset.id)
+        el.remove()
+      } else {
+        existing.set(el.dataset.id, el)
       }
-      cv.hidden = true
-      badgeEl.hidden = true
-      bondEl.hidden = true
-      btn.style.removeProperty('--tier')
-      btn.title = '빈 보관 슬롯 (드래그하여 수납)'
-      const cls = 'bench-slot' + (drag?.source === 'field' ? ' empty-hint' : '') + (hoverBenchIdx === i ? ' drop-hover' : '')
+    }
+    groups.forEach((g, idx) => {
+      let btn = existing.get(g.id)
+      if (!btn) btn = makeBenchSlotButton(g)
+      const firstUid = g.squads[0].uid
+      btn.dataset.uid = String(firstUid)
+      const cv = btn.querySelector('canvas')
+      if (benchSlotPortraits.get(g.id) !== g.def) {
+        portrait(cv, g.def)
+        benchSlotPortraits.set(g.id, g.def)
+      }
+      btn.style.setProperty('--tier', borders[g.rank])
+      const isSel = g.squads.some(s => s.uid === game.selectedUid)
+      const cls = 'bench-slot' + (isSel ? ' selected' : '') + (g.bonded ? ' bonded' : '')
       if (btn.className !== cls) btn.className = cls
-      continue
+      const badgeEl = btn.querySelector('.b-badge')
+      const label = g.maxStars ? '★' + g.maxStars : g.totalUnits > 1 ? 'x' + g.totalUnits : ''
+      badgeEl.hidden = !label
+      if (label) put(badgeEl, label)
+      btn.querySelector('.b-bond').hidden = !g.bonded
+      btn.querySelector('.b-merge').hidden = !g.hasMergeable
+      btn.title = `${g.def.name} (${ranks[g.rank]} · ${g.totalUnits}명/${g.squads.length}팀) · 클릭 선택 / 더블클릭 출격 / 드래그 배치`
+      if (box.children[idx] !== btn) box.insertBefore(btn, box.children[idx] || null)
+    })
+  }
+  if (!benchPop.hidden) drawVault(false)
+}
+function drawVault(force = false) {
+  if (!game || benchPop.hidden) return
+  const fieldByTier = [0, 0, 0, 0, 0]
+  for (const s of game.squads) fieldByTier[s.def.rank]++
+  const sigParts = [
+    game.selectedUid,
+    fieldByTier.join(','),
+    game.bench.map(s => `${s.uid}:${s.def.id}:${s.members.length}:${s.members[0]?.stars || 0}:${game.bondsForSquad(s).length ? 1 : 0}`).join('|'),
+    game.gold, game.gems
+  ]
+  const sig = sigParts.join(';')
+  if (!force && sig === lastVaultSig) return
+  lastVaultSig = sig
+
+  const totalUnits = game.benchUnitCount()
+  const totalSquads = game.bench.length
+  put('vault-summary', `보관 ${totalUnits}명 (${totalSquads}팀) · 전장 ${game.squads.length}팀`)
+  $('vault-store-all').disabled = game.squads.length === 0
+  $('vault-deploy-all').disabled = totalSquads === 0
+
+  const container = $('vault-tiers')
+  container.replaceChildren()
+  let renderedAny = false
+  for (const t of [4, 3, 2, 1, 0]) {
+    const groups = game.benchGroups(t)
+    const fCnt = fieldByTier[t]
+    if (!groups.length && fCnt === 0) continue
+    renderedAny = true
+    const bUnits = groups.reduce((n, g) => n + g.totalUnits, 0)
+    const bSquads = groups.reduce((n, g) => n + g.squads.length, 0)
+    const sec = document.createElement('section')
+    sec.className = 'vault-tier-sec'
+    sec.style.setProperty('--tier', borders[t])
+    const head = document.createElement('div')
+    head.className = 'vault-tier-head'
+    head.innerHTML = `<div class="vault-tier-label"><strong>${ranks[t]}</strong><span>보관 ${bUnits}명 (${bSquads}팀) · 전장 ${fCnt}팀</span></div>
+      <div class="vault-tier-btns">
+        <button type="button" class="vt-store" ${fCnt === 0 ? 'disabled' : ''}>일괄보관</button>
+        <button type="button" class="vt-deploy" ${bSquads === 0 ? 'disabled' : ''}>일괄출격</button>
+      </div>`
+    head.querySelector('.vt-store').onclick = () => {
+      if (screen !== 'playing' || !game) return
+      if (game.storeAll(t)) { sfx.nav(); refresh() }
     }
-    cv.hidden = false
-    if (benchPortraitCache[i] !== sq.def) {
-      portrait(cv, sq.def)
-      benchPortraitCache[i] = sq.def
+    head.querySelector('.vt-deploy').onclick = () => {
+      if (screen !== 'playing' || !game) return
+      if (game.deployAll(t)) { sfx.nav(); refresh() }
     }
-    btn.style.setProperty('--tier', borders[sq.def.rank])
-    const isSel = game.selectedUid === sq.uid
-    const bonded = game.bondsForSquad(sq).length > 0
-    const cls = 'bench-slot occupied' + (isSel ? ' selected' : '') + (bonded ? ' bonded' : '') + (hoverBenchIdx === i ? ' drop-hover' : '')
-    if (btn.className !== cls) btn.className = cls
-    const n = sq.members.length
-    const stars = sq.members[0].stars
-    const label = stars ? '★' + stars : n > 1 ? 'x' + n : ''
-    badgeEl.hidden = !label
-    if (label) put(badgeEl, label)
-    bondEl.hidden = !bonded
-    btn.title = `${sq.def.name} (${ranks[sq.def.rank]}${label ? ' ' + label : ''}) · 클릭 선택 / 더블클릭 출격 / 드래그 배치`
+    sec.append(head)
+    if (groups.length) {
+      const grid = document.createElement('div')
+      grid.className = 'vault-grid'
+      for (const g of groups) {
+        const card = document.createElement('div')
+        const isSel = g.squads.some(s => s.uid === game.selectedUid)
+        card.className = 'vault-card' + (isSel ? ' selected' : '') + (g.bonded ? ' bonded' : '')
+        const statText = g.maxStars ? `★${g.maxStars} · ${g.squads.length}팀` : `x${g.totalUnits}${g.squads.length > 1 ? ` · ${g.squads.length}팀` : ''}`
+        const mergeTarget = g.squads.find(s => s.def.rank < 3 ? s.members.length === 3 : (s.members[0] && !!game.partner(s.members[0])))
+        card.innerHTML = `<canvas width="36" height="36"></canvas>
+          <div class="vault-card-info">
+            <span class="vault-card-name">${g.def.name}</span>
+            <span class="vault-card-sub"><span>${statText}</span>${g.bonded ? '<span class="v-bond">◆인연</span>' : ''}</span>
+          </div>
+          <div class="vault-card-btns">
+            <button type="button" class="vc-deploy">출격</button>
+            ${mergeTarget ? `<button type="button" class="vc-merge">${g.rank >= 3 ? '각성' : '합성'}</button>` : ''}
+          </div>`
+        portrait(card.querySelector('canvas'), g.def)
+        card.onclick = e => {
+          if (e.target.closest('button')) return
+          sfx.nav()
+          select(g.squads[0].uid)
+          refresh()
+        }
+        card.querySelector('.vc-deploy').onclick = () => {
+          if (screen !== 'playing' || !game) return
+          const dep = game.deploySquad(g.squads[0].uid)
+          if (dep) { sfx.nav(); select(dep.uid); refresh() }
+        }
+        const mBtn = card.querySelector('.vc-merge')
+        if (mBtn && mergeTarget) {
+          mBtn.onclick = () => {
+            if (screen !== 'playing' || !game) return
+            const res = game.merge(mergeTarget.uid)
+            if (res) { sfx.merge(); runAutoSweep(); refresh() }
+          }
+        }
+        grid.append(card)
+      }
+      sec.append(grid)
+    }
+    container.append(sec)
+  }
+  if (!renderedAny) {
+    const empty = document.createElement('div')
+    empty.className = 'vault-empty'
+    empty.textContent = '전장과 보관함이 비어 있습니다.'
+    container.append(empty)
   }
 }
 function updateUnitDock(craftable) {
@@ -643,6 +789,7 @@ function switchCodexTab(tab) {
 function openCodex(tab = 'recipes') {
   setGambleOpen(false)
   setPickOpen(false)
+  setBenchOpen(false)
   cancelDrag()
   drawer.hidden = $('shade').hidden = false
   $('recipes').setAttribute('aria-expanded', 'true')
@@ -668,6 +815,9 @@ function initMatch() {
   closeCodex()
   setGambleOpen(false)
   setPickOpen(false)
+  setBenchOpen(false)
+  benchTierFilter = -1
+  lastVaultSig = ''
   cancelDrag()
   juice.stopMs = juice.shakePx = juice.lastCritStopAt = 0
   $('toast').hidden = $('banner').hidden = true
@@ -702,6 +852,7 @@ function show(title, html, options, targetScreen = screen) {
   closeCodex()
   setGambleOpen(false)
   setPickOpen(false)
+  setBenchOpen(false)
   if (targetScreen !== screen) setScreen(targetScreen)
   put('heading', title)
   $('message').innerHTML = html
@@ -739,9 +890,9 @@ function help(fromScreen = 'paused') {
     ? () => { sfx.back(); setScreen('title') }
     : () => pause()
   show('게임 방법', `<p><b>20 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 보스 포효 원형 경고(붉은 원)가 뜨면 분대를 드래그해 피하세요. 맞으면 1.6초간 기절합니다.</p>
-    <p><b>자율 이동 · 8칸 보관함 · 인연</b><br>분대(최대 15팀)는 옥상 내부를 자율 이동하며 적과 보스를 추격합니다. 하단 8칸 보관함에 넣어도 조합식·무장 합체·인연 시너지가 100% 유지되며, 보관함 분대는 자동 합성에서 보호됩니다. 분대를 보관함으로 드래그하거나 [보관/출격] 버튼을 사용하세요.</p>
+    <p><b>자율 이동 · 무제한 보관함 · 일괄보관</b><br>출격 분대와 보관함 모두 인원 제한이 없습니다. 하단 보관함은 등급별·캐릭터별로 자동 정리되며, [일괄보관]과 [펼치기(B)]로 등급별 대량 보관/출격이 가능합니다. 보관함 유닛도 조합식·무장 합체·인연 시너지가 100% 유지되며 자동 합성에서 보호됩니다.</p>
     <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>1성 구매(E): 50G 또는 보스 처치 시 층별 무료 티켓(1~5장)</p>
-    <p>Space 소환　Q / W 도박　E 1성 구매　1 / 2 / 3 강화<br>R 조합식　F 속도　P 일시 정지　M 음소거　Esc 닫기</p>`,
+    <p>Space 소환　Q / W 도박　E 1성 구매　B 보관함<br>1 / 2 / 3 강화　R 조합식　F 속도　P 정지　M 음소거</p>`,
     [[backLabel, backAction]], fromScreen)
 }
 
@@ -863,11 +1014,40 @@ command('merge', () => {
     runAutoSweep()
   }
 })
+$('bench-expand').onclick = () => {
+  if (screen !== 'playing') return
+  if (!drawer.hidden) closeCodex()
+  sfx.nav()
+  setBenchOpen(benchPop.hidden)
+}
+$('vault-close').onclick = () => {
+  sfx.back()
+  setBenchOpen(false)
+}
+$('store-all').onclick = () => {
+  if (screen !== 'playing' || !game) return
+  if (game.storeAll(-1)) { sfx.nav(); refresh() }
+}
+$('vault-store-all').onclick = () => {
+  if (screen !== 'playing' || !game) return
+  if (game.storeAll(-1)) { sfx.nav(); refresh() }
+}
+$('vault-deploy-all').onclick = () => {
+  if (screen !== 'playing' || !game) return
+  if (game.deployAll(-1)) { sfx.nav(); refresh() }
+}
+for (const tab of $('bench-filters').children) {
+  tab.onclick = () => {
+    sfx.nav()
+    benchTierFilter = Number(tab.dataset.tier)
+    drawBench()
+  }
+}
 command('store', () => {
   const sq = game.selectedSquad()
   if (!sq) return
   if (sq.onBench) {
-    const dep = game.deploySquad(sq.benchIdx)
+    const dep = game.deploySquad(sq.uid)
     if (dep) { sfx.nav(); select(dep.uid) }
   } else {
     const st = game.storeSquad(sq.uid)
@@ -937,6 +1117,9 @@ document.addEventListener('keydown', e => {
     } else if (!pickPop.hidden) {
       sfx.back()
       setPickOpen(false)
+    } else if (!benchPop.hidden) {
+      sfx.back()
+      setBenchOpen(false)
     }
     return
   }
@@ -980,15 +1163,16 @@ window.addEventListener('pointermove', e => {
   hover = p.squad
   const moved = press && Math.hypot(press.clientX - e.clientX, press.clientY - e.clientY) > 8
   if (press && press.uid && (drag || moved)) {
-    drag = { source: press.source, uid: press.uid, benchIdx: press.benchIdx, x: p.x, y: p.y }
+    drag = { source: press.source, uid: press.uid, x: p.x, y: p.y }
   }
-  if (drag) {
-    const bi = benchSlotAtClient(e.clientX, e.clientY)
-    if (bi !== hoverBenchIdx) {
+  if (drag && drag.source === 'field') {
+    const inZone = benchDropZoneAtClient(e.clientX, e.clientY)
+    if (inZone !== hoverBenchZone) {
       clearBenchDropHover()
-      if (bi >= 0) {
-        hoverBenchIdx = bi
-        $('bench-slots').children[bi]?.classList.add('drop-hover')
+      if (inZone) {
+        hoverBenchZone = true
+        $('bench-bar').classList.add('drop-hover')
+        if (!benchPop.hidden) benchPop.classList.add('drop-hover')
       }
     }
   }
@@ -999,12 +1183,12 @@ board.onpointerleave = () => { if (!drag) hover = null }
 window.addEventListener('pointerup', e => {
   if (screen !== 'playing' || !press || !e.isPrimary) return
   const p = pointer(e)
-  const dropBenchIdx = benchSlotAtClient(e.clientX, e.clientY)
+  const dropOnBench = benchDropZoneAtClient(e.clientX, e.clientY)
   const now = performance.now()
   if (drag) {
     if (drag.source === 'field') {
-      if (dropBenchIdx >= 0) {
-        const res = game.storeSquad(drag.uid, dropBenchIdx)
+      if (dropOnBench) {
+        const res = game.storeSquad(drag.uid)
         if (res) sfx.nav()
         runAutoSweep()
       } else {
@@ -1014,23 +1198,19 @@ window.addEventListener('pointerup', e => {
         runAutoSweep()
       }
     } else if (drag.source === 'bench') {
-      if (dropBenchIdx >= 0) {
-        game.swapBench(drag.benchIdx, dropBenchIdx)
-        sfx.nav()
-        runAutoSweep()
-      } else {
+      if (!dropOnBench) {
         const hitSq = game.squadAt(p.x, p.y, 38)
-        const dep = game.deploySquad(drag.benchIdx, p.x, p.y, hitSq?.uid || 0)
+        const dep = game.deploySquad(drag.uid, p.x, p.y, hitSq?.uid || 0)
         if (dep) sfx.nav()
         runAutoSweep()
       }
     }
     cancelDrag()
   } else if (press.source === 'bench') {
-    const sq = game.bench[press.benchIdx]
+    const sq = game.bench.find(q => q.uid === press.uid)
     if (sq) {
       if (sq.uid === lastTap?.uid && now - lastTap.time < 380) {
-        const dep = game.deploySquad(press.benchIdx)
+        const dep = game.deploySquad(sq.uid)
         if (dep) { sfx.nav(); select(dep.uid) }
         lastTap = null
       } else {

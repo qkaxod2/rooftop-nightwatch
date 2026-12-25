@@ -201,13 +201,40 @@
       </div>
     </footer>
 
-    <div id="bench-bar" aria-label="조합·시너지 수납 보관함 (8칸)">
+    <div id="bench-bar" aria-label="무제한 등급·캐릭터별 보관함">
       <div class="bench-meta">
-        <span id="field-cap">출격 4/15</span>
-        <span id="bench-cap">보관 0/8</span>
+        <span id="field-cap">출격 4팀</span>
+        <span id="bench-cap">보관 0명</span>
+      </div>
+      <div class="bench-actions">
+        <button id="store-all" type="button" title="전장의 모든 분대를 보관함으로 일괄 보관">일괄보관</button>
+        <button id="bench-expand" type="button" aria-expanded="false" aria-controls="bench-popover" title="등급별·캐릭터별 보관함 펼치기 (B)">펼치기▲</button>
+      </div>
+      <div id="bench-filters" role="tablist" aria-label="보관함 등급 필터">
+        <button type="button" class="bf-tab active" data-tier="-1" aria-selected="true">전체</button>
+        <button type="button" class="bf-tab" data-tier="4" aria-selected="false">무장</button>
+        <button type="button" class="bf-tab" data-tier="3" aria-selected="false">전설</button>
+        <button type="button" class="bf-tab" data-tier="2" aria-selected="false">영웅</button>
+        <button type="button" class="bf-tab" data-tier="1" aria-selected="false">희귀</button>
+        <button type="button" class="bf-tab" data-tier="0" aria-selected="false">일반</button>
       </div>
       <div id="bench-slots"></div>
     </div>
+
+    <section id="bench-popover" class="panel" hidden role="dialog" aria-label="등급·캐릭터별 보관함">
+      <div class="vault-head">
+        <div class="vault-title-wrap">
+          <strong>보관함</strong>
+          <span id="vault-summary">보관 0명 (0팀) · 전장 4팀</span>
+        </div>
+        <div class="vault-head-actions">
+          <button id="vault-store-all" type="button">전장 일괄보관</button>
+          <button id="vault-deploy-all" type="button">전체 일괄출격</button>
+          <button id="vault-close" type="button">닫기 X</button>
+        </div>
+      </div>
+      <div id="vault-tiers"></div>
+    </section>
 
     <div id="gamble-popover" hidden role="menu" aria-label="도박 소환">
       <button id="lucky" title="희귀 72% · 영웅 28% (Q)">
