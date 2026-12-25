@@ -1,6 +1,6 @@
-import { bakeWorld, ambient, slot, tileQuad, depthScale, path, PERIMETER, TILE_SIZE, PERSPECTIVE_Y } from './arena.js'
+import { bakeWorld, ambient, depthScale, path, clampToDeck, PERIMETER, TILE_SIZE, PERSPECTIVE_Y } from './arena.js'
 import { stamp } from './icons.js'
-import { borders, RECIPES, ARMED_FUSIONS, auraTiles } from './simulation.js'
+import { borders, RECIPES, ARMED_FUSIONS, AURA_RADIUS } from './simulation.js'
 
 const ink = '#08070e'
 const ivory = '#f4ecd8'
@@ -185,27 +185,37 @@ function roleMark(ctx, x, y, kind) {
     rect(ctx, rx + 4, ry + 10, 2, 2, fg)
   }
 }
-function squadUI(ctx, game, stack, i) {
-  const { x, y } = slot(i)
-  const u = stack[0], n = stack.length
-  const barY = y + 34
-  const bonded = game.bondsForTile(i).length > 0
+function squadFootRing(ctx, pos, radius, color, thickness = 2.5, alpha = 0.85) {
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.strokeStyle = color
+  ctx.lineWidth = thickness
+  ctx.beginPath()
+  ctx.ellipse(round(pos.x), round(pos.y + 18), round(radius), round(radius * 0.44), 0, 0, tau)
+  ctx.stroke()
+  ctx.restore()
+}
+function squadUI(ctx, game, s) {
+  const { x, y } = s
+  const u = s.members[0], n = s.members.length
+  const barY = y + 32
+  const bonded = game.bondsForSquad(s).length > 0
   if (n === 3) {
     const col = bonded ? cyan : '#ffd452'
-    badge(ctx, x + 36, barY + 2, 26, 17, 'x3', col, bonded ? '#0e2230' : '#241c0d', col)
+    badge(ctx, x + 35, barY + 2, 24, 16, 'x3', col, bonded ? '#0e2230' : '#241c0d', col)
   } else if (n === 2) {
-    badge(ctx, x + 36, barY + 2, 26, 17, 'x2', cyan, '#121826', cyan)
+    badge(ctx, x + 35, barY + 2, 24, 16, 'x2', cyan, '#121826', cyan)
   }
   if (u.stars) {
     const isArmed = u.def.rank === 4
-    badge(ctx, x + 34, barY + 2, 34, 17, '★' + u.stars, isArmed ? '#ff7aa8' : '#ffd452', isArmed ? '#2a0e1d' : '#261b0c', isArmed ? '#ff3d7f' : '#ffd452')
+    badge(ctx, x + 34, barY + 2, 32, 16, '★' + u.stars, isArmed ? '#ff7aa8' : '#ffd452', isArmed ? '#2a0e1d' : '#261b0c', isArmed ? '#ff3d7f' : '#ffd452')
   }
-  const totalW = 56
-  const start = x - (n > 1 || u.stars ? 46 : totalW / 2)
+  const totalW = 50
+  const start = x - (n > 1 || u.stars ? 42 : totalW / 2)
   const gap = 2
   const segW = Math.floor((totalW - gap * (n - 1)) / n)
   rect(ctx, start - 2, barY - 2, segW * n + gap * (n - 1) + 4, 7, ink)
-  stack.forEach((member, idx) => {
+  s.members.forEach((member, idx) => {
     const sx = start + idx * (segW + gap)
     rect(ctx, sx, barY, segW, 3, '#252a3f')
     rect(ctx, sx, barY, segW * member.mp / 100, 3, member.mp >= 100 ? ivory : u.def.rank === 4 ? '#ff6b9d' : cyan)
@@ -979,104 +989,130 @@ export function renderer(board, image, atlas) {
       if (f.kind === 'ult_dim') fx(ctx, atlas, f)
     }
 
-    const selected = game.selectedTile, lead = game.at(selected)
-    if (lead) {
-      if (lead.def.globalRange) {
-        const p = slot(selected)
-        quadBrackets(ctx, tileQuad(selected), '#ff4d6d', 4, 0.28, 3.5)
-        text(ctx, 'ALL MAP', p.x, p.y - 44, '#ff6b8a', 11)
+    const selSq = game.selectedSquad()
+    const selField = selSq && !selSq.onBench ? selSq : null
+    const lead = selField?.members[0] || null
+
+    if (selField) {
+      if (selField.def.globalRange) {
+        squadFootRing(ctx, selField, 32, '#ff4d6d', 3, 0.9)
+        text(ctx, 'ALL MAP', selField.x, selField.y - 48, '#ff6b8a', 11)
       } else {
-        ring(ctx, slot(selected), lead.def.range * TILE_SIZE, 'rgba(124, 242, 255, 0.72)', game.time * 1.4, 18, PERSPECTIVE_Y)
+        ring(ctx, {x: selField.x, y: selField.y + 16}, selField.def.range * TILE_SIZE, 'rgba(124, 242, 255, 0.68)', game.time * 1.4, 18, PERSPECTIVE_Y)
       }
-    }
-    // Highlight aura buff coverage tiles when Waldo or Gabriel is selected or dragged
-    const auraSourceIdx = (drag && hover >= 0 && game.at(drag.from)?.def.isBuffer) ? hover
-      : (lead?.def.isBuffer ? selected : -1)
-    const auraSourceDef = (drag && hover >= 0 && game.at(drag.from)?.def.isBuffer) ? game.at(drag.from).def
-      : (lead?.def.isBuffer ? lead.def : null)
-    if (auraSourceIdx >= 0 && auraSourceDef) {
-      const isGab = auraSourceDef.id === 'whitewing_angel'
-      const fill = isGab ? 'rgba(255, 233, 148, 0.18)' : 'rgba(124, 242, 255, 0.16)'
-      const edge = isGab ? '#ffe994' : '#7cf2ff'
-      for (const ti of auraTiles(auraSourceIdx, auraSourceDef.id)) {
-        quadFill(ctx, tileQuad(ti), fill)
-        quadBrackets(ctx, tileQuad(ti), edge, 7, 0.18, 2.5)
-      }
-    }
-    if (drag && hover >= 0 && game.at(drag.from)) {
-      if (game.at(drag.from).def.globalRange) {
-        const p = slot(hover)
-        quadBrackets(ctx, tileQuad(hover), '#ff4d6d', 4, 0.28, 3.5)
-        text(ctx, 'ALL MAP', p.x, p.y - 44, '#ff6b8a', 11)
-      } else {
-        ring(ctx, slot(hover), game.at(drag.from).def.range * TILE_SIZE, 'rgba(140, 240, 255, 0.55)', game.time * 2.2, 22, PERSPECTIVE_Y)
+      if (selField.holdTime > 0) {
+        ctx.save()
+        ctx.strokeStyle = 'rgba(244, 236, 216, 0.45)'
+        ctx.lineWidth = 1.5
+        ctx.setLineDash([4, 4])
+        ctx.beginPath()
+        ctx.moveTo(round(selField.x), round(selField.y + 16))
+        ctx.lineTo(round(selField.holdX), round(selField.holdY + 16))
+        ctx.stroke()
+        ctx.restore()
+        ring(ctx, {x: selField.holdX, y: selField.holdY + 16}, 14, ivory, game.time * 3, 8, 0.45)
       }
     }
 
-    // Track tiles participating in any craftable 3/3 Legendary recipe
-    const craftableTiles = new Set()
+    // Highlight circular aura buff radius when Waldo or Gabriel is selected or dragged
+    const dragSq = drag?.source === 'field' ? game.squads.find(q => q.uid === drag.uid)
+      : drag?.source === 'bench' ? game.bench[drag.benchIdx] : null
+    const dragPos = drag ? clampToDeck(drag.x, drag.y, 28, 18) : null
+    const auraSourceSq = (dragSq?.def.isBuffer && dragPos) ? { ...dragPos, def: dragSq.def }
+      : (selField?.def.isBuffer ? selField : null)
+    if (auraSourceSq) {
+      const isGab = auraSourceSq.def.id === 'whitewing_angel'
+      const rad = (AURA_RADIUS[auraSourceSq.def.id] || 1.55) * TILE_SIZE
+      ctx.save()
+      ctx.globalAlpha = 0.14
+      ctx.fillStyle = isGab ? '#ffe994' : '#7cf2ff'
+      ctx.beginPath()
+      ctx.ellipse(round(auraSourceSq.x), round(auraSourceSq.y + 16), round(rad), round(rad * PERSPECTIVE_Y), 0, 0, tau)
+      ctx.fill()
+      ctx.restore()
+      ring(ctx, {x: auraSourceSq.x, y: auraSourceSq.y + 16}, rad, isGab ? '#ffe994' : '#7cf2ff', game.time * 1.8, 14, PERSPECTIVE_Y)
+    }
+
+    if (dragSq && dragPos) {
+      if (dragSq.def.globalRange) {
+        squadFootRing(ctx, dragPos, 32, '#ff4d6d', 3, 0.9)
+        text(ctx, 'ALL MAP', dragPos.x, dragPos.y - 48, '#ff6b8a', 11)
+      } else {
+        ring(ctx, {x: dragPos.x, y: dragPos.y + 16}, dragSq.def.range * TILE_SIZE, 'rgba(140, 240, 255, 0.55)', game.time * 2.2, 20, PERSPECTIVE_Y)
+      }
+    }
+
+    // Track field squads participating in any craftable Legendary recipe
+    const craftableUids = new Set()
     for (const r of game.craftableRecipes()) {
-      for (const idx of game.ingredientsFor(r.id) || []) {
-        if (idx !== undefined) craftableTiles.add(idx)
+      for (const sq of game.ingredientsFor(r.id) || []) {
+        if (sq && !sq.onBench) craftableUids.add(sq.uid)
       }
     }
 
-    game.grid.forEach((s, i) => {
-      if (!s.length || i === selected) return
-      quadBrackets(ctx, tileQuad(i), borders[s[0].def.rank], 6, 0.08, 2)
-    })
-    if (hover >= 0 && hover !== selected) {
-      quadBrackets(ctx, tileQuad(hover), drag ? '#8cf0ff' : 'rgba(244, 236, 216, 0.55)', 6, 0.16, 2.5)
+    // Subtle tier footing arc under every field squad
+    for (const sq of game.squads) {
+      const isSel = selField && sq.uid === selField.uid
+      const isHov = hover && hover.uid === sq.uid
+      squadFootRing(ctx, sq, sq.members.length > 1 ? 29 : 23, isSel ? ivory : isHov ? '#d8e8ff' : borders[sq.def.rank], isSel ? 3 : 1.8, isSel ? 0.95 : isHov ? 0.72 : 0.45)
     }
-    if (lead) {
-      quadBrackets(ctx, tileQuad(selected), ivory, 6, 0.24, 3.5)
-      const partners = game.partnerTilesFor(selected)
-      if (partners.length) {
-        const p0 = slot(selected)
-        for (const { tile, kind } of partners) {
-          const p1 = slot(tile)
-          const col = kind === 'armed' ? '#ff3d7f' : cyan
-          ctx.save()
-          ctx.strokeStyle = kind === 'armed' ? 'rgba(255, 61, 127, 0.78)' : 'rgba(124, 242, 255, 0.68)'
-          ctx.lineWidth = 2
-          ctx.setLineDash([6, 4])
-          ctx.beginPath()
-          ctx.moveTo(round(p0.x), round(p0.y))
-          ctx.lineTo(round(p1.x), round(p1.y))
-          ctx.stroke()
-          ctx.restore()
-          quadBrackets(ctx, tileQuad(tile), col, 5, 0.24, 3)
-        }
+
+    if (selField) {
+      const partners = game.partnerSquadsFor(selField).filter(p => !p.squad.onBench)
+      for (const { squad: psq, kind } of partners) {
+        const col = kind === 'armed' ? '#ff3d7f' : cyan
+        ctx.save()
+        ctx.strokeStyle = kind === 'armed' ? 'rgba(255, 61, 127, 0.80)' : 'rgba(124, 242, 255, 0.72)'
+        ctx.lineWidth = 2
+        ctx.setLineDash([6, 4])
+        ctx.beginPath()
+        ctx.moveTo(round(selField.x), round(selField.y + 12))
+        ctx.lineTo(round(psq.x), round(psq.y + 12))
+        ctx.stroke()
+        ctx.restore()
+        squadFootRing(ctx, psq, psq.members.length > 1 ? 31 : 25, col, 2.5, 0.9)
       }
     }
 
-    // Highlight hovered Legendary recipe or Armed fusion ingredients on the rooftop
+    // Highlight hovered Legendary recipe or Armed fusion ingredients on the field
     if (highlightRecipeId) {
       const isArmedHi = ARMED_FUSIONS.some(f => f.id === highlightRecipeId)
-      const rawTiles = isArmedHi ? game.armedPartsFor(highlightRecipeId) : game.ingredientsFor(highlightRecipeId)
-      const tiles = (rawTiles || []).filter(idx => idx !== undefined)
+      const rawParts = isArmedHi ? game.armedPartsFor(highlightRecipeId) : game.ingredientsFor(highlightRecipeId)
+      const fieldParts = (rawParts || []).filter(sq => sq && !sq.onBench)
       const pulseCol = isArmedHi
         ? (Math.floor(game.time * 8) % 2 ? '#ff7aa8' : '#ff3d7f')
         : (Math.floor(game.time * 8) % 2 ? '#ffe985' : '#f8c957')
-      if (tiles.length >= 2) {
+      if (fieldParts.length >= 2) {
         ctx.save()
         ctx.strokeStyle = isArmedHi ? 'rgba(255, 61, 127, 0.80)' : 'rgba(248, 201, 87, 0.72)'
         ctx.lineWidth = 2
         ctx.setLineDash([6, 4])
         ctx.beginPath()
-        tiles.forEach((ti, k) => {
-          const p = slot(ti)
-          if (k === 0) ctx.moveTo(round(p.x), round(p.y))
-          else ctx.lineTo(round(p.x), round(p.y))
+        fieldParts.forEach((sq, k) => {
+          if (k === 0) ctx.moveTo(round(sq.x), round(sq.y + 12))
+          else ctx.lineTo(round(sq.x), round(sq.y + 12))
         })
-        if (tiles.length === 3) ctx.closePath()
+        if (fieldParts.length === 3) ctx.closePath()
         ctx.stroke()
         ctx.restore()
       }
-      for (const ti of tiles) {
-        quadFill(ctx, tileQuad(ti), isArmedHi ? 'rgba(255, 61, 127, 0.18)' : 'rgba(248, 201, 87, 0.18)')
-        quadBrackets(ctx, tileQuad(ti), pulseCol, 5, 0.28, 3.5)
+      for (const sq of fieldParts) {
+        squadFootRing(ctx, sq, 34, pulseCol, 3, 0.95)
       }
+    }
+
+    // Boss roar circular warning zones (drawn on deck beneath actors for clarity!)
+    for (const z of game.boss?.roarZones || []) {
+      const pulse = Math.floor(game.time * 9) % 2
+      ctx.save()
+      ctx.globalAlpha = pulse ? 0.34 : 0.18
+      ctx.fillStyle = crimson
+      ctx.beginPath()
+      ctx.ellipse(round(z.x), round(z.y + 14), round(z.r), round(z.r * PERSPECTIVE_Y), 0, 0, tau)
+      ctx.fill()
+      ctx.restore()
+      ring(ctx, {x: z.x, y: z.y + 14}, z.r, pulse ? ivory : crimson, game.time * 4, 12, PERSPECTIVE_Y)
+      text(ctx, '!', z.x, z.y - 24, pulse ? ivory : crimson, 24)
     }
 
     for (const e of game.fallen) monster(ctx, atlas, e, game.time)
@@ -1086,7 +1122,7 @@ export function renderer(board, image, atlas) {
     ].sort((a, b) => a.footY - b.footY)
     for (const a of actors) {
       if (a.kind === 'enemy') monster(ctx, atlas, a.e, game.time)
-      else hero(ctx, a.u, game.grid[a.u.index].length, game.time, game.byId)
+      else hero(ctx, a.u, a.u.squad.members.length, game.time, game.byId)
     }
 
     for (const s of game.shots) {
@@ -1160,63 +1196,60 @@ export function renderer(board, image, atlas) {
     for (const f of game.effects) {
       if (f.kind !== 'ult_dim') fx(ctx, atlas, f)
     }
-    game.grid.forEach((s, i) => {
-      if (!s.length) return
-      squadUI(ctx, game, s, i)
-      // Tiny gold star tag on top-right corner of tiles holding a 3/3 craftable Legendary ingredient, or bond link mark
-      const qCorner = tileQuad(i)
-      if (craftableTiles.has(i)) {
-        text(ctx, '★', qCorner[1].x - 14, qCorner[1].y + 12, Math.floor(game.time * 4) % 2 ? '#fff2a6' : '#f8c957', 13)
-      } else if (game.bondsForTile(i).length > 0) {
-        roleMark(ctx, qCorner[1].x - 21, qCorner[1].y + 5, 'bond')
+    for (const sq of game.squads) {
+      if (!sq.members.length) continue
+      squadUI(ctx, game, sq)
+      // Tiny gold star for craftable Legendary ingredient, or cyan bond mark
+      if (craftableUids.has(sq.uid)) {
+        text(ctx, '★', sq.x + 26, sq.y - 40, Math.floor(game.time * 4) % 2 ? '#fff2a6' : '#f8c957', 12)
+      } else if (game.bondsForSquad(sq).length > 0) {
+        roleMark(ctx, sq.x + 19, sq.y - 48, 'bond')
       }
-      // Crisp top-left Stun / Debuff / Buff / Immune / Hybrid role identification emblems
-      const leadDef = s[0].def
+      // Crisp top-left Stun / Debuff / Buff / Immune / Hybrid role mark
+      const leadDef = sq.def
       if (leadDef.isStunner || leadDef.isDebuffer || leadDef.isBuffer || leadDef.stunImmune || leadDef.isHybrid) {
-        const q = tileQuad(i)
-        let mx = q[0].x + 7, my = q[0].y + 6
+        let mx = sq.x - 32, my = sq.y - 48
         if (leadDef.isStunner) {
           roleMark(ctx, mx, my, leadDef.heavyStun ? 'heavy' : 'stun')
-          mx += 16
+          mx += 15
         }
         if (leadDef.isDebuffer) {
           roleMark(ctx, mx, my, 'debuff')
-          mx += 16
+          mx += 15
         }
         if (leadDef.isBuffer) {
           roleMark(ctx, mx, my, 'buff')
-          mx += 16
+          mx += 15
         }
         if (leadDef.stunImmune) {
           roleMark(ctx, mx, my, 'immune')
-          mx += 16
+          mx += 15
         }
         if (leadDef.isHybrid) {
           roleMark(ctx, mx, my, 'hybrid')
         }
       }
-    })
-
-    for (const i of game.boss?.roarTiles || []) {
-      const quad = tileQuad(i), pos = slot(i), pulse = Math.floor(game.time * 8) % 2
-      quadFill(ctx, quad, pulse ? 'rgba(245, 71, 108, 0.36)' : 'rgba(245, 71, 108, 0.16)')
-      quadBrackets(ctx, quad, pulse ? ivory : crimson, 4, 0.28, 4)
-      text(ctx, '!', pos.x, pos.y - 16, pulse ? ivory : crimson, 28)
     }
 
-    if (drag) {
-      const squad = game.grid[drag.from], center = slot(drag.from)
-      const steps = Math.max(2, Math.floor(Math.hypot(drag.x - center.x, drag.y - center.y) / 16))
-      for (let k = 1; k < steps; k++) {
-        const px = center.x + (drag.x - center.x) * k / steps
-        const py = center.y + (drag.y - center.y) * k / steps
-        rect(ctx, px - 3, py - 3, 6, 6, ink)
-        rect(ctx, px - 2, py - 2, 4, 4, ivory)
+    if (dragSq && drag) {
+      if (drag.source === 'field') {
+        const steps = Math.max(2, Math.floor(Math.hypot(drag.x - dragSq.x, drag.y - dragSq.y) / 18))
+        for (let k = 1; k < steps; k++) {
+          const px = dragSq.x + (drag.x - dragSq.x) * k / steps
+          const py = dragSq.y + (drag.y - dragSq.y) * k / steps
+          rect(ctx, px - 3, py - 3, 6, 6, ink)
+          rect(ctx, px - 2, py - 2, 4, 4, ivory)
+        }
       }
-      ctx.globalAlpha = .8
-      const scale = (squad.length > 1 ? 0.78 : 0.90) * depthScale(drag.y)
-      for (const u of squad) sprite(ctx, u, drag.x + u.x - center.x, drag.y + u.y - center.y + 24, scale)
-      ctx.globalAlpha = 1
+      ctx.save()
+      ctx.globalAlpha = 0.82
+      const scale = (dragSq.members.length > 1 ? 0.78 : 0.90) * depthScale(drag.y)
+      for (const u of dragSq.members) {
+        const ox = drag.source === 'field' ? (u.x - dragSq.x) : 0
+        const oy = drag.source === 'field' ? (u.y - dragSq.y) : 0
+        sprite(ctx, u, drag.x + ox, drag.y + oy + 24, scale)
+      }
+      ctx.restore()
     }
     ctx.restore()
   }
@@ -1232,15 +1265,12 @@ export function renderer(board, image, atlas) {
     ctx.drawImage(world, -16, -16)
     ambient(ctx, titleTime)
 
-    // Cross-fade Wave 0 starting formation in while title actors/scrim fade out
     ctx.save()
     ctx.globalAlpha = Math.min(1, progress * 1.15)
-    for (const u of game.units) hero(ctx, u, game.grid[u.index].length)
-    game.grid.forEach((s, i) => {
-      if (s.length) quadBrackets(ctx, tileQuad(i), borders[s[0].def.rank], 6, 0.08, 2)
-    })
-    if (progress > 0.78 && game.at(game.selectedTile)) {
-      quadBrackets(ctx, tileQuad(game.selectedTile), ivory, 6, 0.24, 3.5)
+    for (const u of game.units) hero(ctx, u, u.squad.members.length, titleTime, game.byId)
+    for (const sq of game.squads) {
+      const sel = progress > 0.78 && sq.uid === game.selectedUid
+      squadFootRing(ctx, sq, sq.members.length > 1 ? 29 : 23, sel ? ivory : borders[sq.def.rank], sel ? 3 : 1.8, sel ? 0.95 : 0.5)
     }
     ctx.restore()
 

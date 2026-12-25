@@ -64,6 +64,49 @@ export function formationSlot(index, slotIdx, count) {
   return { x: x + dx * rowWidthFactor, y: y + dy }
 }
 
+const squadOffsets = [
+  [],
+  [[0, 4]],
+  [[-17, 3], [17, -1]],
+  [[0, -8], [-19, 7], [19, 7]]
+]
+
+export function deckBoundsAt(y) {
+  const t = Math.max(0, Math.min(1, (y - DECK_Y_TOP) / (DECK_Y_BOT - DECK_Y_TOP)))
+  return {
+    xL: DECK_XL_TOP + (DECK_XL_BOT - DECK_XL_TOP) * t,
+    xR: DECK_XR_TOP + (DECK_XR_BOT - DECK_XR_TOP) * t
+  }
+}
+
+export function clampToDeck(x, y, padX = 28, padY = 18) {
+  const cy = Math.max(DECK_Y_TOP + padY, Math.min(DECK_Y_BOT - padY, y))
+  const { xL, xR } = deckBoundsAt(cy)
+  const cx = Math.max(xL + padX, Math.min(xR - padX, x))
+  return { x: cx, y: cy }
+}
+
+export function inDeck(x, y, margin = 12) {
+  if (y < DECK_Y_TOP - margin || y > DECK_Y_BOT + margin) return false
+  const { xL, xR } = deckBoundsAt(y)
+  return x >= xL - margin && x <= xR + margin
+}
+
+export function memberOffset(slotIdx, count, y) {
+  const t = Math.max(0, Math.min(1, (y - DECK_Y_TOP) / (DECK_Y_BOT - DECK_Y_TOP)))
+  const rowWidthFactor = 0.92 + t * 0.12
+  const table = squadOffsets[Math.max(1, Math.min(3, count))]
+  const [dx, dy] = table[Math.min(slotIdx, table.length - 1)]
+  return { dx: dx * rowWidthFactor, dy }
+}
+
+const SPAWN_ORDER = [7, 10, 3, 14, 1, 4, 8, 9, 13, 16, 2, 15, 6, 11, 0, 5, 12, 17]
+export function roamSpawnPos(idx) {
+  const tileIdx = SPAWN_ORDER[Math.abs(idx) % SPAWN_ORDER.length]
+  const p = slot(tileIdx)
+  return clampToDeck(p.x, p.y, 28, 18)
+}
+
 // Clockwise rounded-trapezoid outer rooftop lane centerline (1280x720)
 // Top y=170, Bottom y=550, Left sloped x: 189(y=170)->132(y=550), Right sloped x: 1084(y=170)->1139(y=550)
 function buildLoopTable() {

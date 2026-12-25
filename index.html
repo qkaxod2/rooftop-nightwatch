@@ -135,6 +135,10 @@
             <i data-icon="sword"></i>
             <span class="micro">합성</span>
           </button>
+          <button id="store" class="sq-btn" disabled title="보관함 수납 / 전장 출격">
+            <i data-icon="chevron_up"></i>
+            <span class="micro">보관</span>
+          </button>
           <button id="sell" class="sq-btn" disabled title="유닛 판매">
             <i data-icon="shard"></i>
             <span class="micro">+<b>0</b>G</span>
@@ -196,6 +200,14 @@
         </button>
       </div>
     </footer>
+
+    <div id="bench-bar" aria-label="조합·시너지 수납 보관함 (8칸)">
+      <div class="bench-meta">
+        <span id="field-cap">출격 4/15</span>
+        <span id="bench-cap">보관 0/8</span>
+      </div>
+      <div id="bench-slots"></div>
+    </div>
 
     <div id="gamble-popover" hidden role="menu" aria-label="도박 소환">
       <button id="lucky" title="희귀 72% · 영웅 28% (Q)">

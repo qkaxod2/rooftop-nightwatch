@@ -1,5 +1,5 @@
-import { STAGE_W, STAGE_H, tileAt } from './arena.js'
-import { Match, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
+import { STAGE_W, STAGE_H } from './arena.js'
+import { Match, MAX_FIELD_SQUADS, BENCH_SIZE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
 import { icons } from './icons.js'
 import { loadImage, loadAtlas, renderer, portrait } from './render.js'
 import { sfx } from './audio.js'
@@ -27,7 +27,9 @@ let screen = 'title' // 'title' | 'deploying' | 'playing' | 'paused' | 'result'
 let codexTab = 'recipes', highlightRecipeId = '', lastTrackerSig = ''
 let titleIndex = 0, titleTime = 0, deployAge = 0
 const DEPLOY_DUR = 0.48
-let speed = 1, hover = -1, press, drag, lastTap, lastPortrait, ultTimer = null
+let speed = 1, hover = null, press = null, drag = null, lastTap = null, lastPortrait, ultTimer = null
+let hoverBenchIdx = -1
+const benchPortraitCache = Array(BENCH_SIZE).fill(null)
 const juice = { stopMs: 0, shakePx: 0, shakeAge: 0, shakeDur: .22, lastCritStopAt: 0 }
 
 function resize() {
@@ -152,8 +154,8 @@ function drawPickShop() {
         const u = game.buyCommon(d.id)
         if (u) {
           sfx.summon()
-          if (!runAutoSweep()) select(u.index)
-          else if (!game.at(game.selectedTile)) select(game.grid.findIndex(s => s.length > 0))
+          if (!runAutoSweep()) select(u.squad.uid)
+          else if (!game.selectedSquad()) select(game.squads[0]?.uid || 0)
           if (game.tickets === 0 && game.gold < PICK_COST) setPickOpen(false)
           else drawPickShop()
           refresh()
@@ -186,13 +188,93 @@ function drawPickShop() {
     if (btn.disabled !== !canAfford) btn.disabled = !canAfford
   }
 }
-function select(i = -1) {
-  game.selectedTile = game.at(i) ? i : -1
+function select(uid = 0) {
+  if (!game) return
+  game.selectedUid = uid && game.allSquads().some(s => s.uid === uid) ? uid : 0
+}
+function benchSlotAtClient(clientX, clientY) {
+  const el = document.elementFromPoint(clientX, clientY)
+  const slotBtn = el?.closest?.('.bench-slot')
+  return slotBtn ? Number(slotBtn.dataset.idx) : -1
+}
+function clearBenchDropHover() {
+  for (const el of $('bench-slots').children) el.classList.remove('drop-hover')
+  hoverBenchIdx = -1
+}
+function ensureBenchSlots() {
+  const box = $('bench-slots')
+  if (box.children.length === BENCH_SIZE) return
+  box.replaceChildren()
+  for (let i = 0; i < BENCH_SIZE; i++) {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'bench-slot'
+    btn.dataset.idx = String(i)
+    btn.innerHTML = '<canvas width="34" height="34"></canvas><span class="b-bond" hidden></span><span class="b-badge" hidden></span>'
+    btn.onpointerdown = e => {
+      if (screen !== 'playing' || !game || !e.isPrimary || e.button !== 0) return
+      const sq = game.bench[i]
+      if (!sq) return
+      e.preventDefault()
+      sfx.unlock()
+      setGambleOpen(false)
+      setPickOpen(false)
+      press = { source: 'bench', benchIdx: i, uid: sq.uid, clientX: e.clientX, clientY: e.clientY }
+    }
+    box.append(btn)
+  }
+}
+function drawBench() {
+  if (!game) return
+  ensureBenchSlots()
+  put('field-cap', `출격 ${game.squads.length}/${MAX_FIELD_SQUADS}`)
+  put('bench-cap', `보관 ${game.benchCount()}/${BENCH_SIZE}`)
+  const box = $('bench-slots')
+  for (let i = 0; i < BENCH_SIZE; i++) {
+    const btn = box.children[i]
+    const sq = game.bench[i]
+    const cv = btn.querySelector('canvas')
+    const badgeEl = btn.querySelector('.b-badge')
+    const bondEl = btn.querySelector('.b-bond')
+    if (!sq) {
+      if (benchPortraitCache[i] !== null) {
+        portrait(cv, null)
+        benchPortraitCache[i] = null
+      }
+      cv.hidden = true
+      badgeEl.hidden = true
+      bondEl.hidden = true
+      btn.style.removeProperty('--tier')
+      btn.title = '빈 보관 슬롯 (드래그하여 수납)'
+      const cls = 'bench-slot' + (drag?.source === 'field' ? ' empty-hint' : '') + (hoverBenchIdx === i ? ' drop-hover' : '')
+      if (btn.className !== cls) btn.className = cls
+      continue
+    }
+    cv.hidden = false
+    if (benchPortraitCache[i] !== sq.def) {
+      portrait(cv, sq.def)
+      benchPortraitCache[i] = sq.def
+    }
+    btn.style.setProperty('--tier', borders[sq.def.rank])
+    const isSel = game.selectedUid === sq.uid
+    const bonded = game.bondsForSquad(sq).length > 0
+    const cls = 'bench-slot occupied' + (isSel ? ' selected' : '') + (bonded ? ' bonded' : '') + (hoverBenchIdx === i ? ' drop-hover' : '')
+    if (btn.className !== cls) btn.className = cls
+    const n = sq.members.length
+    const stars = sq.members[0].stars
+    const label = stars ? '★' + stars : n > 1 ? 'x' + n : ''
+    badgeEl.hidden = !label
+    if (label) put(badgeEl, label)
+    bondEl.hidden = !bonded
+    btn.title = `${sq.def.name} (${ranks[sq.def.rank]}${label ? ' ' + label : ''}) · 클릭 선택 / 더블클릭 출격 / 드래그 배치`
+  }
 }
 function updateUnitDock(craftable) {
   const dock = $('unit-dock')
-  const i = game.selectedTile, u = game.at(i)
+  const sq = game.selectedSquad()
+  const u = sq?.members[0] || null
   dock.classList.toggle('empty', !u)
+  const storeBtn = $('store')
   if (!u) {
     if (lastPortrait !== null) {
       portrait($('portrait'), null)
@@ -210,13 +292,16 @@ function updateUnitDock(craftable) {
     put($('sell').querySelector('b'), 0)
     $('merge').disabled = true
     $('sell').disabled = true
+    storeBtn.disabled = true
+    storeBtn.classList.remove('bench-mode')
+    put(storeBtn.querySelector('.micro'), '보관')
     $('reroll').hidden = true
     $('craft-quick').hidden = true
     return
   }
-  const d = u.def, squad = game.grid[i], n = squad.length
-  const tileBonds = game.bondsForTile(i)
-  const roleHtml = roleBadgesHtml(d, tileBonds)
+  const d = u.def, n = sq.members.length
+  const sqBonds = game.bondsForSquad(sq)
+  const roleHtml = roleBadgesHtml(d, sqBonds) + (sq.onBench ? '<span class="role-tag bond">보관중</span>' : '')
   if (lastPortrait !== d) {
     portrait($('portrait'), d)
     lastPortrait = d
@@ -233,6 +318,10 @@ function updateUnitDock(craftable) {
   put('dps', stats.dps * n)
   put($('sell').querySelector('b'), game.refund(u))
   $('sell').disabled = false
+  storeBtn.disabled = false
+  storeBtn.classList.toggle('bench-mode', sq.onBench)
+  put(storeBtn.querySelector('.micro'), sq.onBench ? '출격' : '보관')
+  storeBtn.title = sq.onBench ? '전장으로 출격' : '보관함으로 수납 (조합·시너지 유지)'
   const highTier = d.rank >= 3
   $('merge').disabled = highTier ? !game.partner(u) : n < 3
   put($('merge').querySelector('.micro'), highTier ? '각성' : '합성')
@@ -292,7 +381,7 @@ function updateTracker() {
     return
   }
   const armedItems = ARMED_FUSIONS.map(f => {
-    const metParts = f.parts.map(([pid, need]) => game.grid.some(s => s[0]?.def.id === pid && s.length >= need))
+    const metParts = f.parts.map(([pid, need]) => game.allSquads().some(s => s.def.id === pid && s.members.length >= need))
     const present = f.parts.filter(([pid]) => game.countById(pid) > 0).length
     const met = metParts.filter(Boolean).length
     const can = game.canFuseArmed(f.id, true)
@@ -386,12 +475,14 @@ function refresh() {
   put('recipe-badge', readyCount + '!')
   $('recipes').classList.toggle('ready', readyCount > 0)
   updateTracker()
+  drawBench()
   updateUnitDock(available)
 }
 
 function cancelDrag() {
   press = drag = lastTap = null
-  hover = -1
+  hover = null
+  clearBenchDropHover()
   board.style.cursor = 'default'
 }
 function craft(id) {
@@ -478,7 +569,7 @@ function drawBonds() {
     let metCount = 0
     for (const [pid, need] of f.parts) {
       const unit = game.byId[pid]
-      const has = screen !== 'title' && game.grid.some(s => s[0]?.def.id === pid && s.length >= need)
+      const has = screen !== 'title' && game.allSquads().some(s => s.def.id === pid && s.members.length >= need)
       if (has) metCount++
       const chip = document.createElement('div')
       chip.className = 'chip' + (has ? ' owned' : '')
@@ -499,7 +590,7 @@ function drawBonds() {
 
   const hBond = document.createElement('div')
   hBond.className = 'bond-section-label'
-  hBond.textContent = '◆ 인연 시너지 (6) — 전장 내 동시 배치 시 자동 발동 (일반 유닛은 x3 분대 유지 시 활성)'
+  hBond.textContent = '◆ 인연 시너지 (6) — 전장·보관함 통합 자동 발동 (일반 유닛은 x3 분대 유지 시 활성)'
   box.append(hBond)
 
   const activeIds = new Set(screen === 'title' ? [] : game.activeBonds().map(b => b.id))
@@ -571,8 +662,8 @@ function initMatch() {
   $('ult-cutin').hidden = true
   game = new Match(data, notify, monsters, triggerJuice, triggerUltCutin)
   updateAutoUI()
-  const initialTile = game.at(7) ? 7 : game.grid.findIndex(s => s.length > 0)
-  select(initialTile)
+  const initialSq = game.squads.find(s => s.def.id === 'blonde_sword') || game.squads[0]
+  select(initialSq?.uid || 0)
   speed = 1
   closeCodex()
   setGambleOpen(false)
@@ -647,8 +738,8 @@ function help(fromScreen = 'paused') {
   const backAction = fromScreen === 'title'
     ? () => { sfx.back(); setScreen('title') }
     : () => pause()
-  show('게임 방법', `<p><b>20 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 붉은 경고 칸을 피하세요. 포효에 맞으면 1.6초간 기절합니다.</p>
-    <p><b>배치 · 합성 · 인연</b><br>근거리는 바깥쪽에 배치하세요. 같은 유닛은 한 칸에 3명까지 모이며 하단 [합성] 버튼이나 칸 더블클릭으로 합성합니다. 인연 시너지나 무장 합체 조건이 켜진 x3 분대는 자동 합성에서 보호됩니다. 도감(R)에서 무장 합체 3종과 인연 6종을 확인하세요.</p>
+  show('게임 방법', `<p><b>20 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 보스 포효 원형 경고(붉은 원)가 뜨면 분대를 드래그해 피하세요. 맞으면 1.6초간 기절합니다.</p>
+    <p><b>자율 이동 · 8칸 보관함 · 인연</b><br>분대(최대 15팀)는 옥상 내부를 자율 이동하며 적과 보스를 추격합니다. 하단 8칸 보관함에 넣어도 조합식·무장 합체·인연 시너지가 100% 유지되며, 보관함 분대는 자동 합성에서 보호됩니다. 분대를 보관함으로 드래그하거나 [보관/출격] 버튼을 사용하세요.</p>
     <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>1성 구매(E): 50G 또는 보스 처치 시 층별 무료 티켓(1~5장)</p>
     <p>Space 소환　Q / W 도박　E 1성 구매　1 / 2 / 3 강화<br>R 조합식　F 속도　P 일시 정지　M 음소거　Esc 닫기</p>`,
     [[backLabel, backAction]], fromScreen)
@@ -772,6 +863,17 @@ command('merge', () => {
     runAutoSweep()
   }
 })
+command('store', () => {
+  const sq = game.selectedSquad()
+  if (!sq) return
+  if (sq.onBench) {
+    const dep = game.deploySquad(sq.benchIdx)
+    if (dep) { sfx.nav(); select(dep.uid) }
+  } else {
+    const st = game.storeSquad(sq.uid)
+    if (st) { sfx.nav(); select(st.uid) }
+  }
+})
 command('sell', () => {
   sfx.back()
   game.sell()
@@ -781,7 +883,7 @@ command('reroll', () => {
   if (u) {
     sfx.merge()
     runAutoSweep()
-    if (game.at(u.index)) select(u.index)
+    if (u.squad) select(u.squad.uid)
   }
 })
 for (const key of Object.keys(tracks)) {
@@ -795,8 +897,8 @@ command('summon', () => {
   const placed = game.summon(0)
   if (placed) {
     sfx.summon()
-    if (!runAutoSweep()) select(placed.index)
-    else if (!game.at(game.selectedTile)) select(game.grid.findIndex(s => s.length > 0))
+    if (!runAutoSweep()) select(placed.squad.uid)
+    else if (!game.selectedSquad()) select(game.squads[0]?.uid || 0)
   }
 })
 for (const [id, gems] of [['lucky', 2], ['jackpot', 5]]) {
@@ -804,8 +906,8 @@ for (const [id, gems] of [['lucky', 2], ['jackpot', 5]]) {
     const placed = game.summon(gems)
     if (placed) {
       sfx.summon()
-      if (!runAutoSweep()) select(placed.index)
-      else if (!game.at(game.selectedTile)) select(game.grid.findIndex(s => s.length > 0))
+      if (!runAutoSweep()) select(placed.squad.uid)
+      else if (!game.selectedSquad()) select(game.squads[0]?.uid || 0)
     }
     setGambleOpen(false)
   }, true)
@@ -862,7 +964,7 @@ function pointer(e) {
   const bounds = board.getBoundingClientRect()
   const x = (e.clientX - bounds.left) * STAGE_W / bounds.width
   const y = (e.clientY - bounds.top) * STAGE_H / bounds.height
-  return { x, y, index: tileAt(x, y) }
+  return { x, y, squad: game ? game.squadAt(x, y, 38) : null }
 }
 board.onpointerdown = e => {
   if (screen !== 'playing' || !game || !e.isPrimary || e.button !== 0) return
@@ -870,50 +972,94 @@ board.onpointerdown = e => {
   setGambleOpen(false)
   setPickOpen(false)
   const p = pointer(e)
-  board.setPointerCapture(e.pointerId)
-  press = { ...p, clientX: e.clientX, clientY: e.clientY }
+  press = { source: 'field', uid: p.squad?.uid || 0, x: p.x, y: p.y, clientX: e.clientX, clientY: e.clientY }
 }
-board.onpointermove = e => {
+window.addEventListener('pointermove', e => {
   if (screen !== 'playing' || !game || !e.isPrimary) return
   const p = pointer(e)
-  hover = p.index
-  const moved = press && (e.pointerType === 'touch'
-    ? Math.hypot(press.clientX - e.clientX, press.clientY - e.clientY) > 8
-    : Math.hypot(press.x - p.x, press.y - p.y) > 7)
-  if (press && game.at(press.index) && (drag || moved)) {
-    select()
-    drag = { ...p, from: press.index }
+  hover = p.squad
+  const moved = press && Math.hypot(press.clientX - e.clientX, press.clientY - e.clientY) > 8
+  if (press && press.uid && (drag || moved)) {
+    drag = { source: press.source, uid: press.uid, benchIdx: press.benchIdx, x: p.x, y: p.y }
   }
-  board.style.cursor = drag ? 'grabbing' : game.at(hover) ? 'grab' : 'default'
-}
-board.onpointercancel = cancelDrag
-board.onpointerleave = () => hover = -1
-board.onpointerup = e => {
-  if (screen !== 'playing' || !press || !e.isPrimary) return
-  const { index } = pointer(e)
-  const now = performance.now(), unit = game.at(index)
   if (drag) {
-    game.move(drag.from, index)
-    if (!runAutoSweep() && game.at(index)) select(index)
-    cancelDrag()
-  } else if (index === press.index && unit) {
-    const canDoubleFuse = (game.grid[index].length === 3 && !game.isProtectedStack(index))
-      || (unit.def.rank >= 3 && game.partner(unit))
-    if (unit === lastTap?.unit && now - lastTap.time < 380 && canDoubleFuse) {
-      const fused = game.merge(index)
-      if (fused) { sfx.merge(); runAutoSweep(); if (game.at(fused.index)) select(fused.index) }
-      lastTap = null
-    } else {
-      select(index)
-      lastTap = { unit, time: now }
+    const bi = benchSlotAtClient(e.clientX, e.clientY)
+    if (bi !== hoverBenchIdx) {
+      clearBenchDropHover()
+      if (bi >= 0) {
+        hoverBenchIdx = bi
+        $('bench-slots').children[bi]?.classList.add('drop-hover')
+      }
     }
-  } else {
-    select()
-    lastTap = null
   }
-  press = null
+  board.style.cursor = drag ? 'grabbing' : p.squad ? 'grab' : 'default'
+})
+window.addEventListener('pointercancel', cancelDrag)
+board.onpointerleave = () => { if (!drag) hover = null }
+window.addEventListener('pointerup', e => {
+  if (screen !== 'playing' || !press || !e.isPrimary) return
+  const p = pointer(e)
+  const dropBenchIdx = benchSlotAtClient(e.clientX, e.clientY)
+  const now = performance.now()
+  if (drag) {
+    if (drag.source === 'field') {
+      if (dropBenchIdx >= 0) {
+        const res = game.storeSquad(drag.uid, dropBenchIdx)
+        if (res) sfx.nav()
+        runAutoSweep()
+      } else {
+        const hitSq = game.squadAt(p.x, p.y, 38)
+        const targetUid = hitSq && hitSq.uid !== drag.uid ? hitSq.uid : 0
+        game.dragFieldSquad(drag.uid, p.x, p.y, targetUid)
+        runAutoSweep()
+      }
+    } else if (drag.source === 'bench') {
+      if (dropBenchIdx >= 0) {
+        game.swapBench(drag.benchIdx, dropBenchIdx)
+        sfx.nav()
+        runAutoSweep()
+      } else {
+        const hitSq = game.squadAt(p.x, p.y, 38)
+        const dep = game.deploySquad(drag.benchIdx, p.x, p.y, hitSq?.uid || 0)
+        if (dep) sfx.nav()
+        runAutoSweep()
+      }
+    }
+    cancelDrag()
+  } else if (press.source === 'bench') {
+    const sq = game.bench[press.benchIdx]
+    if (sq) {
+      if (sq.uid === lastTap?.uid && now - lastTap.time < 380) {
+        const dep = game.deploySquad(press.benchIdx)
+        if (dep) { sfx.nav(); select(dep.uid) }
+        lastTap = null
+      } else {
+        select(sq.uid)
+        lastTap = { uid: sq.uid, time: now }
+      }
+    }
+    press = null
+  } else {
+    const hitSq = game.squadAt(p.x, p.y, 38)
+    if (hitSq && hitSq.uid === press.uid) {
+      const canDoubleFuse = (hitSq.members.length === 3 && !game.isProtectedSquad(hitSq))
+        || (hitSq.def.rank >= 3 && game.partner(hitSq.members[0]))
+      if (hitSq.uid === lastTap?.uid && now - lastTap.time < 380 && canDoubleFuse) {
+        const fused = game.merge(hitSq.uid)
+        if (fused) { sfx.merge(); runAutoSweep() }
+        lastTap = null
+      } else {
+        select(hitSq.uid)
+        lastTap = { uid: hitSq.uid, time: now }
+      }
+    } else {
+      select(0)
+      lastTap = null
+    }
+    press = null
+  }
   refresh()
-}
+})
 
 let last = 0, lastHud = 0
 function frame(now) {

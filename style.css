@@ -111,8 +111,11 @@ kbd {
 #stage[data-screen="title"] #top-hud,
 #stage[data-screen="title"] #bottom-dock,
 #stage[data-screen="title"] #gamble-popover,
+#stage[data-screen="title"] #pick-popover,
+#stage[data-screen="title"] #bench-bar,
 #stage[data-screen="title"] #recipe-tracker,
 #stage[data-screen="title"] #ult-cutin,
+#stage[data-screen="deploying"] #bench-bar,
 #stage[data-screen="deploying"] #recipe-tracker,
 #stage[data-screen="deploying"] #ult-cutin {
   visibility: hidden;
@@ -542,8 +545,8 @@ kbd {
   border-top: 2px solid var(--ivory);
   display: flex;
   align-items: center;
-  padding: 0 14px;
-  gap: 14px;
+  padding: 0 12px;
+  gap: 10px;
 }
 
 #unit-dock {
@@ -635,7 +638,7 @@ kbd {
 }
 
 .sq-btn {
-  width: 52px;
+  width: 48px;
   height: 58px;
   padding: 4px 2px;
   flex-direction: column;
@@ -659,6 +662,16 @@ kbd {
   background: #1c2033;
   border-color: var(--cyan);
 }
+
+#store {
+  border-color: var(--cyan);
+  background: #0e1e2b;
+}
+#store.bench-mode {
+  border-color: #69ffcc;
+  background: #0e2820;
+}
+#store.bench-mode .micro { color: #69ffcc; }
 
 #merge:enabled {
   border-color: var(--gold);
@@ -694,7 +707,7 @@ kbd {
   border: 2px solid var(--ivory);
 }
 #summon {
-  width: 184px;
+  width: 166px;
   background: var(--ivory);
   color: var(--bg);
 }
@@ -704,7 +717,7 @@ kbd {
 #summon:enabled:hover { background: #fff9e8; }
 
 #gamble-toggle {
-  width: 186px;
+  width: 166px;
   background: var(--crimson);
   color: var(--bg);
   border-color: var(--crimson);
@@ -717,7 +730,7 @@ kbd {
 #gamble-toggle:enabled:hover { background: #ff6284; }
 
 #pick-toggle {
-  width: 122px;
+  width: 108px;
   height: 58px;
   padding: 0 8px;
   flex-direction: column;
@@ -791,12 +804,107 @@ kbd {
   line-height: 1;
 }
 
+/* ==================== 8-SLOT BENCH BAR (y=581..625 empty rooftop margin) ==================== */
+#bench-bar {
+  position: absolute;
+  bottom: 95px;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 44px;
+  padding: 2px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(8, 7, 14, 0.92);
+  border: 2px solid #49506a;
+  box-shadow: 0 0 0 2px #08070e;
+  z-index: 14;
+}
+.bench-meta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  font-size: 10px;
+  line-height: 1.1;
+  color: var(--muted);
+  white-space: nowrap;
+  padding-right: 6px;
+  border-right: 1px solid #30364d;
+}
+#field-cap { color: var(--ivory); }
+#bench-cap { color: var(--cyan); }
+#bench-slots {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.bench-slot {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background: #101320;
+  border: 2px solid #353c56;
+  color: var(--ivory);
+  overflow: hidden;
+  flex: none;
+}
+.bench-slot > * { pointer-events: none; }
+.bench-slot canvas {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+.bench-slot.occupied {
+  border-color: var(--tier, var(--ivory));
+  background: #161b2b;
+}
+.bench-slot.bonded {
+  box-shadow: inset 0 0 0 1px var(--cyan);
+}
+.bench-slot.selected {
+  outline: 2px solid var(--ivory);
+  outline-offset: -1px;
+}
+.bench-slot.drop-hover {
+  border-color: #69ffcc !important;
+  background: #123028 !important;
+}
+.bench-slot .b-badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  background: rgba(8, 7, 14, 0.90);
+  color: var(--ivory);
+  font-size: 9px;
+  line-height: 1;
+  padding: 1px 2px;
+}
+.bench-slot .b-bond {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  width: 6px;
+  height: 6px;
+  background: var(--cyan);
+}
+.bench-slot:empty::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: #23283d;
+}
+.bench-slot.empty-hint {
+  border-style: dashed;
+}
+
 /* ==================== GAMBLE POPOVER ==================== */
 #gamble-popover {
   position: absolute;
-  bottom: 98px;
+  bottom: 146px;
   left: 764px;
-  width: 186px;
+  width: 166px;
   background: #0b0c14;
   border: 2px solid var(--ivory);
   padding: 6px;
@@ -820,7 +928,7 @@ kbd {
 
 #pick-popover {
   position: absolute;
-  bottom: 98px;
+  bottom: 146px;
   right: 260px;
   width: 520px;
   background: #0b0c14;
@@ -1270,14 +1378,14 @@ kbd {
   white-space: nowrap;
 }
 #toast {
-  bottom: 104px;
+  bottom: 148px;
   padding: 6px 16px;
   background: #08070ee8;
   border: 2px solid var(--ivory);
   font-size: 14px;
 }
 #pick-popover:not([hidden]) ~ #toast {
-  bottom: 214px;
+  bottom: 260px;
 }
 #banner {
   top: 52px;
@@ -1337,9 +1445,23 @@ dialog#modal[open] {
     height: 100%;
     transform: none;
     display: grid;
-    grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
     background: linear-gradient(#08070e, #151826, #08070e);
   }
+  #bench-bar {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    grid-area: 4 / 1;
+    width: 100%;
+    height: auto;
+    padding: 4px 6px;
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+  .bench-slot { width: 44px; height: 44px; }
+  .bench-slot canvas { width: 40px; height: 40px; }
   #battlefield {
     position: relative;
     inset: auto;
@@ -1452,7 +1574,7 @@ dialog#modal[open] {
 
   #bottom-dock {
     position: relative;
-    grid-area: 4 / 1;
+    grid-area: 5 / 1;
     height: auto;
     padding: 6px;
     gap: 6px;
@@ -1552,7 +1674,8 @@ dialog#modal[open] {
     #toast { bottom: 223px; }
   }
   @media (orientation: landscape) {
-    #stage { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) minmax(220px, 30%); }
+    #stage { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(220px, 30%); }
+    #bench-bar { grid-area: 4 / 1; }
     #top-hud {
       grid-column: 1 / -1;
       grid-template-columns: auto minmax(70px, 110px) minmax(50px, 1fr) auto auto auto;
