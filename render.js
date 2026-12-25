@@ -161,6 +161,14 @@ function squadUI(ctx, game, stack, i) {
 function hero(ctx, u, n, time) {
   const ds = depthScale(u.y)
   const s = (n > 1 ? 0.78 : 0.90) * ds
+  // Radiant golden-tier aura ring beneath awakened Legendary units
+  if (u.stars > 0) {
+    const auraPulse = 0.50 + 0.35 * Math.sin(time * 5.5)
+    ctx.save()
+    ctx.globalAlpha = auraPulse
+    ring(ctx, {x: u.x, y: u.y + 24}, (27 + Math.min(8, u.stars * 2)) * ds, u.def.meta?.color || '#ffd452', -time * 2.5, 8, PERSPECTIVE_Y)
+    ctx.restore()
+  }
   // Pulsing skill-ready charge ring when MP >= 90
   if (u.mp >= 90 && u.def.meta) {
     const pulse = 0.55 + 0.45 * Math.sin(time * 10)
@@ -424,43 +432,86 @@ function fx(ctx, atlas, f) {
     }
     case 'ult_foxfire': {
       ctx.save()
-      ctx.globalAlpha = 1 - p * 0.75
+      const R = Math.max(110, (f.size || 170) * 0.78)
+      ctx.globalAlpha = 1 - p * 0.72
       for (let i = 0; i < 9; i++) {
         const a = (i / 9) * tau + p * 7
-        const r = 24 + Math.sin(p * Math.PI) * 76
-        const fx = x + Math.cos(a) * r, fy = y - 10 + Math.sin(a) * r * PERSPECTIVE_Y - p * 18
-        rect(ctx, fx - 6, fy - 6, 12, 12, color)
-        rect(ctx, fx - 3, fy - 3, 6, 6, core)
+        const r = R * (0.28 + Math.sin(p * Math.PI) * 0.72)
+        const fx = x + Math.cos(a) * r, fy = y - 10 + Math.sin(a) * r * PERSPECTIVE_Y - p * 22
+        rect(ctx, fx - 8, fy - 8, 16, 16, color)
+        rect(ctx, fx - 4, fy - 4, 8, 8, core)
       }
-      ring(ctx, {x, y: y + 8}, 22 + p * 96, '#ff4d2e', p * 5, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 8}, R * (0.25 + p * 0.75), '#ff4d2e', p * 5, 8, PERSPECTIVE_Y)
       ctx.restore()
       break
     }
     case 'ult_lotus': {
       ctx.save()
-      ctx.globalAlpha = 1 - p * 0.72
-      const r = 22 + p * 88
+      const R = Math.max(110, (f.size || 170) * 0.78)
+      ctx.globalAlpha = 1 - p * 0.70
+      const r = R * (0.25 + p * 0.78)
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * tau + p * 1.4
         const px = x + Math.cos(a) * r, py = y + 6 + Math.sin(a) * r * PERSPECTIVE_Y
-        rect(ctx, px - 6, py - 4, 12, 8, i % 2 ? color : '#ff9fd3')
-        rect(ctx, px - 2, py - 2, 4, 4, core)
+        rect(ctx, px - 8, py - 5, 16, 10, i % 2 ? color : '#ff9fd3')
+        rect(ctx, px - 3, py - 2, 6, 4, core)
       }
       ring(ctx, {x, y: y + 6}, r * 0.62, core, -p * 4, 8, PERSPECTIVE_Y)
       ctx.restore()
       break
     }
     case 'ult_necro': {
+      // Colossal Necromantic Ritual Circle + Octagram + Giant Skull Comet + Triple Soul Geysers
       ctx.save()
-      ctx.globalAlpha = 1 - p * 0.76
-      const r = 36 + p * 90
-      ring(ctx, {x, y: y + 8}, r, color, p * 4, 7, PERSPECTIVE_Y)
-      ring(ctx, {x, y: y + 8}, r * 0.58, '#4be2ff', -p * 5, 9, PERSPECTIVE_Y)
-      const colH = 148 * (1 - p * 0.5)
-      rect(ctx, x - 20, y - colH, 40, colH + 12, 'rgba(184, 112, 255, 0.34)')
-      rect(ctx, x - 7, y - colH, 14, colH + 12, 'rgba(240, 219, 255, 0.6)')
-      for (let k = 0; k < 6; k++) {
-        rect(ctx, x + Math.sin(k * 7) * 58, y - ((k * 26 + p * 140) % 120), 6, 6, k % 2 ? core : '#62f5ff')
+      const R = Math.max(120, (f.size || 190) * 0.85)
+      const rr = R * (0.45 + p * 0.55)
+      const fade = 1 - Math.max(0, (p - 0.15) / 0.85) * 0.82
+      ctx.globalAlpha = 0.52 * fade
+      ctx.fillStyle = '#140824'
+      ctx.beginPath()
+      ctx.ellipse(round(x), round(y + 8), round(rr), round(rr * PERSPECTIVE_Y), 0, 0, tau)
+      ctx.fill()
+
+      ctx.globalAlpha = fade
+      // Double-ring rotating necromantic seal (#b870ff outer + #5effc2 inner runes)
+      ring(ctx, {x, y: y + 8}, rr, '#b870ff', p * 4, 7, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 8}, rr * 0.68, '#5effc2', -p * 6, 9, PERSPECTIVE_Y)
+
+      // Crisp inscribed octagram star lines connecting 8 vertices across the ellipse
+      ctx.strokeStyle = 'rgba(184, 112, 255, 0.88)'
+      ctx.lineWidth = 2
+      for (let i = 0; i < 8; i++) {
+        const a1 = (i / 8) * tau + p * 1.4
+        const a2 = (((i + 3) % 8) / 8) * tau + p * 1.4
+        ctx.beginPath()
+        ctx.moveTo(round(x + Math.cos(a1) * rr * 0.94), round(y + 8 + Math.sin(a1) * rr * 0.94 * PERSPECTIVE_Y))
+        ctx.lineTo(round(x + Math.cos(a2) * rr * 0.94), round(y + 8 + Math.sin(a2) * rr * 0.94 * PERSPECTIVE_Y))
+        ctx.stroke()
+      }
+
+      // Massive triple soul-geyser eruption (86px central violet-emerald pillar + 2 flanking 36px columns)
+      const mainH = Math.round(210 * (1 - p * 0.38))
+      const sideH = Math.round(150 * (1 - p * 0.42))
+      ctx.globalAlpha = 0.42 * fade
+      rect(ctx, x - 43, y + 8 - mainH, 86, mainH, '#b870ff')
+      rect(ctx, x - 20, y + 8 - mainH, 40, mainH, '#5effc2')
+      rect(ctx, x - 78, y + 8 - sideH, 36, sideH, '#9850e8')
+      rect(ctx, x + 42, y + 8 - sideH, 36, sideH, '#9850e8')
+      ctx.globalAlpha = 0.72 * fade
+      rect(ctx, x - 11, y + 8 - mainH, 22, mainH, '#f0dbff')
+      rect(ctx, x - 64, y + 8 - sideH, 8, sideH, '#5effc2')
+      rect(ctx, x + 56, y + 8 - sideH, 8, sideH, '#5effc2')
+
+      // Giant exploding necro_skull_large stamp at epicenter (128px -> 156px)
+      ctx.globalAlpha = 1 - p * 0.65
+      stamp(ctx, atlas, 'necro_skull_large', x, y - 18 - p * 14, 128 + p * 28)
+
+      // 24 rising neon-mint & violet soul wisps
+      ctx.globalAlpha = fade
+      for (let k = 0; k < 24; k++) {
+        const wx = x + Math.sin(k * 2.1 + p * 2.4) * (rr * 0.85)
+        const wy = y + 10 - ((k * 19 + p * 210) % 190)
+        rect(ctx, wx - 3, wy - 3, 6, 8, k % 3 === 0 ? '#f0dbff' : k % 2 === 0 ? '#5effc2' : '#b870ff')
       }
       ctx.restore()
       break
@@ -678,7 +729,32 @@ export function renderer(board, image, atlas) {
       if (!s.age) continue
       const spin = s.key.startsWith('spinning') ? s.age * 26 : s.angle
       const beam = s.key === 'sniper_pierce_beam'
-      if (s.key === 'sniper_bullet' || beam) {
+      const isNecroLarge = s.key === 'necro_skull_large'
+      const isNecroOrb = s.key === 'necro_skull_orb'
+      const isFoxLarge = s.key === 'fox_fireball_large'
+      if (isNecroLarge) {
+        // Multi-layered necrotic violet/cyan comet aura & trailing wisps
+        ctx.save()
+        ctx.globalAlpha = 0.42
+        rect(ctx, s.x - 36, s.y - 36, 72, 72, '#b870ff')
+        rect(ctx, s.x - 22, s.y - 22, 44, 44, '#5effc2')
+        ctx.globalAlpha = 0.85
+        for (let k = 1; k <= 4; k++) {
+          const tx = s.x - Math.cos(s.angle) * (k * 16)
+          const ty = s.y - Math.sin(s.angle) * (k * 16)
+          rect(ctx, tx - 5, ty - 5, 10, 10, k % 2 ? '#b870ff' : '#5effc2')
+        }
+        ctx.restore()
+      } else if (isFoxLarge) {
+        ctx.save()
+        ctx.globalAlpha = 0.8
+        for (let k = 1; k <= 3; k++) {
+          const tx = s.x - Math.cos(s.angle) * (k * 14)
+          const ty = s.y - Math.sin(s.angle) * (k * 14)
+          rect(ctx, tx - 4, ty - 4, 8, 8, k % 2 ? '#ff7b29' : '#fff1ad')
+        }
+        ctx.restore()
+      } else if (s.key === 'sniper_bullet' || beam) {
         const len = beam ? 58 : 22
         ctx.save()
         ctx.strokeStyle = beam ? cyan : ivory
@@ -689,7 +765,8 @@ export function renderer(board, image, atlas) {
         ctx.stroke()
         ctx.restore()
       }
-      stamp(ctx, atlas, s.key, s.x, s.y, beam ? 128 : s.skill ? 50 : 28, spin, beam ? 40 : undefined)
+      const drawSize = beam ? 128 : isNecroLarge ? 92 : isFoxLarge ? 76 : isNecroOrb ? 44 : s.skill ? 50 : 28
+      stamp(ctx, atlas, s.key, s.x, s.y, drawSize, spin, beam ? 40 : undefined)
     }
     for (const f of game.effects) {
       if (f.kind !== 'ult_dim') fx(ctx, atlas, f)

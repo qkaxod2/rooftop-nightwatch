@@ -147,9 +147,9 @@ export class Match {
   stats(u, skill = false) {
     const type = u.def.damageType
     const baseMult = 1 + (type === 'debuffer' ? .15 : .2) * this.levels[type]
-    const skillAmp = skill ? 1 + .12 * this.levels.magic : 1
-    const atk = Math.round(u.def.base * baseMult * skillAmp * (1 + .65 * u.stars))
-    const interval = u.def.delay / (1 + .1 * this.levels.debuffer)
+    const skillAmp = skill ? (1 + .12 * this.levels.magic) * (1 + .25 * u.stars) : 1
+    const atk = Math.round(u.def.base * baseMult * skillAmp * (1 + 1.20 * u.stars))
+    const interval = u.def.delay / (1 + .1 * this.levels.debuffer + .15 * u.stars)
     return {atk, interval, dps:Math.round(atk / interval)}
   }
   effect(kind, pos, color, duration, extra = {}) {
@@ -237,8 +237,10 @@ export class Match {
       hero.kills += donor.kills
     }
     hero.stars += 1 + (donor?.stars || 0)
-    this.effect('lightning', slot(hero.index), borders[3], .8)
-    this.juice(40, 4)
+    this.effect('ult_dim', {x:0, y:0}, hero.def.meta.color, .28)
+    this.effect('lightning', slot(hero.index), hero.def.meta.color, .92)
+    this.juice(45, 6)
+    this.onUlt(hero.def, '★' + hero.stars + ' 전설 각성')
     this.notify('★' + hero.stars + ' 각성 · ' + hero.def.name, borders[3], true)
     return hero
   }
@@ -378,7 +380,8 @@ export class Match {
     const heavy = id === 'oni_brawler' || id === 'dopo_club'
     const pierce = ['sniper_elite', 'spear_veteran', 'hairpin_needle'].includes(id)
     const extraSplash = skill && id === 'necro_scythe' ? 0.35 : 0
-    const radius = (skill ? 1.12 + d.rank * .31 + extraSplash : melee ? .77 : pierce ? .42 : 0) * TILE_SIZE
+    const starAoEMult = skill ? 1 + .15 * u.stars : 1
+    const radius = (skill ? (1.12 + d.rank * .31 + extraSplash) * starAoEMult : melee ? .77 : pierce ? .42 : 0) * TILE_SIZE
     const power = this.stats(u, skill).atk * scale * (skill ? 2.35 + .35 * d.rank : 1)
     const angle = Math.atan2(target.y - u.y, target.x - u.x)
     const fxKey = skill ? d.skill : d.attack
@@ -388,12 +391,13 @@ export class Match {
     }
     this.effect('sprite', target, meta.color, .18, {key:'impact_sparks', angle, size:48})
     if (skill) {
-      this.effect('nova', target, meta.color, d.rank === 3 ? .60 : .42, {size:radius})
+      this.effect('nova', target, meta.color, d.rank === 3 ? .62 : .42, {size:radius})
       // Distinct per-character / legendary signature skill VFX
       if (meta.style === 'rail_beam') {
         this.effect('rail_beam', u, meta.color, .34, {tx:target.x, ty:target.y - 12, core:meta.core, angle})
       } else {
-        this.effect(meta.style, target, meta.color, d.rank === 3 ? .78 : .40, {angle, size:radius, core:meta.core, ox:u.x, oy:u.y - 14})
+        const dur = meta.style === 'ult_necro' ? .95 : d.rank === 3 ? .82 : .40
+        this.effect(meta.style, target, meta.color, dur, {angle, size:radius, core:meta.core, ox:u.x, oy:u.y - 14})
       }
     }
     const dx = target.x - u.x, dy = (target.y - u.y) / PERSPECTIVE_Y
@@ -462,7 +466,7 @@ export class Match {
         rank: d.rank,
         label: d.rank >= 2 ? d.meta.title : ''
       })
-    } else u.mp = Math.min(100, u.mp + d.mpGain)
+    } else u.mp = Math.min(100, u.mp + d.mpGain + 5 * u.stars)
     if (key.endsWith('_slash')) return this.impact(u, e, skill)
     const count = skill ? volleys[d.id] || 1 : 1
     const targets = this.enemies.filter(a => a.hp > 0 && worldDistance(slot(u.index), a) <= d.range * TILE_SIZE)

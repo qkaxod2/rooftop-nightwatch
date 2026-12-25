@@ -124,7 +124,9 @@ function updateUnitDock(craftable) {
   const legendary = d.rank === 3
   $('merge').disabled = legendary ? !game.partner(u) : n < 3
   put($('merge').querySelector('.micro'), legendary ? '각성' : '합성')
-  $('merge').title = legendary ? '같은 전설 2명으로 각성 · 별당 공격력 +65%' : '같은 유닛 3명으로 합성'
+  $('merge').title = legendary
+    ? '같은 전설 2명으로 각성 · 별당 공격력 +120% · 공속 +15% · 스킬 위력/범위 강화'
+    : '같은 유닛 3명으로 합성'
   const recipe = craftable.find(r => r.ingredients.includes(d.id))
   $('craft-quick').hidden = !recipe
   $('craft-quick').dataset.id = recipe?.id || ''
