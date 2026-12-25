@@ -1,6 +1,6 @@
 import { bakeWorld, ambient, slot, tileQuad, depthScale, path, PERIMETER, TILE_SIZE, PERSPECTIVE_Y } from './arena.js'
 import { stamp } from './icons.js'
-import { borders, RECIPES } from './simulation.js'
+import { borders, RECIPES, auraTiles } from './simulation.js'
 
 const ink = '#08070e'
 const ivory = '#f4ecd8'
@@ -32,7 +32,8 @@ export async function loadAtlas(d) {
 
 const portraitCrops = {
   necro_scythe: [542, 290, 64],
-  blackwing_angel: [150, 406, 84]
+  blackwing_angel: [150, 406, 84],
+  whitewing_angel: [40, 44, 48]
 }
 export function portrait(canvas, d) {
   const ctx = canvas.getContext('2d')
@@ -137,8 +138,10 @@ function badge(ctx, x, y, w, h, label, color, bg, border = color) {
 }
 function roleMark(ctx, x, y, kind) {
   const rx = round(x), ry = round(y)
-  const border = kind === 'heavy' ? '#ff9b39' : kind === 'stun' ? '#ffd452' : '#c98aff'
-  const bg = kind === 'heavy' ? '#331a0a' : kind === 'stun' ? '#2c200b' : '#241436'
+  const border = kind === 'heavy' ? '#ff9b39' : kind === 'stun' ? '#ffd452'
+    : kind === 'buff' ? '#ffe994' : kind === 'immune' ? '#ff7ab8' : '#c98aff'
+  const bg = kind === 'heavy' ? '#331a0a' : kind === 'stun' ? '#2c200b'
+    : kind === 'buff' ? '#2b2410' : kind === 'immune' ? '#301325' : '#241436'
   rect(ctx, rx, ry, 14, 14, ink)
   rect(ctx, rx + 1, ry + 1, 12, 12, border)
   rect(ctx, rx + 2, ry + 2, 10, 10, bg)
@@ -147,6 +150,18 @@ function roleMark(ctx, x, y, kind) {
     rect(ctx, rx + 3, ry + 4, 8, 2, '#5cf2b8')
     rect(ctx, rx + 4, ry + 6, 6, 2, '#5cf2b8')
     rect(ctx, rx + 6, ry + 8, 2, 2, '#e6fff5')
+  } else if (kind === 'buff') {
+    // Crisp upward pixel chevron (▲) in gold-cyan
+    rect(ctx, rx + 6, ry + 3, 2, 2, '#ffffff')
+    rect(ctx, rx + 4, ry + 5, 6, 2, '#ffe994')
+    rect(ctx, rx + 3, ry + 7, 8, 2, '#ffe994')
+    rect(ctx, rx + 5, ry + 9, 4, 2, '#7cf2ff')
+  } else if (kind === 'immune') {
+    // Crisp pixel shield mark
+    rect(ctx, rx + 4, ry + 3, 6, 2, '#ffe0eb')
+    rect(ctx, rx + 3, ry + 5, 8, 3, '#ff7ab8')
+    rect(ctx, rx + 4, ry + 8, 6, 2, '#ff7ab8')
+    rect(ctx, rx + 6, ry + 10, 2, 2, '#ffe0eb')
   } else {
     // Crisp pixel lightning bolt (⚡)
     const fg = kind === 'heavy' ? '#ffe680' : '#ffd452'
@@ -191,6 +206,14 @@ function hero(ctx, u, n, time) {
     ring(ctx, {x: u.x, y: u.y + 24}, (27 + Math.min(8, u.stars * 2)) * ds, u.def.meta?.color || '#ffd452', -time * 2.5, 8, PERSPECTIVE_Y)
     ctx.restore()
   }
+  // Pulsing crimson self-buff ring under Mirkkala (진조재림)
+  if (u.selfBuff > 0) {
+    const bp = 0.60 + 0.35 * Math.sin(time * 12)
+    ctx.save()
+    ctx.globalAlpha = bp
+    ring(ctx, {x: u.x, y: u.y + 24}, (n > 1 ? 23 : 29) * ds, '#ff3b77', time * 6, 7, PERSPECTIVE_Y)
+    ctx.restore()
+  }
   // Pulsing skill-ready charge ring when MP >= 90
   if (u.mp >= 90 && u.def.meta) {
     const pulse = 0.55 + 0.45 * Math.sin(time * 10)
@@ -223,6 +246,13 @@ function monster(ctx, atlas, e, time) {
   if (e.boss) text(ctx, 'BOSS', x, barY >= 62 ? barY - 11 : barY + 13, pulse ? '#ff9db3' : crimson, 15)
   if (e.vuln) stamp(ctx, atlas, 'hex_curse_mark', x - 16, y - 34, 20)
   if (e.burn) stamp(ctx, atlas, 'hellfire_fireball', x + 16, y - 34, 18, -Math.PI / 2)
+  if (e.bloodMark > 0) {
+    const mx = round(x), my = round(barY - 12)
+    rect(ctx, mx - 5, my - 5, 10, 10, ink)
+    rect(ctx, mx - 4, my - 4, 8, 8, '#ff244c')
+    rect(ctx, mx - 2, my - 2, 4, 4, '#ffd0da')
+    if (e.bloodMark > 1) text(ctx, String(e.bloodMark), mx + 9, my, '#ff6b8a', 11)
+  }
 }
 function pillar(ctx, f, p) {
   const lightning = f.kind === 'lightning'
@@ -551,6 +581,107 @@ function fx(ctx, atlas, f) {
       }
       break
     }
+    // ==================== BATCH 3 HERO VFX ====================
+    case 'merc_aura': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.8
+      const r = 34 + p * 74
+      ring(ctx, {x, y: y + 18}, r, color, p * 4, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 18}, r * 0.65, core, -p * 5, 11, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'shining_punch': {
+      ctx.save()
+      ctx.translate(round(f.ox ?? x), round(f.oy ?? y))
+      ctx.rotate(f.angle || 0)
+      ctx.globalAlpha = 1 - p * 0.82
+      const len = 180 + p * 90, w = Math.max(4, round((1 - p) * 28))
+      rect(ctx, 14, -round(w / 2), len, w, color)
+      rect(ctx, 14, -round(Math.max(2, w * 0.42)), len * 0.92, Math.max(2, round(w * 0.84)), core)
+      ctx.restore()
+      crossSlash(ctx, x, y - 10, 84, p, color, core, 0.78)
+      break
+    }
+    case 'thunder_strike': {
+      ctx.save()
+      const h = 240, bw = Math.max(4, round((1 - p) * 34))
+      ctx.globalAlpha = 1 - p * 0.82
+      for (let k = 0; k < h; k += 12) {
+        const j = round(Math.sin(k * 0.14 + Math.floor(p * 16)) * 11)
+        rect(ctx, x + j - bw / 2, y + 10 - k, bw, 12, color)
+        rect(ctx, x + j - bw * 0.28, y + 10 - k, bw * 0.56, 12, core)
+      }
+      ring(ctx, {x, y: y + 12}, 22 + p * 86, color, p * 6, 8, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'blood_detonate': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.78
+      crossSlash(ctx, x, y - 10, 74, p, color, core, 0.78)
+      ring(ctx, {x, y: y + 8}, 16 + p * 74, color, p * 3, 7, PERSPECTIVE_Y)
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * tau + p * 2
+        const r = 10 + p * 62
+        rect(ctx, x + Math.cos(a) * r - 3, y - 6 + Math.sin(a) * r * PERSPECTIVE_Y - 3, 6, 6, i % 2 ? color : '#7a0a22')
+      }
+      ctx.restore()
+      break
+    }
+    case 'vampire_awaken': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.75
+      ring(ctx, {x, y: y + 16}, 26 + p * 88, color, p * 5, 7, PERSPECTIVE_Y)
+      for (let i = 0; i < 14; i++) {
+        const a = i * 0.45 + p * 5
+        const rx = x + Math.cos(a) * (18 + p * 52)
+        const ry = y + 16 - ((i * 15 + p * 120) % 120)
+        rect(ctx, rx - 3, ry - 4, 6, 8, i % 2 ? color : core)
+      }
+      ctx.restore()
+      break
+    }
+    case 'ult_gabriel': {
+      ctx.save()
+      const fade = 1 - Math.max(0, (p - 0.15) / 0.85) * 0.8
+      ctx.globalAlpha = 0.48 * fade
+      const pw = Math.max(10, round((1 - p * 0.35) * 84))
+      rect(ctx, x - pw / 2, 40, pw, y - 22, color)
+      ctx.globalAlpha = 0.82 * fade
+      rect(ctx, x - pw * 0.24, 40, pw * 0.48, y - 22, core)
+      // Giant golden cross halo
+      const arm = 72 + p * 54
+      rect(ctx, x - arm, y - 14, arm * 2, 10, color)
+      rect(ctx, x - 5, y - 14 - arm * 0.85, 10, arm * 1.7, color)
+      ring(ctx, {x, y: y + 10}, 28 + p * 112, color, -p * 4, 7, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 10}, 18 + p * 74, core, p * 5, 10, PERSPECTIVE_Y)
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * tau + p * 1.8
+        const r = 20 + p * 108
+        rect(ctx, x + Math.cos(a) * r - 5, y - 12 + Math.sin(a) * r * PERSPECTIVE_Y - 2, 10, 4, i % 2 ? core : color)
+      }
+      ctx.restore()
+      break
+    }
+    case 'ult_shino': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.78
+      // Blinding triple iaido Z-slash arcs
+      const angles = [-0.42, 0.28, -0.08]
+      angles.forEach((ang, idx) => {
+        ctx.save()
+        ctx.translate(round(x), round(y - 12 + (idx - 1) * 14))
+        ctx.rotate(ang)
+        const lw = 180 + p * 130, lh = Math.max(2, round((1 - p) * (idx === 2 ? 16 : 10)))
+        rect(ctx, -lw / 2, -lh / 2, lw, lh, idx === 1 ? '#7cf2ff' : color)
+        rect(ctx, -lw * 0.45, -Math.max(1, lh / 4), lw * 0.9, Math.max(2, lh / 2), core)
+        ctx.restore()
+      })
+      ring(ctx, {x, y: y + 8}, 16 + p * 68, '#7cf2ff', p * 8, 9, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
     case 'execute_mark':
       crossSlash(ctx, x, y - 18, 42, p, crimson, ivory, 0.78)
       text(ctx, 'EXECUTE!', x, y - 46 - p * 28, crimson, 15)
@@ -690,6 +821,20 @@ export function renderer(board, image, atlas) {
 
     const selected = game.selectedTile, lead = game.at(selected)
     if (lead) ring(ctx, slot(selected), lead.def.range * TILE_SIZE, 'rgba(124, 242, 255, 0.72)', game.time * 1.4, 18, PERSPECTIVE_Y)
+    // Highlight aura buff coverage tiles when Waldo or Gabriel is selected or dragged
+    const auraSourceIdx = (drag && hover >= 0 && game.at(drag.from)?.def.isBuffer) ? hover
+      : (lead?.def.isBuffer ? selected : -1)
+    const auraSourceDef = (drag && hover >= 0 && game.at(drag.from)?.def.isBuffer) ? game.at(drag.from).def
+      : (lead?.def.isBuffer ? lead.def : null)
+    if (auraSourceIdx >= 0 && auraSourceDef) {
+      const isGab = auraSourceDef.id === 'whitewing_angel'
+      const fill = isGab ? 'rgba(255, 233, 148, 0.18)' : 'rgba(124, 242, 255, 0.16)'
+      const edge = isGab ? '#ffe994' : '#7cf2ff'
+      for (const ti of auraTiles(auraSourceIdx, auraSourceDef.id)) {
+        quadFill(ctx, tileQuad(ti), fill)
+        quadBrackets(ctx, tileQuad(ti), edge, 7, 0.18, 2.5)
+      }
+    }
     if (drag && hover >= 0 && game.at(drag.from)) {
       ring(ctx, slot(hover), game.at(drag.from).def.range * TILE_SIZE, 'rgba(140, 240, 255, 0.55)', game.time * 2.2, 22, PERSPECTIVE_Y)
     }
@@ -802,9 +947,9 @@ export function renderer(board, image, atlas) {
         const q = tileQuad(i)
         text(ctx, '★', q[1].x - 14, q[1].y + 12, Math.floor(game.time * 4) % 2 ? '#fff2a6' : '#f8c957', 13)
       }
-      // Crisp top-left Stun / Debuff role identification emblems
+      // Crisp top-left Stun / Debuff / Buff / Immune role identification emblems
       const leadDef = s[0].def
-      if (leadDef.isStunner || leadDef.isDebuffer) {
+      if (leadDef.isStunner || leadDef.isDebuffer || leadDef.isBuffer || leadDef.stunImmune) {
         const q = tileQuad(i)
         let mx = q[0].x + 7, my = q[0].y + 6
         if (leadDef.isStunner) {
@@ -813,6 +958,14 @@ export function renderer(board, image, atlas) {
         }
         if (leadDef.isDebuffer) {
           roleMark(ctx, mx, my, 'debuff')
+          mx += 16
+        }
+        if (leadDef.isBuffer) {
+          roleMark(ctx, mx, my, 'buff')
+          mx += 16
+        }
+        if (leadDef.stunImmune) {
+          roleMark(ctx, mx, my, 'immune')
         }
       }
     })
