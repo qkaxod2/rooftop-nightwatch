@@ -142,11 +142,12 @@ export function prepare(data) {
   return data.map((d, i) => {
     const rank = ['common','rare','epic','legendary','armed'].indexOf(d.tier)
     const delay = [1.34,1.28,1.58,1.42,1.26,1.5][i % 6]
-    const power = {melee:32, mid:26, ranged:22}[d.rangeType] * [1,2.35,5.4,13.5,22.5][rank]
-    const range = {sniper_elite:4.40, spear_veteran:2.65, gumiho_fire:3.75,
-      whitewing_angel:3.50, hakama_iaido:2.50, blood_dress:2.65, spiral_brawler:2.15, furcoat_boss:1.65,
-      garm_claw:12.0, armed_soratetsu:2.60, armed_rin:4.80, armed_wilson:2.55}[d.id]
-      || {melee:1.60, mid:2.45, ranged:3.40}[d.rangeType]
+    const power = {melee:46, mid:33, ranged:22}[d.rangeType] * [1,2.35,5.4,13.5,22.5][rank]
+    const range = {sniper_elite:4.40, spear_veteran:2.85, gumiho_fire:3.75,
+      whitewing_angel:3.50, cyansword_hero:2.35, wolf_rubysword:2.85, hakama_iaido:2.70,
+      blood_dress:2.75, spiral_brawler:2.45, furcoat_boss:2.15, scar_fighter:2.15,
+      garm_claw:12.0, armed_soratetsu:3.10, armed_rin:4.80, armed_wilson:3.05}[d.id]
+      || {melee:2.10, mid:2.70, ranged:3.40}[d.rangeType]
     const [description, attack, skill = attack] = abilities[d.id]
     const base = d.id === 'garm_claw'
       ? Math.round(23 * 13.5 * delay)
@@ -160,7 +161,8 @@ export function prepare(data) {
     const globalRange = d.id === 'garm_claw'
     const isHybrid = d.damageType === 'hybrid'
     const isArmed = rank === 4
-    return {...d, rank, range, delay, base, mpGain:18 + i * 3 % 8, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, isHybrid, isArmed}
+    const baseMp = d.rangeType === 'melee' ? 25 : d.rangeType === 'mid' ? 21 : 18
+    return {...d, rank, range, delay, base, mpGain:baseMp + i * 3 % 7, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, isHybrid, isArmed}
   })
 }
 
@@ -333,7 +335,10 @@ export class Match {
     const baseMult = type === 'hybrid'
       ? 1 + 0.15 * (this.levels.physical + this.levels.magic)
       : 1 + (type === 'debuffer' ? .15 : .2) * this.levels[type]
-    const skillAmp = skill ? (1 + .12 * this.levels.magic) * (1 + .25 * u.stars) : 1
+    const trackSkillLv = type === 'hybrid'
+      ? 0.65 * (this.levels.physical + this.levels.magic)
+      : type === 'physical' ? 0.85 * this.levels.physical : this.levels.magic
+    const skillAmp = skill ? (1 + .12 * trackSkillLv) * (1 + .25 * u.stars) : 1
     const atk = Math.round(u.def.base * baseMult * skillAmp * (1 + 1.20 * u.stars) * buffs.atkMult * selfAtk * bondAtk)
     const interval = u.def.delay / (1 + .1 * this.levels.debuffer + .15 * u.stars + buffs.spdAdd + selfSpd + bondSpd)
     return {atk, interval, dps:Math.round(atk / interval)}
@@ -681,7 +686,9 @@ export class Match {
   }
   damage(u, e, amount, crit = false, heavy = false) {
     if (e.hp <= 0) return
-    const n = Math.round(amount * (1 + e.vuln) * (crit ? 1.8 : 1))
+    const isPhys = u.def.damageType === 'physical' || u.def.damageType === 'hybrid'
+    const critMult = 1.8 + (isPhys ? 0.045 * this.levels.physical : 0)
+    const n = Math.round(amount * (1 + e.vuln) * (crit ? critMult : 1))
     e.hp -= n
     e.flash = .065
     const force = (crit || heavy ? 7 : 4) / (distance(e, u) || 1)
@@ -721,7 +728,7 @@ export class Match {
     const extraSplash = skill && id === 'necro_scythe' ? 0.35 : 0
     const starAoEMult = skill ? 1 + .15 * u.stars : 1
     let radius = (skill ? (1.12 + Math.min(3.5, d.rank) * .31 + extraSplash) * starAoEMult
-      : melee ? .77 : id === 'armed_rin' ? .85 : id === 'garm_claw' && u.selfBuff > 0 ? .85 : pierce ? .42 : 0) * TILE_SIZE
+      : melee ? .92 : id === 'armed_rin' ? .85 : id === 'garm_claw' && u.selfBuff > 0 ? .85 : pierce ? .45 : 0) * TILE_SIZE
     if (skill && id === 'hakama_iaido') radius *= 0.52
     if (skill && id === 'armed_soratetsu') radius *= 0.78
     const power = this.stats(u, skill).atk * scale * (skill ? 2.35 + .35 * Math.min(4, d.rank) : 1)
@@ -748,7 +755,7 @@ export class Match {
     }
     const dx = target.x - u.x, dy = (target.y - u.y) / PERSPECTIVE_Y
     const length = Math.hypot(dx, dy) || 1
-    const pierceRange = id === 'scar_fighter' ? 2.4 : id === 'armed_rin' ? d.range + 1.2 : d.range + 0.8
+    const pierceRange = id === 'scar_fighter' ? 2.85 : id === 'armed_rin' ? d.range + 1.2 : d.range + 0.8
     const pierceWidth = id === 'armed_rin' ? 48 : id === 'scar_fighter' ? 42 : 38
     const vampBond = id === 'furcoat_boss' && this.hasBond('vampire_friends')
     const pactBond = id === 'wolf_rubysword' && this.hasBond('blood_thorn_pact')
@@ -801,11 +808,14 @@ export class Match {
       const isExecute = skill && id === 'blackwing_angel' && e.hp < e.max * .30
       const execute = isExecute ? 2.2 : 1
       if (isExecute && e.hp > 0) this.effect('execute_mark', e, '#f5476c', .58)
-      const critChance = id === 'armed_soratetsu' ? (skill ? 1.0 : .45)
+      const physCritBonus = (d.damageType === 'physical' || d.damageType === 'hybrid')
+        ? Math.min(0.24, 0.012 * this.levels.physical) : 0
+      const baseCrit = id === 'armed_soratetsu' ? (skill ? 1.0 : .45)
         : id === 'hakama_iaido' ? (skill ? 1.0 : .38)
         : id === 'garm_claw' ? (u.selfBuff > 0 ? .37 : .15)
         : id === 'katana_master' ? .34 : id === 'armed_rin' ? .28 : id === 'armed_wilson' ? .26 : id === 'sniper_elite' ? .20
-        : (u.selfBuff > 0 ? .32 : .12) + lineageCrit
+        : (u.selfBuff > 0 ? .32 : .12)
+      const critChance = Math.min(1.0, baseCrit + lineageCrit + physCritBonus)
       const crit = Math.random() < critChance
       const bossMult = (skill && id === 'armed_soratetsu' && e.boss) ? 2.4
         : (skill && id === 'hakama_iaido' && e.boss) ? 2.0 : 1.0
@@ -978,7 +988,7 @@ export class Match {
       this.impact(s.u, s.e, s.skill, s.bounced ? .48 : s.volley ? .55 : 1)
       if (s.bounces > 0) {
         const nextE = this.enemies
-          .filter(a => a.hp > 0 && a !== s.e && (!s.hitSet || !s.hitSet.has(a)) && worldDistance(s.e, a) <= 2.4 * TILE_SIZE)
+          .filter(a => a.hp > 0 && a !== s.e && (!s.hitSet || !s.hitSet.has(a)) && worldDistance(s.e, a) <= 2.7 * TILE_SIZE)
           .sort((a, b) => worldDistance(s.e, a) - worldDistance(s.e, b))[0]
         if (nextE) {
           s.bounces--
