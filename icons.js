@@ -156,6 +156,31 @@ const pixelIcons = {
       'WWWWWWWWWW',
       'DDDD..DDDD'
     ]
+  },
+  clock: {
+    palette: { W: '#f4ecd8', C: '#7cf2ff', D: '#59607a' },
+    rows: [
+      '..WWWW..',
+      '.WDDDDW.',
+      'WDWDDCDW',
+      'WDWDDCDW',
+      'WDDCCDDW',
+      'WDDDDDDW',
+      '.WDDDDW.',
+      '..WWWW..'
+    ]
+  },
+  skull: {
+    palette: { W: '#f4ecd8', K: '#08070e', R: '#f5476c' },
+    rows: [
+      '.WWWWWW.',
+      'WWWWWWWW',
+      'WWRWWRWW',
+      'WWWWWWWW',
+      '.WWKKWW.',
+      '.W.WW.W.',
+      '.WWWWWW.'
+    ]
   }
 }
 

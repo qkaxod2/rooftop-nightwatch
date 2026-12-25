@@ -75,11 +75,19 @@
       <div class="vdiv"></div>
       <div class="hud-group hud-phase">
         <button id="start" disabled>START</button>
-        <div id="timer" hidden>00 : 24</div>
+        <div id="timer-box" hidden>
+          <div class="timer-top">
+            <i data-icon="clock"></i>
+            <span id="timer-tag">NEXT</span>
+            <b id="timer">24s</b>
+          </div>
+          <div class="timer-track"><div id="timer-fill"></div></div>
+        </div>
       </div>
-      <div class="threat-bar" aria-label="몬스터 수">
+      <div class="threat-bar" aria-label="몬스터 수용 한도">
         <div id="fill"></div>
-        <span class="threat-label"><b id="count">0</b>/60</span>
+        <div class="threat-ticks" aria-hidden="true"></div>
+        <span class="threat-label"><i data-icon="skull"></i><span>LIMIT</span> <b id="count">0</b>/60</span>
       </div>
       <div class="vdiv"></div>
       <div class="hud-group hud-wallet" title="골드">
@@ -201,6 +209,15 @@
       <div id="cards"></div>
       <div id="roster-grid" hidden></div>
     </section>
+
+    <div id="recipe-tracker" aria-label="전설 조합 현황"></div>
+    <div id="ult-cutin" hidden aria-live="polite">
+      <canvas id="ult-portrait" width="44" height="44"></canvas>
+      <div class="ult-text">
+        <span id="ult-unit"></span>
+        <strong id="ult-skill"></strong>
+      </div>
+    </div>
 
     <div id="banner" hidden></div>
     <div id="toast" role="status" hidden></div>

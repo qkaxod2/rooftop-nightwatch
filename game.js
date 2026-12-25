@@ -16,10 +16,10 @@ const keys = {
 
 let data, monsters, heroById, houndDef, game, gfx
 let screen = 'title' // 'title' | 'deploying' | 'playing' | 'paused' | 'result'
-let codexTab = 'recipes'
+let codexTab = 'recipes', highlightRecipeId = '', lastTrackerSig = ''
 let titleIndex = 0, titleTime = 0, deployAge = 0
 const DEPLOY_DUR = 0.48
-let speed = 1, hover = -1, press, drag, lastTap, lastPortrait
+let speed = 1, hover = -1, press, drag, lastTap, lastPortrait, ultTimer = null
 const juice = { stopMs: 0, shakePx: 0, shakeAge: 0, shakeDur: .22, lastCritStopAt: 0 }
 
 function resize() {
@@ -129,6 +129,62 @@ function updateUnitDock(craftable) {
   $('craft-quick').hidden = !recipe
   $('craft-quick').dataset.id = recipe?.id || ''
 }
+function triggerUltCutin(def, skillLabel) {
+  const el = $('ult-cutin')
+  el.style.setProperty('--ult-color', def.meta?.color || '#f8c957')
+  portrait($('ult-portrait'), def)
+  put('ult-unit', '★ ' + def.name)
+  put('ult-skill', skillLabel || def.meta?.title || '필살기')
+  el.hidden = false
+  el.style.animation = 'none'
+  void el.offsetWidth
+  el.style.animation = ''
+  clearTimeout(ultTimer)
+  ultTimer = setTimeout(() => { el.hidden = true }, 900)
+}
+
+function updateTracker() {
+  const box = $('recipe-tracker')
+  if (screen !== 'playing' || !game) {
+    if (lastTrackerSig !== '') {
+      box.replaceChildren()
+      lastTrackerSig = ''
+      highlightRecipeId = ''
+    }
+    return
+  }
+  const items = RECIPES.map(r => {
+    const ownedList = r.ingredients.map(k => game.countById(k) > 0)
+    const owned = ownedList.filter(Boolean).length
+    const missingIdx = ownedList.indexOf(false)
+    const missingName = missingIdx >= 0 ? game.byId[r.ingredients[missingIdx]].name : ''
+    const can = game.canCraft(r.id)
+    return { id: r.id, name: game.byId[r.id].name, owned, can, missingName }
+  }).filter(x => x.owned >= 2)
+    .sort((a, b) => (b.can - a.can) || (b.owned - a.owned))
+    .slice(0, 3)
+
+  const sig = items.map(x => `${x.id}:${x.owned}:${x.can ? 1 : 0}`).join('|')
+  if (sig === lastTrackerSig) return
+  lastTrackerSig = sig
+  box.replaceChildren()
+  if (!items.some(x => x.id === highlightRecipeId)) highlightRecipeId = ''
+
+  for (const item of items) {
+    const btn = document.createElement('button')
+    btn.className = 'tracker-pill ' + (item.can ? 'ready' : 'near')
+    btn.innerHTML = `<span class="t-name">${item.can ? '★ ' : ''}${item.name}</span>
+      <span class="t-info">${item.can ? '즉시 조합!' : `2/3 · ${item.missingName}`}</span>`
+    btn.onpointerenter = () => { highlightRecipeId = item.id }
+    btn.onpointerleave = () => { if (highlightRecipeId === item.id) highlightRecipeId = '' }
+    btn.onclick = () => {
+      if (item.can) craft(item.id)
+      else { sfx.nav(); openCodex('recipes') }
+    }
+    box.append(btn)
+  }
+}
+
 function refresh() {
   const count = game.enemies.length
   put('gold', game.gold)
@@ -143,12 +199,20 @@ function refresh() {
   fill.style.backgroundColor = count > 45 ? '#ff2c54' : count > 30 ? '#ff6f8c' : '#f5476c'
   fill.classList.toggle('danger-pulse', count > 45)
   $('start').hidden = !!game.wave
-  $('timer').hidden = !game.wave
+  const timerBox = $('timer-box')
+  timerBox.hidden = !game.wave
   if (game.wave) {
-    const sec = Math.ceil(Math.max(0, game.boss ? game.bossTime : game.waveTime))
-    put('timer', !game.boss && !game.endless && game.wave === 20 ? 'FINAL'
-      : (game.boss ? 'BOSS ' : '00 : ') + String(sec).padStart(2, '0'))
-    $('timer').classList.toggle('danger-pulse', !!game.boss)
+    const isFinal = !game.boss && !game.endless && game.wave === 20
+    const totalSec = game.boss ? 45 : 24
+    const leftSec = Math.max(0, game.boss ? game.bossTime : game.waveTime)
+    const sec = Math.ceil(leftSec)
+    put('timer-tag', isFinal ? 'FINAL' : game.boss ? 'BOSS' : 'NEXT')
+    put('timer', isFinal ? 'WAVE' : sec + 's')
+    const pct = isFinal ? 100 : Math.min(100, (leftSec / totalSec) * 100)
+    $('timer-fill').style.width = pct + '%'
+    timerBox.classList.toggle('boss', !!game.boss)
+    timerBox.classList.toggle('urgent', !game.boss && !isFinal && sec <= 5)
+    timerBox.classList.toggle('danger-pulse', !!game.boss && sec <= 10)
   }
   put($('speed').querySelector('b'), 'x' + speed)
   for (const [key, short] of Object.entries(tracks)) {
@@ -163,6 +227,7 @@ function refresh() {
   $('recipe-badge').hidden = !available.length
   put('recipe-badge', available.length + '!')
   $('recipes').classList.toggle('ready', available.length > 0)
+  updateTracker()
   updateUnitDock(available)
 }
 
@@ -255,7 +320,11 @@ function closeCodex() {
 
 function initMatch() {
   lastPortrait = undefined
-  game = new Match(data, notify, monsters, triggerJuice)
+  lastTrackerSig = ''
+  highlightRecipeId = ''
+  clearTimeout(ultTimer)
+  $('ult-cutin').hidden = true
+  game = new Match(data, notify, monsters, triggerJuice, triggerUltCutin)
   const initialTile = game.at(7) ? 7 : game.grid.findIndex(s => s.length > 0)
   select(initialTile)
   speed = 1
@@ -579,7 +648,7 @@ function frame(now) {
         game.step(dt)
         elapsed -= dt
       }
-      gfx.paint(game, hover, drag, shakeOffset())
+      gfx.paint(game, hover, drag, shakeOffset(), highlightRecipeId)
       if (now - lastHud > 75 || game.result) {
         refresh()
         lastHud = now

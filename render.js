@@ -1,6 +1,6 @@
 import { bakeWorld, ambient, slot, tileQuad, depthScale, path, PERIMETER, TILE_SIZE, PERSPECTIVE_Y } from './arena.js'
 import { stamp } from './icons.js'
-import { borders } from './simulation.js'
+import { borders, RECIPES } from './simulation.js'
 
 const ink = '#08070e'
 const ivory = '#f4ecd8'
@@ -158,9 +158,18 @@ function squadUI(ctx, game, stack, i) {
     rect(ctx, sx, barY, segW * member.mp / 100, 3, member.mp >= 100 ? ivory : cyan)
   })
 }
-function hero(ctx, u, n) {
-  const s = (n > 1 ? 0.78 : 0.90) * depthScale(u.y)
-  shadow(ctx, u.x, u.y + 24, (n > 1 ? 30 : 38) * depthScale(u.y))
+function hero(ctx, u, n, time) {
+  const ds = depthScale(u.y)
+  const s = (n > 1 ? 0.78 : 0.90) * ds
+  // Pulsing skill-ready charge ring when MP >= 90
+  if (u.mp >= 90 && u.def.meta) {
+    const pulse = 0.55 + 0.45 * Math.sin(time * 10)
+    ctx.save()
+    ctx.globalAlpha = pulse
+    ring(ctx, {x: u.x, y: u.y + 24}, (n > 1 ? 20 : 25) * ds, u.def.meta.color, time * 4, 9, PERSPECTIVE_Y)
+    ctx.restore()
+  }
+  shadow(ctx, u.x, u.y + 24, (n > 1 ? 30 : 38) * ds)
   sprite(ctx, u, u.x, u.y + 24, s)
 }
 function monster(ctx, atlas, e, time) {
@@ -209,35 +218,268 @@ function pillar(ctx, f, p) {
   ring(ctx, {x:f.x, y:base}, 18 + 48 * p, f.color, p, 8, .35)
   ctx.restore()
 }
-function crescentSlash(ctx, x, y, angle, size, p) {
+function crescentSlash(ctx, x, y, angle, size, p, color = cyan, coreColor = '#e8fcff') {
   ctx.save()
   ctx.translate(round(x), round(y))
   ctx.rotate(angle)
   ctx.globalAlpha = 1 - p * 0.85
-  const r = size * (0.36 + p * 0.22)
-  ctx.strokeStyle = cyan
-  ctx.lineWidth = Math.max(2, round((1 - p) * 10))
+  const r = size * (0.36 + p * 0.24)
+  ctx.strokeStyle = color
+  ctx.lineWidth = Math.max(2, round((1 - p) * 11))
   ctx.beginPath()
-  ctx.arc(-r * 0.35, 0, r, -0.78, 0.78)
+  ctx.arc(-r * 0.35, 0, r, -0.82, 0.82)
   ctx.stroke()
-  ctx.strokeStyle = '#e8fcff'
+  ctx.strokeStyle = coreColor
   ctx.lineWidth = Math.max(1, round((1 - p) * 4))
   ctx.beginPath()
-  ctx.arc(-r * 0.35, 0, r + 2, -0.62, 0.62)
+  ctx.arc(-r * 0.35, 0, r + 2, -0.64, 0.64)
   ctx.stroke()
+  ctx.restore()
+}
+function crossSlash(ctx, x, y, size, p, color, coreColor, rot = 0.78) {
+  ctx.save()
+  ctx.translate(round(x), round(y))
+  ctx.rotate(rot)
+  ctx.globalAlpha = 1 - p * 0.82
+  const len = size * (0.55 + p * 0.55)
+  const w = Math.max(2, round((1 - p) * 11))
+  for (const ang of [0, Math.PI / 2]) {
+    ctx.save()
+    ctx.rotate(ang)
+    ctx.fillStyle = color
+    ctx.fillRect(-round(len), -round(w / 2), round(len * 2), w)
+    ctx.fillStyle = coreColor
+    ctx.fillRect(-round(len * 0.88), -round(Math.max(1, w / 4)), round(len * 1.76), Math.max(2, round(w / 2)))
+    ctx.restore()
+  }
   ctx.restore()
 }
 function fx(ctx, atlas, f) {
   const p = f.age / f.duration
   const { x, y, color } = f
+  const core = f.core || '#ffffff'
   switch (f.kind) {
+    case 'ult_dim':
+      ctx.save()
+      ctx.globalAlpha = 0.22 * (1 - p)
+      ctx.fillStyle = '#05040a'
+      ctx.fillRect(0, 40, 1280, 588)
+      ctx.restore()
+      break
+    case 'cast_sigil': {
+      const r = (f.rank === 3 ? 46 : 30) * (0.6 + p * 0.7)
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.85
+      ring(ctx, {x, y: y + 24}, r, color, p * 4, 8, PERSPECTIVE_Y)
+      if (f.rank === 3) {
+        ring(ctx, {x, y: y + 24}, r * 0.65, core, -p * 6, 10, PERSPECTIVE_Y)
+        const beamW = round((1 - p) * 34)
+        ctx.globalAlpha = 0.28 * (1 - p)
+        rect(ctx, x - beamW / 2, 40, beamW, y - 16, color)
+      }
+      ctx.globalAlpha = 1 - p
+      if (f.label) text(ctx, f.label, x, y - 34 - p * 22, f.rank === 3 ? ivory : color, f.rank === 3 ? 14 : 11)
+      ctx.restore()
+      break
+    }
     case 'lightning':
     case 'pillar': pillar(ctx, f, p); break
     case 'sprite':
       if (f.key && f.key.endsWith('_slash')) {
-        crescentSlash(ctx, x, y - 10, f.angle || 0, f.size || 88, p)
+        crescentSlash(ctx, x, y - 10, f.angle || 0, f.size || 88, p, color || cyan, core)
       }
       stamp(ctx, atlas, f.key, x, y - 12, f.size * (1.1 - p * .55), f.angle)
+      break
+    case 'rail_beam': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.88
+      const w = Math.max(2, round((1 - p) * 14))
+      ctx.strokeStyle = color
+      ctx.lineWidth = w
+      ctx.beginPath()
+      ctx.moveTo(round(f.x), round(f.y - 12))
+      ctx.lineTo(round(f.tx), round(f.ty))
+      ctx.stroke()
+      ctx.strokeStyle = core
+      ctx.lineWidth = Math.max(1, round(w * 0.42))
+      ctx.beginPath()
+      ctx.moveTo(round(f.x), round(f.y - 12))
+      ctx.lineTo(round(f.tx), round(f.ty))
+      ctx.stroke()
+      ring(ctx, {x: f.tx, y: f.ty}, 14 + p * 44, color, p * 5, 10, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'ground_slam': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.85
+      ring(ctx, {x, y: y + 10}, 16 + p * 78, color, p * 2, 7, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 10}, 10 + p * 52, core, 0, 11, PERSPECTIVE_Y)
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * tau + 0.2
+        const r1 = 10 + p * 28, r2 = 24 + p * 68
+        ctx.strokeStyle = i % 2 ? color : core
+        ctx.lineWidth = 2
+        ctx.beginPath()
+        ctx.moveTo(round(x + Math.cos(a) * r1), round(y + 10 + Math.sin(a) * r1 * PERSPECTIVE_Y))
+        ctx.lineTo(round(x + Math.cos(a) * r2), round(y + 10 + Math.sin(a) * r2 * PERSPECTIVE_Y))
+        ctx.stroke()
+      }
+      ctx.restore()
+      break
+    }
+    case 'x_slash':
+      crossSlash(ctx, x, y - 10, 62, p, color, core, 0.78)
+      break
+    case 'iaido_line':
+      ctx.save()
+      ctx.translate(round(x), round(y - 10))
+      ctx.rotate(f.angle || 0)
+      ctx.globalAlpha = 1 - p * 0.85
+      const lw = 96 + p * 84, lh = Math.max(2, round((1 - p) * 12))
+      rect(ctx, -lw / 2, -lh / 2, lw, lh, color)
+      rect(ctx, -lw * 0.45, -Math.max(1, lh / 4), lw * 0.9, Math.max(2, lh / 2), core)
+      ctx.restore()
+      break
+    case 'muzzle_blast':
+      ring(ctx, {x, y: y - 4}, 12 + p * 52, color, p * 3, 10, PERSPECTIVE_Y)
+      for (let i = 0; i < 8; i++) {
+        const a = i * 0.785 + p * 2
+        rect(ctx, x + Math.cos(a) * (10 + p * 46), y - 6 + Math.sin(a) * (10 + p * 34), 4, 4, i % 2 ? color : core)
+      }
+      break
+    case 'whip_arc':
+      crescentSlash(ctx, x, y - 6, (f.angle || 0) - 0.3, 108, p, color, core)
+      break
+    case 'flame_vortex': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.75
+      for (let i = 0; i < 14; i++) {
+        const a = i * 0.9 + p * 9
+        const r = 12 + (i % 4) * 10
+        const fy = y + 12 - ((i * 11 + p * 96) % 92)
+        rect(ctx, x + Math.cos(a) * r - 3, fy, 6, 8, i % 3 === 0 ? core : i % 2 === 0 ? color : '#ff2e55')
+      }
+      ring(ctx, {x, y: y + 10}, 20 + p * 60, color, p * 6, 8, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'dark_cleave':
+      crossSlash(ctx, x, y - 10, 76, p, color, core, 0.35)
+      ring(ctx, {x, y: y + 8}, 18 + p * 68, '#1a1026', -p * 4, 9, PERSPECTIVE_Y)
+      break
+    case 'chain_bind': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.8
+      for (const a of [0.65, -0.65]) {
+        ctx.save()
+        ctx.translate(round(x), round(y - 6))
+        ctx.rotate(a)
+        for (let k = -4; k <= 4; k++) {
+          rect(ctx, k * 14 - 4, -3, 9, 6, k % 2 ? color : core)
+        }
+        ctx.restore()
+      }
+      ctx.restore()
+      break
+    }
+    case 'toxic_swarm': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.78
+      for (let i = 0; i < 10; i++) {
+        const a = i * 0.63 + p * 7
+        const r = 14 + p * 62
+        const bx = x + Math.cos(a) * r, by = y - 6 + Math.sin(a) * r * PERSPECTIVE_Y
+        rect(ctx, bx - 4, by - 2, 4, 4, i % 2 ? color : '#c27aff')
+        rect(ctx, bx + 1, by - 2, 4, 4, i % 2 ? core : color)
+      }
+      ctx.restore()
+      break
+    }
+    // ==================== 6 LEGENDARY BESPOKE ULTIMATES ====================
+    case 'ult_cyansword': {
+      crossSlash(ctx, x, y - 12, 118, p, color, core, 0.78)
+      crossSlash(ctx, x, y - 12, 92, p, core, ivory, 0)
+      for (let k = 0; k < 6; k++) {
+        const a = k * 1.04 + 0.2
+        ctx.strokeStyle = k % 2 ? color : core
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.moveTo(round(x), round(y + 8))
+        ctx.lineTo(round(x + Math.cos(a) * (35 + p * 98)), round(y + 8 + Math.sin(a) * (35 + p * 98) * PERSPECTIVE_Y))
+        ctx.stroke()
+      }
+      break
+    }
+    case 'ult_ruby': {
+      for (let i = 0; i < 3; i++) {
+        crescentSlash(ctx, x, y - 10, p * 8 + i * 2.09, 138 - i * 16, p, i === 0 ? '#ff2f5e' : '#ff6b8f', core)
+      }
+      for (let i = 0; i < 14; i++) {
+        const a = i * 0.45 + p * 4
+        const r = 18 + p * 92
+        rect(ctx, x + Math.cos(a) * r - 3, y - 6 + Math.sin(a) * r * PERSPECTIVE_Y - 3, 6, 6, i % 2 ? '#ff2f5e' : core)
+      }
+      break
+    }
+    case 'ult_foxfire': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.75
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * tau + p * 7
+        const r = 24 + Math.sin(p * Math.PI) * 76
+        const fx = x + Math.cos(a) * r, fy = y - 10 + Math.sin(a) * r * PERSPECTIVE_Y - p * 18
+        rect(ctx, fx - 6, fy - 6, 12, 12, color)
+        rect(ctx, fx - 3, fy - 3, 6, 6, core)
+      }
+      ring(ctx, {x, y: y + 8}, 22 + p * 96, '#ff4d2e', p * 5, 8, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'ult_lotus': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.72
+      const r = 22 + p * 88
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * tau + p * 1.4
+        const px = x + Math.cos(a) * r, py = y + 6 + Math.sin(a) * r * PERSPECTIVE_Y
+        rect(ctx, px - 6, py - 4, 12, 8, i % 2 ? color : '#ff9fd3')
+        rect(ctx, px - 2, py - 2, 4, 4, core)
+      }
+      ring(ctx, {x, y: y + 6}, r * 0.62, core, -p * 4, 8, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'ult_necro': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.76
+      const r = 36 + p * 90
+      ring(ctx, {x, y: y + 8}, r, color, p * 4, 7, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 8}, r * 0.58, '#4be2ff', -p * 5, 9, PERSPECTIVE_Y)
+      const colH = 148 * (1 - p * 0.5)
+      rect(ctx, x - 20, y - colH, 40, colH + 12, 'rgba(184, 112, 255, 0.34)')
+      rect(ctx, x - 7, y - colH, 14, colH + 12, 'rgba(240, 219, 255, 0.6)')
+      for (let k = 0; k < 6; k++) {
+        rect(ctx, x + Math.sin(k * 7) * 58, y - ((k * 26 + p * 140) % 120), 6, 6, k % 2 ? core : '#62f5ff')
+      }
+      ctx.restore()
+      break
+    }
+    case 'ult_reaper': {
+      crescentSlash(ctx, x, y - 14, (f.angle || 0) - 0.15, 196, p, '#12081c', '#f5476c')
+      crescentSlash(ctx, x, y - 14, (f.angle || 0) - 0.15, 184, p, '#f5476c', '#fff0f5')
+      crossSlash(ctx, x, y - 14, 92, p, '#12081c', crimson, 0.78)
+      for (let i = 0; i < 16; i++) {
+        const a = i * 0.41 + p * 3
+        const r = 14 + p * 105
+        const fx = x + Math.cos(a) * r, fy = y - 10 + Math.sin(a) * r * PERSPECTIVE_Y - p * 26
+        rect(ctx, fx, fy, 8, 3, i % 3 === 0 ? crimson : '#100c18')
+      }
+      break
+    }
+    case 'execute_mark':
+      crossSlash(ctx, x, y - 18, 42, p, crimson, ivory, 0.78)
+      text(ctx, 'EXECUTE!', x, y - 46 - p * 28, crimson, 15)
       break
     case 'roar':
       ring(ctx, f, f.size * p, crimson, 0, 7, 0.52)
@@ -361,16 +603,29 @@ export function renderer(board, image, atlas) {
   ctx.imageSmoothingEnabled = false
   const world = bakeWorld(image)
 
-  function paintGameplayScene(game, hover, drag, shake) {
+  function paintGameplayScene(game, hover, drag, shake, highlightRecipeId = '') {
     ctx.save()
     ctx.translate(shake.x, shake.y)
     ctx.drawImage(world, -16, -16)
     ambient(ctx, game.time)
 
+    // Pre-pass: dim rooftop slightly underneath effects if an ult_dim is active
+    for (const f of game.effects) {
+      if (f.kind === 'ult_dim') fx(ctx, atlas, f)
+    }
+
     const selected = game.selectedTile, lead = game.at(selected)
     if (lead) ring(ctx, slot(selected), lead.def.range * TILE_SIZE, 'rgba(124, 242, 255, 0.72)', game.time * 1.4, 18, PERSPECTIVE_Y)
     if (drag && hover >= 0 && game.at(drag.from)) {
       ring(ctx, slot(hover), game.at(drag.from).def.range * TILE_SIZE, 'rgba(140, 240, 255, 0.55)', game.time * 2.2, 22, PERSPECTIVE_Y)
+    }
+
+    // Track tiles participating in any craftable 3/3 Legendary recipe
+    const craftableTiles = new Set()
+    for (const r of game.craftableRecipes()) {
+      for (const idx of game.ingredientsFor(r.id) || []) {
+        if (idx !== undefined) craftableTiles.add(idx)
+      }
     }
 
     game.grid.forEach((s, i) => {
@@ -384,6 +639,31 @@ export function renderer(board, image, atlas) {
       quadBrackets(ctx, tileQuad(selected), ivory, 6, 0.24, 3.5)
     }
 
+    // Highlight hovered Legendary recipe ingredients on the rooftop with gold brackets & link lines
+    if (highlightRecipeId) {
+      const tiles = (game.ingredientsFor(highlightRecipeId) || []).filter(idx => idx !== undefined)
+      const pulseGold = Math.floor(game.time * 8) % 2 ? '#ffe985' : '#f8c957'
+      if (tiles.length >= 2) {
+        ctx.save()
+        ctx.strokeStyle = 'rgba(248, 201, 87, 0.72)'
+        ctx.lineWidth = 2
+        ctx.setLineDash([6, 4])
+        ctx.beginPath()
+        tiles.forEach((ti, k) => {
+          const p = slot(ti)
+          if (k === 0) ctx.moveTo(round(p.x), round(p.y))
+          else ctx.lineTo(round(p.x), round(p.y))
+        })
+        if (tiles.length === 3) ctx.closePath()
+        ctx.stroke()
+        ctx.restore()
+      }
+      for (const ti of tiles) {
+        quadFill(ctx, tileQuad(ti), 'rgba(248, 201, 87, 0.18)')
+        quadBrackets(ctx, tileQuad(ti), pulseGold, 5, 0.28, 3.5)
+      }
+    }
+
     for (const e of game.fallen) monster(ctx, atlas, e, game.time)
     const actors = [
       ...game.enemies.map(e => ({ kind: 'enemy', footY: e.y + (e.boss ? 18 : 12), e })),
@@ -391,7 +671,7 @@ export function renderer(board, image, atlas) {
     ].sort((a, b) => a.footY - b.footY)
     for (const a of actors) {
       if (a.kind === 'enemy') monster(ctx, atlas, a.e, game.time)
-      else hero(ctx, a.u, game.grid[a.u.index].length)
+      else hero(ctx, a.u, game.grid[a.u.index].length, game.time)
     }
 
     for (const s of game.shots) {
@@ -411,8 +691,18 @@ export function renderer(board, image, atlas) {
       }
       stamp(ctx, atlas, s.key, s.x, s.y, beam ? 128 : s.skill ? 50 : 28, spin, beam ? 40 : undefined)
     }
-    for (const f of game.effects) fx(ctx, atlas, f)
-    game.grid.forEach((s, i) => { if (s.length) squadUI(ctx, game, s, i) })
+    for (const f of game.effects) {
+      if (f.kind !== 'ult_dim') fx(ctx, atlas, f)
+    }
+    game.grid.forEach((s, i) => {
+      if (!s.length) return
+      squadUI(ctx, game, s, i)
+      // Tiny gold star tag on top-right corner of tiles holding a 3/3 craftable Legendary ingredient
+      if (craftableTiles.has(i)) {
+        const q = tileQuad(i)
+        text(ctx, '★', q[1].x - 14, q[1].y + 12, Math.floor(game.time * 4) % 2 ? '#fff2a6' : '#f8c957', 13)
+      }
+    })
 
     for (const i of game.boss?.roarTiles || []) {
       const quad = tileQuad(i), pos = slot(i), pulse = Math.floor(game.time * 8) % 2

@@ -41,6 +41,34 @@ const abilities = {
   blackwing_angel: ['체력이 30% 미만인 적에게 스킬 피해 2.2배.', 'violet_hex_slash']
 }
 const volleys = {pistol_girl:3, poncho_recon:4, kunoichi:5, hairpin_needle:5, gumiho_fire:3}
+
+// Distinct per-character VFX identity (color, core highlight, signature shape, title)
+const SKILL_META = {
+  blonde_kunai:    { style: 'x_slash',       color: '#f4ecd8', core: '#ffffff', title: '연격 난무' },
+  dagger_rider:    { style: 'x_slash',       color: '#ff4d6d', core: '#ffd0da', title: '적십자 절단' },
+  cloak_rifle:     { style: 'muzzle_blast',  color: '#ff9b39', core: '#fff1b8', title: '산탄 작렬' },
+  monk_whip:       { style: 'whip_arc',      color: '#ffd452', core: '#fff7cc', title: '채찍 속박' },
+  pistol_girl:     { style: 'muzzle_blast',  color: '#7cf2ff', core: '#ffffff', title: '3점사 버스트' },
+  blonde_sword:    { style: 'iaido_line',    color: '#a8e6ff', core: '#ffffff', title: '회전 일섬' },
+  oni_brawler:     { style: 'ground_slam',   color: '#ff9b39', core: '#fff0a8', title: '대지 강타' },
+  kunoichi:        { style: 'x_slash',       color: '#c98aff', core: '#f6e8ff', title: '오연 비표' },
+  katana_master:   { style: 'iaido_line',    color: '#7cf2ff', core: '#ffffff', title: '일도양단' },
+  hairpin_needle:  { style: 'rail_beam',     color: '#ffe07d', core: '#ffffff', title: '비침 폭우' },
+  spear_veteran:   { style: 'iaido_line',    color: '#ffd452', core: '#fffbe0', title: '황금 관통창' },
+  poncho_recon:    { style: 'muzzle_blast',  color: '#9ef0c8', core: '#ffffff', title: '제압 연사' },
+  sniper_elite:    { style: 'rail_beam',     color: '#7cf2ff', core: '#ffffff', title: '절대 관통탄' },
+  dopo_club:       { style: 'ground_slam',   color: '#ffb833', core: '#fff5c2', title: '철쇄 분쇄격' },
+  redcoat_chain:   { style: 'chain_bind',    color: '#f5476c', core: '#ffd6e0', title: '사슬 회오리' },
+  mint_butterfly:  { style: 'toxic_swarm',   color: '#5cf2b8', core: '#e6fff5', title: '독나비 인장' },
+  batwing_demon:   { style: 'dark_cleave',   color: '#b474ff', core: '#f1e3ff', title: '암흑 마검' },
+  rapier_flame:    { style: 'flame_vortex',  color: '#ff6438', core: '#fff0b3', title: '홍련 소용돌이' },
+  cyansword_hero:  { style: 'ult_cyansword', color: '#42ecff', core: '#e8fcff', title: '청광 파천격' },
+  wolf_rubysword:  { style: 'ult_ruby',      color: '#ff2f5e', core: '#ffd6e2', title: '적월 난무' },
+  gumiho_fire:     { style: 'ult_foxfire',   color: '#ff7b29', core: '#fff1ad', title: '구미 요화진' },
+  pink_flower:     { style: 'ult_lotus',     color: '#ff66b8', core: '#ffe0f1', title: '몽마의 화원' },
+  necro_scythe:    { style: 'ult_necro',     color: '#b870ff', core: '#f0dbff', title: '사령 폭격' },
+  blackwing_angel: { style: 'ult_reaper',    color: '#f5476c', core: '#ffe6ed', title: '종언의 수확' }
+}
 const pick = list => list[Math.floor(Math.random() * list.length)]
 const indices = Array.from({length:18}, (_, i) => i)
 const sumKills = units => units.reduce((n, u) => n + u.kills, 0)
@@ -54,7 +82,8 @@ export function prepare(data) {
       || {melee:1.60, mid:2.45, ranged:3.40}[d.rangeType]
     const [description, attack, skill = attack] = abilities[d.id]
     const base = Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
-    return {...d, rank, range, delay, base, mpGain:18 + i * 3 % 8, description, attack, skill}
+    const meta = SKILL_META[d.id] || { style: 'iaido_line', color: '#7cf2ff', core: '#ffffff', title: '스킬' }
+    return {...d, rank, range, delay, base, mpGain:18 + i * 3 % 8, description, attack, skill, meta}
   })
 }
 
@@ -74,13 +103,14 @@ function animate(actor, state) {
 }
 
 export class Match {
-  constructor(data, notify = () => {}, monsters = [], juice = () => {}) {
+  constructor(data, notify = () => {}, monsters = [], juice = () => {}, onUlt = () => {}) {
     this.data = data
     this.byId = Object.fromEntries(data.map(d => [d.id, d]))
     this.monsters = monsters.filter(d => !d.isBoss)
     this.overlord = monsters.find(d => d.isBoss)
     this.notify = notify
     this.juice = juice
+    this.onUlt = onUlt
     this.grid = Array.from({length:18}, () => [])
     this.selectedTile = -1
     this.enemies = []
@@ -175,8 +205,16 @@ export class Match {
       result = this.place(def, partial >= 0 ? partial : pick(empty))
       const count = this.grid[result.index].length
       const suffix = count === 3 ? ' (x3 합성 가능!)' : count === 2 ? ' (x2 분대 합류!)' : ' 소환!'
-      this.effect('pillar', slot(result.index), borders[def.rank], .52)
-      this.notify(ranks[def.rank] + ' · ' + def.name + suffix, borders[def.rank])
+      if (def.rank === 3) {
+        this.effect('ult_dim', {x:0, y:0}, def.meta.color, .26)
+        this.effect('lightning', slot(result.index), def.meta.color, .85)
+        this.juice(45, 6)
+        this.onUlt(def, '전설 강림')
+        this.notify('『' + def.name + '』 강림!', borders[3], true)
+      } else {
+        this.effect('pillar', slot(result.index), borders[def.rank], .52)
+        this.notify(ranks[def.rank] + ' · ' + def.name + suffix, borders[def.rank])
+      }
     }
     if (gems) this.gems -= gems
     else this.gold -= this.cost++
@@ -267,9 +305,11 @@ export class Match {
     const hero = this.place(this.byId[id], dest)
     hero.kills = sumKills(consumed)
     this.selectedTile = dest
-    this.effect('lightning', slot(dest), borders[3], .9)
+    this.effect('ult_dim', {x:0, y:0}, hero.def.meta.color, .28)
+    this.effect('lightning', slot(dest), hero.def.meta.color, .95)
     this.juice(45, 6)
-    this.notify('전설 강림 · ' + hero.def.name, borders[3], true)
+    this.onUlt(hero.def, '전설 강림')
+    this.notify('『' + hero.def.name + '』 강림!', borders[3], true)
     return hero
   }
 
@@ -342,9 +382,20 @@ export class Match {
     const power = this.stats(u, skill).atk * scale * (skill ? 2.35 + .35 * d.rank : 1)
     const angle = Math.atan2(target.y - u.y, target.x - u.x)
     const fxKey = skill ? d.skill : d.attack
-    if (fxKey.endsWith('_slash')) this.effect('sprite', target, null, .24, {key:fxKey, angle, size:skill ? 132 : 90})
-    this.effect('sprite', target, null, .18, {key:'impact_sparks', angle, size:48})
-    if (skill) this.effect('nova', target, borders[d.rank], .45, {size:radius})
+    const meta = d.meta
+    if (fxKey.endsWith('_slash')) {
+      this.effect('sprite', target, meta.color, .24, {key:fxKey, angle, size:skill ? 132 : 90, core:meta.core})
+    }
+    this.effect('sprite', target, meta.color, .18, {key:'impact_sparks', angle, size:48})
+    if (skill) {
+      this.effect('nova', target, meta.color, d.rank === 3 ? .60 : .42, {size:radius})
+      // Distinct per-character / legendary signature skill VFX
+      if (meta.style === 'rail_beam') {
+        this.effect('rail_beam', u, meta.color, .34, {tx:target.x, ty:target.y - 12, core:meta.core, angle})
+      } else {
+        this.effect(meta.style, target, meta.color, d.rank === 3 ? .78 : .40, {angle, size:radius, core:meta.core, ox:u.x, oy:u.y - 14})
+      }
+    }
     const dx = target.x - u.x, dy = (target.y - u.y) / PERSPECTIVE_Y
     const length = Math.hypot(dx, dy) || 1
     for (const e of this.enemies) {
@@ -375,7 +426,9 @@ export class Match {
         e.caster = u
         e.fireCd = .5
       }
-      const execute = skill && id === 'blackwing_angel' && e.hp < e.max * .30 ? 2.2 : 1
+      const isExecute = skill && id === 'blackwing_angel' && e.hp < e.max * .30
+      const execute = isExecute ? 2.2 : 1
+      if (isExecute && e.hp > 0) this.effect('execute_mark', e, '#f5476c', .58)
       const critChance = id === 'katana_master' ? .34 : id === 'sniper_elite' ? .20 : .12
       const crit = Math.random() < critChance
       this.damage(u, e, power * (e === target || skill ? 1 : .62) * execute, crit, heavy || skill)
@@ -397,9 +450,18 @@ export class Match {
     const d = u.def, key = skill ? d.skill : d.attack
     if (skill) {
       u.mp = 0
-      u.flash = .045
-      if (d.rank === 3) this.juice(40, 5)
-      this.effect('pillar', slot(u.index), borders[d.rank], .42)
+      u.flash = .06
+      const isLeg = d.rank === 3
+      if (isLeg) {
+        this.juice(45, 5.5)
+        this.effect('ult_dim', {x:0, y:0}, d.meta.color, .26)
+        this.onUlt(d, d.meta.title)
+      }
+      this.effect('cast_sigil', slot(u.index), d.meta.color, isLeg ? .68 : .40, {
+        style: d.meta.style,
+        rank: d.rank,
+        label: d.rank >= 2 ? d.meta.title : ''
+      })
     } else u.mp = Math.min(100, u.mp + d.mpGain)
     if (key.endsWith('_slash')) return this.impact(u, e, skill)
     const count = skill ? volleys[d.id] || 1 : 1
