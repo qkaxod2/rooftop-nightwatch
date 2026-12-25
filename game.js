@@ -72,6 +72,7 @@ function roleBadgesHtml(d) {
   if (d.isDebuffer) out += `<span class="role-tag debuff">${d.id === 'monk_whip' ? '▼둔화' : '▼디버프'}</span>`
   if (d.isBuffer) out += `<span class="role-tag buff">${d.id === 'whitewing_angel' ? '▲딜·가속' : '▲공속버프'}</span>`
   if (d.stunImmune) out += '<span class="role-tag immune">🛡면역</span>'
+  if (d.isHybrid) out += '<span class="role-tag hybrid">✦물마·전맵</span>'
   return out
 }
 
@@ -149,7 +150,7 @@ function updateUnitDock(craftable) {
     dock.style.setProperty('--tier', borders[d.rank])
     put('name', d.name)
     put('type', types[d.damageType])
-    put('reach', ranges[d.rangeType] + ' ' + d.range.toFixed(1))
+    put('reach', d.globalRange ? '전체 맵' : ranges[d.rangeType] + ' ' + d.range.toFixed(1))
     $('role-tags').innerHTML = roleBadgesHtml(d)
   }
   put('tier', ranks[d.rank] + (u.stars ? ' ★' + u.stars : ''))
@@ -342,7 +343,7 @@ function switchCodexTab(tab) {
   $('tab-roster').setAttribute('aria-selected', String(!isRecipes))
   $('cards').hidden = !isRecipes
   $('roster-grid').hidden = isRecipes
-  put('codex-hint', isRecipes ? '영웅 + 희귀 + 일반 · 각 1명 소모' : '총 31명의 영웅 명단 (전설→일반)')
+  put('codex-hint', isRecipes ? '영웅 + 희귀 + 일반 · 각 1명 소모' : '총 32명의 영웅 명단 (전설→일반)')
   if (isRecipes) drawRecipes()
   else drawRoster()
 }

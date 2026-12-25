@@ -606,6 +606,7 @@ kbd {
 .role-tag.debuff { color: #c98aff; background: #241436; }
 .role-tag.buff { color: #ffe994; background: #2b2410; }
 .role-tag.immune { color: #ff9bd1; background: #301325; }
+.role-tag.hybrid { color: #ff6b8a; background: #330d18; }
 
 .unit-atk-row {
   font-size: 20px;

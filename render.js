@@ -139,9 +139,11 @@ function badge(ctx, x, y, w, h, label, color, bg, border = color) {
 function roleMark(ctx, x, y, kind) {
   const rx = round(x), ry = round(y)
   const border = kind === 'heavy' ? '#ff9b39' : kind === 'stun' ? '#ffd452'
-    : kind === 'buff' ? '#ffe994' : kind === 'immune' ? '#ff7ab8' : '#c98aff'
+    : kind === 'buff' ? '#ffe994' : kind === 'immune' ? '#ff7ab8'
+    : kind === 'hybrid' ? '#ff4d6d' : '#c98aff'
   const bg = kind === 'heavy' ? '#331a0a' : kind === 'stun' ? '#2c200b'
-    : kind === 'buff' ? '#2b2410' : kind === 'immune' ? '#301325' : '#241436'
+    : kind === 'buff' ? '#2b2410' : kind === 'immune' ? '#301325'
+    : kind === 'hybrid' ? '#330d18' : '#241436'
   rect(ctx, rx, ry, 14, 14, ink)
   rect(ctx, rx + 1, ry + 1, 12, 12, border)
   rect(ctx, rx + 2, ry + 2, 10, 10, bg)
@@ -162,6 +164,12 @@ function roleMark(ctx, x, y, kind) {
     rect(ctx, rx + 3, ry + 5, 8, 3, '#ff7ab8')
     rect(ctx, rx + 4, ry + 8, 6, 2, '#ff7ab8')
     rect(ctx, rx + 6, ry + 10, 2, 2, '#ffe0eb')
+  } else if (kind === 'hybrid') {
+    // Crisp pixel dual-claw star (✦) in crimson-ivory
+    rect(ctx, rx + 6, ry + 3, 2, 8, '#ff6b8a')
+    rect(ctx, rx + 3, ry + 6, 8, 2, '#ff6b8a')
+    rect(ctx, rx + 5, ry + 5, 4, 4, '#ffd0da')
+    rect(ctx, rx + 6, ry + 6, 2, 2, '#ffffff')
   } else {
     // Crisp pixel lightning bolt (⚡)
     const fg = kind === 'heavy' ? '#ffe680' : '#ffd452'
@@ -682,6 +690,31 @@ function fx(ctx, atlas, f) {
       ctx.restore()
       break
     }
+    case 'ult_garm': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.76
+      // Ferocious dual triple-claw crimson slashes + dark blood shock ring
+      for (const side of [-1, 1]) {
+        ctx.save()
+        ctx.translate(round(x), round(y - 10))
+        ctx.rotate(side * 0.58)
+        for (const off of [-18, 0, 18]) {
+          const lw = 148 + p * 104, lh = Math.max(2, round((1 - p) * (off === 0 ? 11 : 7)))
+          rect(ctx, -lw / 2, off - lh / 2, lw, lh, color)
+          rect(ctx, -lw * 0.44, off - Math.max(1, lh / 4), lw * 0.88, Math.max(2, lh / 2), core)
+        }
+        ctx.restore()
+      }
+      ring(ctx, {x, y: y + 10}, 24 + p * 102, '#1f0610', -p * 4, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 10}, 18 + p * 84, color, p * 5, 9, PERSPECTIVE_Y)
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * tau + p * 2.6
+        const r = 18 + p * 92
+        rect(ctx, x + Math.cos(a) * r - 3, y - 6 + Math.sin(a) * r * PERSPECTIVE_Y - 3, 6, 6, i % 2 ? color : core)
+      }
+      ctx.restore()
+      break
+    }
     case 'execute_mark':
       crossSlash(ctx, x, y - 18, 42, p, crimson, ivory, 0.78)
       text(ctx, 'EXECUTE!', x, y - 46 - p * 28, crimson, 15)
@@ -820,7 +853,15 @@ export function renderer(board, image, atlas) {
     }
 
     const selected = game.selectedTile, lead = game.at(selected)
-    if (lead) ring(ctx, slot(selected), lead.def.range * TILE_SIZE, 'rgba(124, 242, 255, 0.72)', game.time * 1.4, 18, PERSPECTIVE_Y)
+    if (lead) {
+      if (lead.def.globalRange) {
+        const p = slot(selected)
+        quadBrackets(ctx, tileQuad(selected), '#ff4d6d', 4, 0.28, 3.5)
+        text(ctx, 'ALL MAP', p.x, p.y - 44, '#ff6b8a', 11)
+      } else {
+        ring(ctx, slot(selected), lead.def.range * TILE_SIZE, 'rgba(124, 242, 255, 0.72)', game.time * 1.4, 18, PERSPECTIVE_Y)
+      }
+    }
     // Highlight aura buff coverage tiles when Waldo or Gabriel is selected or dragged
     const auraSourceIdx = (drag && hover >= 0 && game.at(drag.from)?.def.isBuffer) ? hover
       : (lead?.def.isBuffer ? selected : -1)
@@ -836,7 +877,13 @@ export function renderer(board, image, atlas) {
       }
     }
     if (drag && hover >= 0 && game.at(drag.from)) {
-      ring(ctx, slot(hover), game.at(drag.from).def.range * TILE_SIZE, 'rgba(140, 240, 255, 0.55)', game.time * 2.2, 22, PERSPECTIVE_Y)
+      if (game.at(drag.from).def.globalRange) {
+        const p = slot(hover)
+        quadBrackets(ctx, tileQuad(hover), '#ff4d6d', 4, 0.28, 3.5)
+        text(ctx, 'ALL MAP', p.x, p.y - 44, '#ff6b8a', 11)
+      } else {
+        ring(ctx, slot(hover), game.at(drag.from).def.range * TILE_SIZE, 'rgba(140, 240, 255, 0.55)', game.time * 2.2, 22, PERSPECTIVE_Y)
+      }
     }
 
     // Track tiles participating in any craftable 3/3 Legendary recipe
@@ -947,9 +994,9 @@ export function renderer(board, image, atlas) {
         const q = tileQuad(i)
         text(ctx, '★', q[1].x - 14, q[1].y + 12, Math.floor(game.time * 4) % 2 ? '#fff2a6' : '#f8c957', 13)
       }
-      // Crisp top-left Stun / Debuff / Buff / Immune role identification emblems
+      // Crisp top-left Stun / Debuff / Buff / Immune / Hybrid role identification emblems
       const leadDef = s[0].def
-      if (leadDef.isStunner || leadDef.isDebuffer || leadDef.isBuffer || leadDef.stunImmune) {
+      if (leadDef.isStunner || leadDef.isDebuffer || leadDef.isBuffer || leadDef.stunImmune || leadDef.isHybrid) {
         const q = tileQuad(i)
         let mx = q[0].x + 7, my = q[0].y + 6
         if (leadDef.isStunner) {
@@ -966,6 +1013,10 @@ export function renderer(board, image, atlas) {
         }
         if (leadDef.stunImmune) {
           roleMark(ctx, mx, my, 'immune')
+          mx += 16
+        }
+        if (leadDef.isHybrid) {
+          roleMark(ctx, mx, my, 'hybrid')
         }
       }
     })

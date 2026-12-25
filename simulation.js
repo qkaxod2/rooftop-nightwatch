@@ -2,7 +2,7 @@ import { TILE_SIZE, PERSPECTIVE_Y, slot, formationSlot, path, distance, worldDis
 
 export const ranks = ['일반', '희귀', '영웅', '전설']
 export const borders = ['#d2e3f1', '#62c5ff', '#d692ff', '#ffd452']
-export const types = {physical:'물리', magic:'마법', debuffer:'디버프'}
+export const types = {physical:'물리', magic:'마법', debuffer:'디버프', hybrid:'물/마'}
 export const ranges = {melee:'근거리', mid:'중거리', ranged:'원거리'}
 export const RECIPES = [
   ['cyansword_hero', 'dopo_club', 'katana_master', 'blonde_sword'],
@@ -12,7 +12,8 @@ export const RECIPES = [
   ['necro_scythe', 'redcoat_chain', 'poncho_recon', 'cloak_rifle'],
   ['blackwing_angel', 'batwing_demon', 'oni_brawler', 'pistol_girl'],
   ['whitewing_angel', 'blood_dress', 'spiral_brawler', 'suit_gunfu'],
-  ['hakama_iaido', 'furcoat_boss', 'scar_fighter', 'blonde_sword']
+  ['hakama_iaido', 'furcoat_boss', 'scar_fighter', 'blonde_sword'],
+  ['garm_claw', 'batwing_demon', 'katana_master', 'dagger_rider']
 ].map(([id, ...ingredients]) => ({id, ingredients}))
 
 export function auraTiles(index, id) {
@@ -63,7 +64,8 @@ const abilities = {
   blood_dress: ['평타 혈흔(최대 3) → 스킬 시 범위 무관 일제 기폭+디버프.', 'crimson_slash'],
   furcoat_boss: ['스턴 완전 면역(피격 시 MP+25). 스킬 시 6초 자버프.', 'crimson_slash'],
   whitewing_angel: ['주변 8칸 아군 딜+24%·MP+35%. 스킬 시 MP+20 충전.', 'golden_slash'],
-  hakama_iaido: ['치명 38%. 스킬 3연 발도 확정 치명 · 보스 피해 2배.', 'cyan_slash']
+  hakama_iaido: ['치명 38%. 스킬 3연 발도 확정 치명 · 보스 피해 2배.', 'cyan_slash'],
+  garm_claw: ['물리·마법 강화 동시 적용 & 맵 전체 평타. 스킬 시 6초 광폭 자버프.', 'crimson_slash']
 }
 const volleys = {pistol_girl:3, poncho_recon:4, kunoichi:5, hairpin_needle:5, gumiho_fire:3, suit_gunfu:2}
 
@@ -99,7 +101,8 @@ const SKILL_META = {
   blood_dress:     { style: 'blood_detonate',color: '#ff244c', core: '#ffd0da', title: '사랑해사랑해사랑해사랑해' },
   furcoat_boss:    { style: 'vampire_awaken',color: '#ff3b77', core: '#ffe0eb', title: '진조재림' },
   whitewing_angel: { style: 'ult_gabriel',   color: '#ffe994', core: '#ffffff', title: '하늘의 자비' },
-  hakama_iaido:    { style: 'ult_shino',     color: '#d8f4ff', core: '#ffffff', title: '생자필멸/청천' }
+  hakama_iaido:    { style: 'ult_shino',     color: '#d8f4ff', core: '#ffffff', title: '생자필멸/청천' },
+  garm_claw:       { style: 'ult_garm',      color: '#ff1e42', core: '#ffd0da', title: '혈광 폭주' }
 }
 const pick = list => list[Math.floor(Math.random() * list.length)]
 const indices = Array.from({length:18}, (_, i) => i)
@@ -111,17 +114,22 @@ export function prepare(data) {
     const delay = [1.34,1.28,1.58,1.42,1.26,1.5][i % 6]
     const power = {melee:32, mid:26, ranged:22}[d.rangeType] * [1,2.35,5.4,13.5][rank]
     const range = {sniper_elite:4.40, spear_veteran:2.65, gumiho_fire:3.75,
-      whitewing_angel:3.50, hakama_iaido:2.50, blood_dress:2.65, spiral_brawler:2.15, furcoat_boss:1.65}[d.id]
+      whitewing_angel:3.50, hakama_iaido:2.50, blood_dress:2.65, spiral_brawler:2.15, furcoat_boss:1.65,
+      garm_claw:12.0}[d.id]
       || {melee:1.60, mid:2.45, ranged:3.40}[d.rangeType]
     const [description, attack, skill = attack] = abilities[d.id]
-    const base = Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
+    const base = d.id === 'garm_claw'
+      ? Math.round(23 * 13.5 * delay)
+      : Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
     const meta = SKILL_META[d.id] || { style: 'iaido_line', color: '#7cf2ff', core: '#ffffff', title: '스킬' }
     const heavyStun = d.id === 'oni_brawler' || d.id === 'dopo_club' || d.id === 'spiral_brawler'
     const isStunner = (d.rangeType === 'melee' && d.id !== 'furcoat_boss') || d.id === 'redcoat_chain' || d.id === 'spiral_brawler'
     const isDebuffer = (d.damageType === 'debuffer' && d.id !== 'suit_gunfu' && d.id !== 'whitewing_angel') || d.id === 'monk_whip' || d.id === 'blood_dress'
     const isBuffer = d.id === 'suit_gunfu' || d.id === 'whitewing_angel'
     const stunImmune = d.id === 'furcoat_boss'
-    return {...d, rank, range, delay, base, mpGain:18 + i * 3 % 8, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune}
+    const globalRange = d.id === 'garm_claw'
+    const isHybrid = d.damageType === 'hybrid'
+    return {...d, rank, range, delay, base, mpGain:18 + i * 3 % 8, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, isHybrid}
   })
 }
 
@@ -223,9 +231,11 @@ export class Match {
   stats(u, skill = false) {
     const type = u.def.damageType
     const buffs = this.buffsAt(u.index)
-    const selfAtk = u.selfBuff > 0 ? 1.55 : 1
-    const selfSpd = u.selfBuff > 0 ? 0.45 : 0
-    const baseMult = 1 + (type === 'debuffer' ? .15 : .2) * this.levels[type]
+    const selfAtk = u.selfBuff > 0 ? (u.def.id === 'garm_claw' ? 1.40 : 1.55) : 1
+    const selfSpd = u.selfBuff > 0 ? (u.def.id === 'garm_claw' ? 0.50 : 0.45) : 0
+    const baseMult = type === 'hybrid'
+      ? 1 + 0.15 * (this.levels.physical + this.levels.magic)
+      : 1 + (type === 'debuffer' ? .15 : .2) * this.levels[type]
     const skillAmp = skill ? (1 + .12 * this.levels.magic) * (1 + .25 * u.stars) : 1
     const atk = Math.round(u.def.base * baseMult * skillAmp * (1 + 1.20 * u.stars) * buffs.atkMult * selfAtk)
     const interval = u.def.delay / (1 + .1 * this.levels.debuffer + .15 * u.stars + buffs.spdAdd + selfSpd)
@@ -469,7 +479,7 @@ export class Match {
     e.joltTime = .09
     if (!e.boss && (heavy || crit)) e.d = Math.max(0, e.d - (crit ? 6 : 3))
     if (crit && (n >= 70 || heavy || u.def.rank >= 1)) this.juice(40, 3.5, true)
-    const color = crit ? '#ffda37' : u.def.damageType === 'magic' ? '#98f4ff' : '#fff6de'
+    const color = crit ? '#ffda37' : u.def.damageType === 'hybrid' ? '#ff8aa8' : u.def.damageType === 'magic' ? '#98f4ff' : '#fff6de'
     this.effect('number', e, color, .66, {text:String(n), crit, x:e.x + Math.random() * 34 - 17, y:e.y - 28 - Math.random() * 14})
     if (e.hp > 0) return
     u.kills++
@@ -495,7 +505,8 @@ export class Match {
     const pierce = ['sniper_elite', 'spear_veteran', 'hairpin_needle', 'scar_fighter'].includes(id)
     const extraSplash = skill && id === 'necro_scythe' ? 0.35 : 0
     const starAoEMult = skill ? 1 + .15 * u.stars : 1
-    let radius = (skill ? (1.12 + d.rank * .31 + extraSplash) * starAoEMult : melee ? .77 : pierce ? .42 : 0) * TILE_SIZE
+    let radius = (skill ? (1.12 + d.rank * .31 + extraSplash) * starAoEMult
+      : melee ? .77 : id === 'garm_claw' && u.selfBuff > 0 ? .85 : pierce ? .42 : 0) * TILE_SIZE
     if (skill && id === 'hakama_iaido') radius *= 0.52
     const power = this.stats(u, skill).atk * scale * (skill ? 2.35 + .35 * d.rank : 1)
     const angle = Math.atan2(target.y - u.y, target.x - u.x)
@@ -563,6 +574,7 @@ export class Match {
       const execute = isExecute ? 2.2 : 1
       if (isExecute && e.hp > 0) this.effect('execute_mark', e, '#f5476c', .58)
       const critChance = id === 'hakama_iaido' ? (skill ? 1.0 : .38)
+        : id === 'garm_claw' ? (u.selfBuff > 0 ? .37 : .15)
         : id === 'katana_master' ? .34 : id === 'sniper_elite' ? .20
         : (u.selfBuff > 0 ? .32 : .12)
       const crit = Math.random() < critChance
@@ -574,7 +586,7 @@ export class Match {
     let chosen = null
     const center = slot(u.index)
     for (const e of this.enemies) {
-      if (e.hp <= 0 || worldDistance(center, e) > u.def.range * TILE_SIZE) continue
+      if (e.hp <= 0 || (!u.def.globalRange && worldDistance(center, e) > u.def.range * TILE_SIZE)) continue
       if (e.boss) return e
       if (!chosen || e.d > chosen.d) chosen = e
     }
@@ -612,6 +624,10 @@ export class Match {
         u.selfBuff = 6.0
         this.effect('vampire_awaken', slot(u.index), d.meta.color, .55, {size: 120, core: d.meta.core})
         return this.impact(u, e, true, 0.72)
+      } else if (d.id === 'garm_claw') {
+        u.selfBuff = 6.0
+        this.effect('vampire_awaken', slot(u.index), d.meta.color, .60, {size: 132, core: d.meta.core})
+        return this.impact(u, e, true, 1.0)
       } else if (d.id === 'blood_dress') {
         const marked = this.enemies.filter(a => a.hp > 0 && a.bloodMark > 0)
         if (marked.length) {
