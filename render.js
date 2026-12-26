@@ -93,7 +93,12 @@ export const UNIT_SCALE = {
   cloak_rifle: 0.81,
   // T6: 소녀 / 최소 (여성 평균보다 확실히 작게)
   gumiho_fire: 0.84,
-  jamiel_s: 0.74
+  jamiel_s: 0.74,
+  // Batch 7
+  maya_noble: 1.10,    // T4 여성 평균 (60.5px)
+  kairos_chrono: 1.04, // T2 남성 평균 (71.0px)
+  trie_cat: 0.81,      // T5 작은 남자아이 (54.5px)
+  freya_oracle: 1.19   // T3 장신 여성 (66.5px)
 }
 export function portrait(canvas, d) {
   const ctx = canvas.getContext('2d')
@@ -1083,6 +1088,83 @@ function fx(ctx, atlas, f) {
       ctx.restore()
       break
     }
+    // ==================== BATCH 7 HERO VFX ====================
+    case 'maya_slam': {
+      ctx.save()
+      const R = Math.max(96, (f.size || 150) * 0.78)
+      ctx.globalAlpha = 1 - p * 0.76
+      ring(ctx, {x, y: y + 10}, R * (0.25 + p * 0.75), '#b870ff', p * 5, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 10}, R * (0.18 + p * 0.52), '#ffe680', -p * 6, 10, PERSPECTIVE_Y)
+      crescentSlash(ctx, x, y - 10, (f.angle || 0) - 0.25, 134, p, '#b870ff', '#ffe680')
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * tau + p * 2.4
+        const r = 16 + p * R * 0.82
+        rect(ctx, x + Math.cos(a) * r - 4, y + 6 + Math.sin(a) * r * PERSPECTIVE_Y - 4, 8, 8, i % 2 ? '#ffe680' : '#b870ff')
+      }
+      ctx.restore()
+      break
+    }
+    case 'ult_kairos': {
+      ctx.save()
+      const R = Math.max(110, (f.size || 168) * 0.82)
+      ctx.globalAlpha = 1 - p * 0.74
+      ring(ctx, {x, y: y + 8}, R * (0.32 + p * 0.68), '#ffae38', p * 6, 7, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 8}, R * 0.64, '#7cf2ff', -p * 8, 9, PERSPECTIVE_Y)
+      // Rotating clock hands
+      for (const [len, spd, col] of [[R * 0.78, 8, '#ffae38'], [R * 0.54, 14, '#7cf2ff']]) {
+        const a = p * spd - Math.PI / 2
+        ctx.strokeStyle = col
+        ctx.lineWidth = 4
+        ctx.beginPath()
+        ctx.moveTo(round(x), round(y + 8))
+        ctx.lineTo(round(x + Math.cos(a) * len), round(y + 8 + Math.sin(a) * len * PERSPECTIVE_Y))
+        ctx.stroke()
+      }
+      crossSlash(ctx, x, y - 10, 88, p, '#ffae38', '#7cf2ff', 0.5)
+      ctx.restore()
+      break
+    }
+    case 'time_freeze': {
+      ctx.save()
+      const fade = 1 - p * 0.78
+      ctx.globalAlpha = 0.22 * fade
+      rect(ctx, 0, 0, 1280, 720, '#7cf2ff')
+      ctx.globalAlpha = fade
+      ring(ctx, {x, y: y + 10}, 42 + p * 320, '#7cf2ff', p * 3, 10, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 10}, 28 + p * 220, '#ffae38', -p * 4, 12, PERSPECTIVE_Y)
+      text(ctx, 'TIME STOP! +1s', x, y - 54 - p * 34, '#7cf2ff', 18)
+      ctx.restore()
+      break
+    }
+    case 'trie_meow': {
+      ctx.save()
+      const R = Math.max(96, f.size || 130)
+      ctx.globalAlpha = 1 - p * 0.76
+      ring(ctx, {x, y: y + 14}, R * (0.28 + p * 0.72), '#7effb2', p * 4, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 14}, R * (0.18 + p * 0.54), '#fff4b8', -p * 5, 10, PERSPECTIVE_Y)
+      text(ctx, '야옹!', x, y - 46 - p * 26, '#7effb2', 16)
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * tau + p * 2.5
+        const rx = x + Math.cos(a) * R * (0.25 + p * 0.6)
+        const ry = y + 8 + Math.sin(a) * R * (0.25 + p * 0.6) * PERSPECTIVE_Y - p * 14
+        rect(ctx, rx - 3, ry - 3, 6, 6, i % 2 ? '#fff4b8' : '#7effb2')
+      }
+      ctx.restore()
+      break
+    }
+    case 'ult_freya': {
+      ctx.save()
+      const fade = 1 - Math.max(0, (p - 0.15) / 0.85) * 0.78
+      const pw = Math.max(10, round((1 - p * 0.35) * 76))
+      ctx.globalAlpha = 0.45 * fade
+      rect(ctx, x - pw / 2, 40, pw, y - 22, '#ffd84d')
+      ctx.globalAlpha = 0.82 * fade
+      rect(ctx, x - pw * 0.25, 40, pw * 0.5, y - 22, '#8aff70')
+      ring(ctx, {x, y: y + 10}, 28 + p * 108, '#ffd84d', p * 4.5, 7, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 10}, 18 + p * 74, '#8aff70', -p * 6, 9, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
     case 'execute_mark':
       crossSlash(ctx, x, y - 18, 42, p, crimson, ivory, 0.78)
       text(ctx, 'EXECUTE!', x, y - 46 - p * 28, crimson, 15)
@@ -1271,7 +1353,9 @@ export function renderer(board, image, atlas) {
         whitewing_angel: '#ffe994',
         jamiel_s: '#b870ff',
         makina_drone: '#3be8ff',
-        suit_gunfu: '#7cf2ff'
+        suit_gunfu: '#7cf2ff',
+        trie_cat: '#7effb2',
+        freya_oracle: '#ffd84d'
       }[auraSourceSq.def.id] || '#7cf2ff'
       const rad = (AURA_RADIUS[auraSourceSq.def.id] || 1.55) * TILE_SIZE
       ctx.save()

@@ -413,6 +413,8 @@ kbd {
 #timer-box.urgent #timer { color: var(--gold); }
 #timer-box.boss #timer-tag,
 #timer-box.boss #timer { color: var(--crimson); }
+#timer-box.freeze #timer-tag,
+#timer-box.freeze #timer { color: var(--cyan); }
 .timer-track {
   position: relative;
   width: 100%;
@@ -429,6 +431,8 @@ kbd {
 }
 #timer-box.urgent #timer-fill { background: var(--gold); }
 #timer-box.boss #timer-fill { background: var(--crimson); }
+#timer-box.freeze #timer-fill { background: var(--cyan); }
+#timer-box.freeze .timer-track { border-color: var(--cyan); }
 
 .threat-bar {
   position: relative;

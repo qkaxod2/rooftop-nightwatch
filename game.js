@@ -74,7 +74,7 @@ function roleBadgesHtml(d, activeBonds = []) {
   if (d.heavyStun) out += '<span class="role-tag heavy">⚡강기절</span>'
   else if (d.isStunner) out += '<span class="role-tag stun">⚡기절</span>'
   if (d.isDebuffer) out += `<span class="role-tag debuff">${d.id === 'monk_whip' ? '▼둔화' : d.id === 'niya_maid' ? '▼방깎' : '▼디버프'}</span>`
-  if (d.isBuffer) out += `<span class="role-tag buff">${d.id === 'whitewing_angel' ? '▲딜·가속' : d.id === 'makina_drone' ? '▲사거리·전맵' : d.id === 'jamiel_s' ? '▲쿨감·MP' : '▲공속버프'}</span>`
+  if (d.isBuffer) out += `<span class="role-tag buff">${d.id === 'whitewing_angel' ? '▲딜·가속' : d.id === 'makina_drone' ? '▲사거리·전맵' : d.id === 'jamiel_s' ? '▲쿨감·MP' : d.id === 'trie_cat' ? '▲공·치명' : d.id === 'freya_oracle' ? '▲스킬·딜' : '▲공속버프'}</span>`
   if (d.stunImmune) out += '<span class="role-tag immune">🛡면역</span>'
   if (d.isHybrid) out += `<span class="role-tag hybrid">${d.globalRange ? '✦물마·전맵' : '✦물/마'}</span>`
   for (const b of activeBonds) out += `<span class="role-tag bond" title="${b.desc}">◆${b.name}</span>`
@@ -661,13 +661,15 @@ function refresh() {
     const totalSec = game.boss ? 45 : 24
     const leftSec = Math.max(0, game.boss ? game.bossTime : game.waveTime)
     const sec = Math.ceil(leftSec)
-    put('timer-tag', isFinal ? 'FINAL' : game.boss ? 'BOSS' : 'NEXT')
+    const isFrozen = (game.timeFreeze || 0) > 0
+    put('timer-tag', isFrozen ? 'FREEZE' : isFinal ? 'FINAL' : game.boss ? 'BOSS' : 'NEXT')
     put('timer', isFinal ? 'WAVE' : sec + 's')
     const pct = isFinal ? 100 : Math.min(100, (leftSec / totalSec) * 100)
     $('timer-fill').style.width = pct + '%'
+    timerBox.classList.toggle('freeze', isFrozen)
     timerBox.classList.toggle('boss', !!game.boss)
-    timerBox.classList.toggle('urgent', !game.boss && !isFinal && sec <= 5)
-    timerBox.classList.toggle('danger-pulse', !!game.boss && sec <= 10)
+    timerBox.classList.toggle('urgent', !game.boss && !isFinal && !isFrozen && sec <= 5)
+    timerBox.classList.toggle('danger-pulse', !!game.boss && !isFrozen && sec <= 10)
   }
   put($('speed').querySelector('b'), 'x' + speed)
   for (const [key, short] of Object.entries(tracks)) {
@@ -807,7 +809,7 @@ function drawBonds() {
 
   const hBond = document.createElement('div')
   hBond.className = 'bond-section-label'
-  hBond.textContent = '◆ 인연 시너지 (6) — 전장·보관함 통합 자동 발동 (일반 유닛은 x3 분대 유지 시 활성)'
+  hBond.textContent = `◆ 인연 시너지 (${BONDS.length}) — 전장·보관함 통합 자동 발동 (일반 유닛은 x3 분대 유지 시 활성)`
   box.append(hBond)
 
   const activeIds = new Set(screen === 'title' ? [] : game.activeBonds().map(b => b.id))
