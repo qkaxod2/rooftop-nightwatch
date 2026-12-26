@@ -73,10 +73,10 @@ function roleBadgesHtml(d, activeBonds = []) {
   if (d.isArmed) out += '<span class="role-tag armed">★무장</span>'
   if (d.heavyStun) out += '<span class="role-tag heavy">⚡강기절</span>'
   else if (d.isStunner) out += '<span class="role-tag stun">⚡기절</span>'
-  if (d.isDebuffer) out += `<span class="role-tag debuff">${d.id === 'monk_whip' ? '▼둔화' : '▼디버프'}</span>`
-  if (d.isBuffer) out += `<span class="role-tag buff">${d.id === 'whitewing_angel' ? '▲딜·가속' : '▲공속버프'}</span>`
+  if (d.isDebuffer) out += `<span class="role-tag debuff">${d.id === 'monk_whip' ? '▼둔화' : d.id === 'niya_maid' ? '▼방깎' : '▼디버프'}</span>`
+  if (d.isBuffer) out += `<span class="role-tag buff">${d.id === 'whitewing_angel' ? '▲딜·가속' : d.id === 'makina_drone' ? '▲사거리·전맵' : d.id === 'jamiel_s' ? '▲쿨감·MP' : '▲공속버프'}</span>`
   if (d.stunImmune) out += '<span class="role-tag immune">🛡면역</span>'
-  if (d.isHybrid) out += '<span class="role-tag hybrid">✦물마·전맵</span>'
+  if (d.isHybrid) out += `<span class="role-tag hybrid">${d.globalRange ? '✦물마·전맵' : '✦물/마'}</span>`
   for (const b of activeBonds) out += `<span class="role-tag bond" title="${b.desc}">◆${b.name}</span>`
   return out
 }
@@ -512,14 +512,21 @@ function updateUnitDock(craftable) {
     dock.style.setProperty('--tier', borders[d.rank])
     put('name', d.name)
     put('type', types[d.damageType])
-    put('reach', d.globalRange ? '전체 맵' : ranges[d.rangeType] + ' ' + d.range.toFixed(1))
   }
   if ($('role-tags').innerHTML !== roleHtml) $('role-tags').innerHTML = roleHtml
   put('tier', ranks[d.rank] + (u.stars ? ' ★' + u.stars : ''))
   put('stack-badge', n === 3 ? 'x3' : n > 1 ? 'x' + n : '')
-  const stats = game.stats(u)
-  put('atk', n === 1 ? stats.atk : stats.atk * n)
-  put('dps', stats.dps * n)
+  if (d.noAttack) {
+    put('reach', '오라 ' + d.range.toFixed(1))
+    put('atk', '-')
+    put('dps', '버퍼')
+  } else {
+    const effR = game.effectiveRange(u)
+    put('reach', d.globalRange ? '전체 맵' : ranges[d.rangeType] + ' ' + effR.toFixed(1) + (effR > d.range + 0.01 ? '+' : ''))
+    const stats = game.stats(u)
+    put('atk', n === 1 ? stats.atk : stats.atk * n)
+    put('dps', stats.dps * n)
+  }
   put($('sell').querySelector('b'), game.refund(u))
   $('sell').disabled = false
   holdBtn.disabled = !!sq.onBench
@@ -764,7 +771,7 @@ function drawBonds() {
   box.replaceChildren()
   const hArmed = document.createElement('div')
   hArmed.className = 'bond-section-label armed'
-  hArmed.textContent = '★ 무장 각성 합체 (3) — 파트너가 무기로 동화되어 최상위 1칸 무장 유닛으로 승급'
+  hArmed.textContent = `★ 무장 각성 합체 (${ARMED_FUSIONS.length}) — 파트너가 무기로 동화되어 최상위 1칸 무장 유닛으로 승급`
   box.append(hArmed)
 
   for (const f of ARMED_FUSIONS) {
@@ -843,7 +850,7 @@ function switchCodexTab(tab) {
   $('bonds-grid').hidden = !isBonds
   $('roster-grid').hidden = !isRoster
   put('codex-hint', isRecipes ? '전설별 지정 재료 · 각 1명 소모 (전장·보관함 통합)'
-    : isBonds ? '무장 합체 3종 & 전장 인연 시너지 6종'
+    : isBonds ? `무장 합체 ${ARMED_FUSIONS.length}종 & 전장 인연 시너지 ${BONDS.length}종`
     : `총 ${data.length}명의 영웅 명단 (무장→전설→일반)`)
   if (isRecipes) drawRecipes()
   else if (isBonds) drawBonds()

@@ -291,12 +291,15 @@ function hero(ctx, u, n, time = 0, byId = null) {
     echoSprite(ctx, byId[u.def.meta.echoId], u, u.x, u.y + 24, s * 0.94, time)
   }
   sprite(ctx, u, u.x, u.y + 24, s)
-  // Bespoke orbiting weapon motes for Armed Wilson (Kira blades) & Armed Rin (Zamiel mana shells)
-  if (u.def.id === 'armed_wilson' || u.def.id === 'armed_rin') {
+  // Bespoke orbiting weapon motes for Armed Wilson (Kira blades), Armed Rin (Zamiel mana shells) & Armed Seoyeon (JamielS cores)
+  if (u.def.id === 'armed_wilson' || u.def.id === 'armed_rin' || u.def.id === 'armed_seoyeon') {
     const isWil = u.def.id === 'armed_wilson'
-    const c1 = isWil ? '#d97aff' : '#ff9b39', c2 = isWil ? '#ffd452' : '#7cf2ff'
+    const isSeo = u.def.id === 'armed_seoyeon'
+    const c1 = isWil ? '#d97aff' : isSeo ? '#b870ff' : '#ff9b39'
+    const c2 = isWil ? '#ffd452' : isSeo ? '#7cf2ff' : '#7cf2ff'
+    const spd = isWil ? 4.4 : isSeo ? 3.6 : 3.2
     for (let k = 0; k < 3; k++) {
-      const a = time * (isWil ? 4.4 : 3.2) + k * (tau / 3)
+      const a = time * spd + k * (tau / 3)
       const ox = u.x + Math.cos(a) * 24 * ds
       const oy = u.y + 4 + Math.sin(a) * 11 * ds
       rect(ctx, ox - 3, oy - 3, 6, 6, ink)
@@ -863,6 +866,161 @@ function fx(ctx, atlas, f) {
       ctx.restore()
       break
     }
+    // ==================== BATCH 6 HERO VFX ====================
+    case 'dragon_slam': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.76
+      const h = round(210 * (1 - p * 0.35))
+      const pw = Math.max(6, round((1 - p * 0.5) * 34))
+      rect(ctx, x - pw / 2, y + 10 - h, pw, h, color)
+      rect(ctx, x - pw * 0.25, y + 10 - h, pw * 0.5, h, core)
+      crescentSlash(ctx, x, y - 6, (f.angle || 0) - 0.3, 128, p, color, core)
+      ring(ctx, {x, y: y + 12}, 22 + p * 92, color, p * 5, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 12}, 14 + p * 58, '#ffd452', -p * 6, 10, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'ult_makina': {
+      ctx.save()
+      const R = Math.max(96, (f.size || 150) * 0.78)
+      const fade = 1 - p * 0.72
+      ctx.globalAlpha = fade
+      // Orbital cyan targeting reticle + 3 descending drone beams
+      ring(ctx, {x, y: y + 8}, R * (0.35 + p * 0.65), color, p * 5, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 8}, R * 0.52, '#7cf2ff', -p * 7, 10, PERSPECTIVE_Y)
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * tau + p * 2.2
+        const bx = x + Math.cos(a) * R * 0.42
+        const by = y + 8 + Math.sin(a) * R * 0.42 * PERSPECTIVE_Y
+        const bw = Math.max(3, round((1 - p) * 16))
+        ctx.globalAlpha = 0.52 * fade
+        rect(ctx, bx - bw / 2, 40, bw, by - 40, color)
+        ctx.globalAlpha = 0.90 * fade
+        rect(ctx, bx - bw * 0.25, 40, Math.max(2, bw * 0.5), by - 40, core)
+        rect(ctx, bx - 7, by - 4, 14, 8, core)
+      }
+      ctx.restore()
+      break
+    }
+    case 'dual_judge': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.78
+      crossSlash(ctx, x, y - 10, 82, p, '#ff5277', '#ffffff', 0.78)
+      crossSlash(ctx, x, y - 10, 68, p, '#8cf2ff', '#ffffff', 0)
+      ring(ctx, {x, y: y + 8}, 18 + p * 68, '#ff5277', p * 5, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 8}, 14 + p * 52, '#8cf2ff', -p * 6, 9, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'ult_shun': {
+      ctx.save()
+      const R = Math.max(120, (f.size || 185) * 0.85)
+      const fade = 1 - Math.max(0, (p - 0.15) / 0.85) * 0.80
+      ctx.globalAlpha = 0.48 * fade
+      ctx.fillStyle = '#120624'
+      ctx.beginPath()
+      ctx.ellipse(round(x), round(y + 8), round(R * (0.45 + p * 0.55)), round(R * (0.45 + p * 0.55) * PERSPECTIVE_Y), 0, 0, tau)
+      ctx.fill()
+      ctx.globalAlpha = fade
+      ring(ctx, {x, y: y + 8}, R * (0.35 + p * 0.65), color, p * 4.5, 7, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 8}, R * 0.62, core, -p * 6, 9, PERSPECTIVE_Y)
+      // Surging Wraith Lord stamp + orbiting phantom silhouettes
+      stamp(ctx, atlas, 'necro_skull_large', x, y - 16 - p * 10, 114 + p * 24)
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * tau + p * 4.2
+        const wx = x + Math.cos(a) * R * (0.3 + p * 0.5)
+        const wy = y - 6 + Math.sin(a) * R * (0.3 + p * 0.5) * PERSPECTIVE_Y - Math.sin(p * Math.PI) * 14
+        stamp(ctx, atlas, 'necro_skull_orb', wx, wy, 36 + (i % 2) * 8)
+      }
+      for (let k = 0; k < 18; k++) {
+        const wx = x + Math.sin(k * 1.9 + p * 3.0) * (R * 0.88)
+        const wy = y + 12 - ((k * 17 + p * 220) % 180)
+        rect(ctx, wx - 3, wy - 3, 6, 7, k % 2 ? color : core)
+      }
+      ctx.restore()
+      break
+    }
+    case 'quickdraw_fan': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.80
+      for (let i = -2; i <= 2; i++) {
+        const ang = (f.angle || 0) + i * 0.22
+        ctx.save()
+        ctx.translate(round(f.ox ?? x), round(f.oy ?? y))
+        ctx.rotate(ang)
+        const len = 84 + p * 74, w = Math.max(2, round((1 - p) * 6))
+        rect(ctx, 18 + p * 16, -w / 2, len, w, i % 2 ? color : core)
+        ctx.restore()
+      }
+      crossSlash(ctx, x, y - 10, 62, p, color, core, 0.4)
+      ctx.restore()
+      break
+    }
+    case 'ult_seoyeon': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.80
+      const w = Math.max(4, round((1 - p) * 22))
+      ctx.strokeStyle = '#8e7aff'
+      ctx.lineWidth = w
+      ctx.beginPath()
+      ctx.moveTo(round(f.x), round(f.y - 12))
+      ctx.lineTo(round(f.tx), round(f.ty))
+      ctx.stroke()
+      ctx.strokeStyle = '#e8e4ff'
+      ctx.lineWidth = Math.max(2, round(w * 0.45))
+      ctx.beginPath()
+      ctx.moveTo(round(f.x), round(f.y - 12))
+      ctx.lineTo(round(f.tx), round(f.ty))
+      ctx.stroke()
+      ring(ctx, {x: f.tx, y: f.ty}, 22 + p * 72, '#8e7aff', p * 6, 8, PERSPECTIVE_Y)
+      rect(ctx, f.tx - 16, f.ty - 1, 32, 2, ivory)
+      rect(ctx, f.tx - 1, f.ty - 16, 2, 32, ivory)
+      ctx.restore()
+      break
+    }
+    case 'ult_armed_seoyeon': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.78
+      const w = Math.max(5, round((1 - p) * 32))
+      ctx.strokeStyle = '#b870ff'
+      ctx.lineWidth = w
+      ctx.beginPath()
+      ctx.moveTo(round(f.x), round(f.y - 12))
+      ctx.lineTo(round(f.tx), round(f.ty))
+      ctx.stroke()
+      ctx.strokeStyle = '#7cf2ff'
+      ctx.lineWidth = Math.max(3, round(w * 0.56))
+      ctx.beginPath()
+      ctx.moveTo(round(f.x), round(f.y - 12))
+      ctx.lineTo(round(f.tx), round(f.ty))
+      ctx.stroke()
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = Math.max(1, round(w * 0.24))
+      ctx.beginPath()
+      ctx.moveTo(round(f.x), round(f.y - 12))
+      ctx.lineTo(round(f.tx), round(f.ty))
+      ctx.stroke()
+      ring(ctx, {x: f.x, y: f.y + 8}, 18 + p * 54, '#ff3d7f', -p * 6, 8, PERSPECTIVE_Y)
+      ring(ctx, {x: f.tx, y: f.ty}, 28 + p * 96, '#b870ff', p * 7, 8, PERSPECTIVE_Y)
+      ring(ctx, {x: f.tx, y: f.ty}, 18 + p * 68, '#7cf2ff', -p * 8, 9, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'jamiel_pulse': {
+      ctx.save()
+      const R = Math.max(96, f.size || 130)
+      ctx.globalAlpha = 1 - p * 0.78
+      ring(ctx, {x, y: y + 16}, R * (0.28 + p * 0.72), '#b870ff', p * 4, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 16}, R * (0.18 + p * 0.54), '#7cf2ff', -p * 6, 10, PERSPECTIVE_Y)
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * tau + p * 3
+        const rx = x + Math.cos(a) * R * (0.25 + p * 0.65)
+        const ry = y + 12 + Math.sin(a) * R * (0.25 + p * 0.65) * PERSPECTIVE_Y - p * 18
+        rect(ctx, rx - 3, ry - 3, 6, 6, i % 2 ? '#7cf2ff' : '#ffffff')
+      }
+      ctx.restore()
+      break
+    }
     case 'execute_mark':
       crossSlash(ctx, x, y - 18, 42, p, crimson, ivory, 0.78)
       text(ctx, 'EXECUTE!', x, y - 46 - p * 28, crimson, 15)
@@ -1015,12 +1173,14 @@ export function renderer(board, image, atlas) {
     const selField = selFieldList.length === 1 ? selFieldList[0] : null
     const lead = selField?.members[0] || null
 
-    if (selField) {
+    if (selField && !selField.def.noAttack) {
       if (selField.def.globalRange) {
         squadFootRing(ctx, selField, 32, '#ff4d6d', 3, 0.9)
         text(ctx, 'ALL MAP', selField.x, selField.y - 48, '#ff6b8a', 11)
       } else {
-        ring(ctx, {x: selField.x, y: selField.y + 16}, selField.def.range * TILE_SIZE, 'rgba(124, 242, 255, 0.68)', game.time * 1.4, 18, PERSPECTIVE_Y)
+        const effR = game.effectiveRange(lead)
+        const buffedR = effR > selField.def.range + 0.01
+        ring(ctx, {x: selField.x, y: selField.y + 16}, effR * TILE_SIZE, buffedR ? 'rgba(88, 245, 255, 0.85)' : 'rgba(124, 242, 255, 0.68)', game.time * 1.4, 18, PERSPECTIVE_Y)
       }
     }
     for (const s of selFieldList) {
@@ -1045,19 +1205,24 @@ export function renderer(board, image, atlas) {
     const auraSourceSq = (dragSq?.def.isBuffer && dragPos) ? { ...dragPos, def: dragSq.def }
       : (selField?.def.isBuffer ? selField : null)
     if (auraSourceSq) {
-      const isGab = auraSourceSq.def.id === 'whitewing_angel'
+      const auraCol = {
+        whitewing_angel: '#ffe994',
+        jamiel_s: '#b870ff',
+        makina_drone: '#3be8ff',
+        suit_gunfu: '#7cf2ff'
+      }[auraSourceSq.def.id] || '#7cf2ff'
       const rad = (AURA_RADIUS[auraSourceSq.def.id] || 1.55) * TILE_SIZE
       ctx.save()
       ctx.globalAlpha = 0.14
-      ctx.fillStyle = isGab ? '#ffe994' : '#7cf2ff'
+      ctx.fillStyle = auraCol
       ctx.beginPath()
       ctx.ellipse(round(auraSourceSq.x), round(auraSourceSq.y + 16), round(rad), round(rad * PERSPECTIVE_Y), 0, 0, tau)
       ctx.fill()
       ctx.restore()
-      ring(ctx, {x: auraSourceSq.x, y: auraSourceSq.y + 16}, rad, isGab ? '#ffe994' : '#7cf2ff', game.time * 1.8, 14, PERSPECTIVE_Y)
+      ring(ctx, {x: auraSourceSq.x, y: auraSourceSq.y + 16}, rad, auraCol, game.time * 1.8, 14, PERSPECTIVE_Y)
     }
 
-    if (dragSq && dragPos) {
+    if (dragSq && dragPos && !dragSq.def.noAttack) {
       if (dragSq.def.globalRange) {
         squadFootRing(ctx, dragPos, 32, '#ff4d6d', 3, 0.9)
         text(ctx, 'ALL MAP', dragPos.x, dragPos.y - 48, '#ff6b8a', 11)
@@ -1198,6 +1363,23 @@ export function renderer(board, image, atlas) {
         ctx.lineTo(round(s.x), round(s.y))
         ctx.stroke()
         ctx.strokeStyle = cyan
+        ctx.lineWidth = beam ? 3 : 2
+        ctx.beginPath()
+        ctx.moveTo(round(s.x - Math.cos(s.angle) * len), round(s.y - Math.sin(s.angle) * len))
+        ctx.lineTo(round(s.x), round(s.y))
+        ctx.stroke()
+        ctx.restore()
+      } else if (s.u?.def.id === 'armed_seoyeon' || s.u?.def.id === 'seoyeon_sniper') {
+        const isArmedS = s.u.def.id === 'armed_seoyeon'
+        const len = beam ? (isArmedS ? 84 : 66) : 34
+        ctx.save()
+        ctx.strokeStyle = isArmedS ? '#b870ff' : '#8e7aff'
+        ctx.lineWidth = beam ? (isArmedS ? 8 : 5) : 4
+        ctx.beginPath()
+        ctx.moveTo(round(s.x - Math.cos(s.angle) * len), round(s.y - Math.sin(s.angle) * len))
+        ctx.lineTo(round(s.x), round(s.y))
+        ctx.stroke()
+        ctx.strokeStyle = isArmedS ? cyan : '#e8e4ff'
         ctx.lineWidth = beam ? 3 : 2
         ctx.beginPath()
         ctx.moveTo(round(s.x - Math.cos(s.angle) * len), round(s.y - Math.sin(s.angle) * len))

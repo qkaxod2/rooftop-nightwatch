@@ -1,6 +1,6 @@
 import { TILE_SIZE, PERSPECTIVE_Y, clampToDeck, memberOffset, roamSpawnPos, path, distance, worldDistance } from './arena.js'
 
-export const AURA_RADIUS = { suit_gunfu: 1.55, whitewing_angel: 1.95 }
+export const AURA_RADIUS = { suit_gunfu: 1.55, whitewing_angel: 1.95, makina_drone: 2.20, jamiel_s: 2.05 }
 export const ROAM_SPEED = { melee: 225, mid: 195, ranged: 165 }
 export const FINAL_WAVE = 60
 
@@ -16,7 +16,8 @@ export function bossTickets(wave) {
 export const ARMED_FUSIONS = [
   { id: 'armed_soratetsu', parts: [['katana_master', 3], ['hakama_iaido', 1]], gold: 0, gems: 0, inheritFrom: 'hakama_iaido', title: '신기합일' },
   { id: 'armed_rin', parts: [['sniper_elite', 3], ['cloak_rifle', 3]], gold: 180, gems: 6, inheritFrom: '', title: '마탄 자미엘 동화' },
-  { id: 'armed_wilson', parts: [['blonde_kunai', 3], ['kunoichi', 3]], gold: 240, gems: 8, inheritFrom: '', title: '천영 키라 동화' }
+  { id: 'armed_wilson', parts: [['blonde_kunai', 3], ['kunoichi', 3]], gold: 240, gems: 8, inheritFrom: '', title: '천영 키라 동화' },
+  { id: 'armed_seoyeon', parts: [['seoyeon_sniper', 1], ['jamiel_s', 1]], gold: 0, gems: 0, inheritFrom: 'seoyeon_sniper', title: '마탄격발-자미엘' }
 ]
 export const BONDS = [
   { id: 'vampire_friends', name: '진조의 벗', relation: '진조 친구', members: [['furcoat_boss', 1], ['redcoat_chain', 1]],
@@ -41,7 +42,10 @@ export const RECIPES = [
   ['blackwing_angel', 'batwing_demon',  'dopo_club',      'suit_gunfu'],    // 영웅2·일반1 (검은날개·저승사자·정장수트)
   ['whitewing_angel', 'spiral_brawler', 'scar_fighter',   'suit_gunfu'],    // 희귀2·일반1 (하늘·빛·오라버퍼)
   ['hakama_iaido',    'hairpin_needle', 'spear_veteran',  'blonde_sword'],  // 희귀2·일반1 (일본풍·무인·검술)
-  ['garm_claw',       'furcoat_boss',   'blood_dress',    'dagger_rider']   // 영웅2·일반1 (물리혈광·마법혈흔·사냥꾼)
+  ['garm_claw',       'furcoat_boss',   'blood_dress',    'dagger_rider'],  // 영웅2·일반1 (물리혈광·마법혈흔·사냥꾼)
+  ['makina_drone',    'elysia_draw',    'poncho_recon',   'suit_gunfu'],    // 영웅1·희귀1·일반1 (드론·퀵드로우·전술)
+  ['shun_wraith',     'dopo_club',      'spiral_brawler', 'niya_maid'],     // 영웅1·희귀2 (망령군주·강기절·방깎)
+  ['seoyeon_sniper',  'samuel_hybrid',  'ryang_glaive',   'pistol_girl']    // 영웅2·일반1 (보스저격·단죄·청룡)
 ].map(([id, ...ingredients]) => ({id, ingredients}))
 
 // Skill text and the atlas keys for normal attacks and powered attacks.
@@ -80,9 +84,18 @@ const abilities = {
   garm_claw: ['물리·마법 강화 동시 적용 & 맵 전체 평타. 스킬 시 6초 광폭 자버프.', 'crimson_slash'],
   armed_soratetsu: ['치명 45%. 스킬 3연 발도 확정 치명 · 보스 2.4배 · 강기절.', 'cyan_slash'],
   armed_rin: ['평타 마탄 폭발. 스킬 직선 전열 관통 + 적중마다 연쇄 폭발.', 'sniper_bullet', 'sniper_pierce_beam'],
-  armed_wilson: ['평타 비표 2회 도탄. 스킬 5연 도탄 비표 폭풍 + 일제 기절.', 'spinning_kunai_alt']
+  armed_wilson: ['평타 비표 2회 도탄. 스킬 5연 도탄 비표 폭풍 + 일제 기절.', 'spinning_kunai_alt'],
+  niya_maid: ['평타 방깎 +12% · 스킬 가사정리 광역 방깎 +30% 및 기절.', 'crimson_slash'],
+  ryang_glaive: ['청룡 언월도 강기절 · 스킬 보스 피해 1.75배 및 광역 강기절.', 'cyan_slash'],
+  makina_drone: ['맵 전체 물리 폭발 & 주변 아군 사거리 +0.55(+0.45) 오라 · 3연 드론 폭격.', 'sniper_bullet'],
+  samuel_hybrid: ['물리·마법 강화 동시 적용. 스킬 3연속 단죄 복합 폭격.', 'sniper_bullet'],
+  shun_wraith: ['망령군주 소환 · 평타 광역 약화 · 스킬 광역 강기절 및 대형 디버프.', 'necro_skull_orb', 'necro_skull_large'],
+  elysia_draw: ['평타 2연발 멀티 퀵드로우 · 스킬 6연속 고치명 난사.', 'sniper_bullet'],
+  seoyeon_sniper: ['보스 우선 마법 저격(평타 1.25배) · 스킬 직선 관통 & 보스 1.95배.', 'sniper_bullet', 'sniper_pierce_beam'],
+  armed_seoyeon: ['보스 저격(1.35배) · 스킬 전열 관통 2.35배 + 방깎·둔화.', 'sniper_bullet', 'sniper_pierce_beam'],
+  jamiel_s: ['공격 없음 · 주변 아군 상시 MP 충전·쿨감 오라 · 스킬 마탄공급(+18 MP).', 'sniper_bullet']
 }
-const volleys = {pistol_girl:3, poncho_recon:4, kunoichi:5, hairpin_needle:5, gumiho_fire:3, suit_gunfu:2, armed_wilson:5}
+const volleys = {pistol_girl:3, poncho_recon:4, kunoichi:5, hairpin_needle:5, gumiho_fire:3, suit_gunfu:2, armed_wilson:5, makina_drone:3, samuel_hybrid:3, elysia_draw:6}
 
 // Distinct per-character VFX identity (color, core highlight, signature shape, title)
 const SKILL_META = {
@@ -120,7 +133,16 @@ const SKILL_META = {
   garm_claw:       { style: 'ult_garm',      color: '#ff1e42', core: '#ffd0da', title: '혈광 폭주' },
   armed_soratetsu: { style: 'ult_armed_sora',   color: '#42f5ff', core: '#fff0fb', title: '淸天' },
   armed_rin:       { style: 'ult_armed_rin',    color: '#ff9b39', core: '#7cf2ff', title: '종언마탄 · 자미엘', echoId: 'cloak_rifle' },
-  armed_wilson:    { style: 'ult_armed_wilson', color: '#d97aff', core: '#fff4d8', title: '천영비도 · 키라', echoId: 'kunoichi' }
+  armed_wilson:    { style: 'ult_armed_wilson', color: '#d97aff', core: '#fff4d8', title: '천영비도 · 키라', echoId: 'kunoichi' },
+  niya_maid:       { style: 'x_slash',           color: '#ff6b9d', core: '#fff0f6', title: '가사정리' },
+  ryang_glaive:    { style: 'dragon_slam',       color: '#4de8ff', core: '#ffffff', title: '천룡추락' },
+  makina_drone:    { style: 'ult_makina',        color: '#3be8ff', core: '#e8ffff', title: '전술드론 전개' },
+  samuel_hybrid:   { style: 'dual_judge',        color: '#ff5277', core: '#8cf2ff', title: '죄를 세어라' },
+  shun_wraith:     { style: 'ult_shun',          color: '#a35cff', core: '#5effc2', title: '망령질주' },
+  elysia_draw:     { style: 'quickdraw_fan',     color: '#ffe26a', core: '#ffffff', title: 'DRAW.' },
+  seoyeon_sniper:  { style: 'ult_seoyeon',       color: '#8e7aff', core: '#e8e4ff', title: '영혼포착' },
+  armed_seoyeon:   { style: 'ult_armed_seoyeon', color: '#b870ff', core: '#7cf2ff', title: '마탄격발-자미엘', echoId: 'jamiel_s' },
+  jamiel_s:        { style: 'jamiel_pulse',      color: '#b870ff', core: '#7cf2ff', title: '마탄공급' }
 }
 const pick = list => list[Math.floor(Math.random() * list.length)]
 const sumKills = list => list.reduce((n, u) => n + u.kills, 0)
@@ -133,24 +155,30 @@ export function prepare(data) {
     const range = {sniper_elite:4.20, spear_veteran:2.55, gumiho_fire:3.55,
       whitewing_angel:3.30, cyansword_hero:1.90, wolf_rubysword:2.55, hakama_iaido:2.55,
       blood_dress:2.60, spiral_brawler:2.25, furcoat_boss:1.75, scar_fighter:1.75,
-      garm_claw:12.0, armed_soratetsu:2.75, armed_rin:4.60, armed_wilson:2.75}[d.id]
+      garm_claw:12.0, armed_soratetsu:2.75, armed_rin:4.60, armed_wilson:2.75,
+      niya_maid:1.75, ryang_glaive:2.45, makina_drone:12.0, samuel_hybrid:2.35,
+      shun_wraith:2.70, elysia_draw:3.40, seoyeon_sniper:4.20, armed_seoyeon:4.80,
+      jamiel_s:2.05}[d.id]
       || {melee:1.65, mid:2.35, ranged:3.25}[d.rangeType]
     const [description, attack, skill = attack] = abilities[d.id]
-    const base = d.id === 'garm_claw'
+    const base = d.id === 'jamiel_s'
+      ? 0
+      : (d.id === 'garm_claw' || d.id === 'makina_drone')
       ? Math.round(27 * 13.5 * delay)
       : Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
     const meta = SKILL_META[d.id] || { style: 'iaido_line', color: '#7cf2ff', core: '#ffffff', title: '스킬' }
-    const heavyStun = d.id === 'oni_brawler' || d.id === 'dopo_club' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu'
-    const isStunner = (d.rangeType === 'melee' && d.id !== 'furcoat_boss') || d.id === 'redcoat_chain' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu' || d.id === 'armed_wilson'
-    const isDebuffer = (d.damageType === 'debuffer' && d.id !== 'suit_gunfu' && d.id !== 'whitewing_angel') || d.id === 'monk_whip' || d.id === 'blood_dress'
-    const isBuffer = d.id === 'suit_gunfu' || d.id === 'whitewing_angel'
+    const heavyStun = d.id === 'oni_brawler' || d.id === 'dopo_club' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu' || d.id === 'ryang_glaive' || d.id === 'shun_wraith'
+    const isStunner = (d.rangeType === 'melee' && d.id !== 'furcoat_boss') || d.id === 'redcoat_chain' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu' || d.id === 'armed_wilson' || d.id === 'ryang_glaive' || d.id === 'shun_wraith'
+    const isBuffer = ['suit_gunfu', 'whitewing_angel', 'makina_drone', 'jamiel_s'].includes(d.id)
+    const isDebuffer = (d.damageType === 'debuffer' && !isBuffer) || ['monk_whip', 'blood_dress', 'niya_maid', 'shun_wraith', 'armed_seoyeon'].includes(d.id)
     const stunImmune = d.id === 'furcoat_boss'
-    const globalRange = d.id === 'garm_claw'
+    const globalRange = d.id === 'garm_claw' || d.id === 'makina_drone'
+    const noAttack = d.id === 'jamiel_s'
     const isHybrid = d.damageType === 'hybrid'
     const isArmed = rank === 4
     const baseMp = d.rangeType === 'melee' ? 21 : d.rangeType === 'mid' ? 19 : 18
     const mpBonus = d.id === 'necro_scythe' ? 2 : 0
-    return {...d, rank, range, delay, base, mpGain:baseMp + (i * 3 % 7) + mpBonus, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, isHybrid, isArmed}
+    return {...d, rank, range, delay, base, mpGain:baseMp + (i * 3 % 7) + mpBonus, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, noAttack, isHybrid, isArmed}
   })
 }
 
@@ -621,7 +649,8 @@ export class Match {
     if (targetFieldUid) {
       const dst = this.squads.find(q => q.uid === targetFieldUid)
       if (dst) {
-        if (s.def.id === 'hakama_iaido' && dst.def.id === 'armed_soratetsu') {
+        if ((s.def.id === 'hakama_iaido' && dst.def.id === 'armed_soratetsu')
+          || (s.def.id === 'seoyeon_sniper' && dst.def.id === 'armed_seoyeon')) {
           return this.awaken(dst.members[0], s.members[0])
         }
         if (dst.def.id === s.def.id) {
@@ -687,7 +716,8 @@ export class Match {
     if (targetFieldUid && targetFieldUid !== uid) {
       const dst = this.squads.find(q => q.uid === targetFieldUid)
       if (dst) {
-        if (s.def.id === 'hakama_iaido' && dst.def.id === 'armed_soratetsu') {
+        if ((s.def.id === 'hakama_iaido' && dst.def.id === 'armed_soratetsu')
+          || (s.def.id === 'seoyeon_sniper' && dst.def.id === 'armed_seoyeon')) {
           return this.awaken(dst.members[0], s.members[0])
         }
         if (s.def.id === dst.def.id) {
@@ -734,8 +764,8 @@ export class Match {
   }
 
   buffsAt(squad) {
-    if (!squad || squad.onBench) return { atkMult: 1, spdAdd: 0, mpMult: 1 }
-    let waldoSpd = 0, gabAtk = 0, gabMp = 0
+    if (!squad || squad.onBench) return { atkMult: 1, spdAdd: 0, mpMult: 1, rangeAdd: 0, mpRegen: 0 }
+    let waldoSpd = 0, gabAtk = 0, gabMp = 0, makRange = 0, jamMpRegen = 0, jamSpd = 0, jamMp = 0
     for (const bs of this.squads) {
       if (bs === squad || !bs.members.length) continue
       const lead = bs.members[0]
@@ -749,9 +779,25 @@ export class Match {
         const mp = 0.35 + 0.10 * lead.stars
         if (atk > gabAtk) gabAtk = atk
         if (mp > gabMp) gabMp = mp
+      } else if (lead.def.id === 'makina_drone') {
+        const rng = 0.55 + 0.15 * lead.stars + (lead.auraBoost > 0 ? 0.45 : 0)
+        if (rng > makRange) makRange = rng
+      } else if (lead.def.id === 'jamiel_s') {
+        const stackMult = [0, 1.0, 1.35, 1.75][bs.members.length]
+        const jRegen = (3.6 * stackMult + 0.35 * this.levels.debuffer) * (lead.auraBoost > 0 ? 1.5 : 1)
+        const jSpd = [0, 0.08, 0.13, 0.18][bs.members.length] + (lead.auraBoost > 0 ? 0.10 : 0)
+        const jMp = [0, 0.18, 0.28, 0.38][bs.members.length]
+        if (jRegen > jamMpRegen) jamMpRegen = jRegen
+        if (jSpd > jamSpd) jamSpd = jSpd
+        if (jMp > jamMp) jamMp = jMp
       }
     }
-    return { atkMult: 1 + gabAtk, spdAdd: waldoSpd, mpMult: 1 + gabMp }
+    return { atkMult: 1 + gabAtk, spdAdd: waldoSpd + jamSpd, mpMult: 1 + gabMp + jamMp, rangeAdd: makRange, mpRegen: jamMpRegen }
+  }
+  effectiveRange(u) {
+    if (!u || u.def.globalRange) return u?.def.range || 0
+    const add = (u.squad && !u.squad.onBench) ? this.buffsAt(u.squad).rangeAdd : 0
+    return u.def.range + add
   }
 
   refund(u) { return [10,22,48,105,210][u.def.rank] + u.stars * 60 }
@@ -901,7 +947,8 @@ export class Match {
 
   partner(hero) {
     return this.allUnits().find(u => u !== hero && (u.def.id === hero.def.id
-      || (hero.def.id === 'armed_soratetsu' && u.def.id === 'hakama_iaido')))
+      || (hero.def.id === 'armed_soratetsu' && u.def.id === 'hakama_iaido')
+      || (hero.def.id === 'armed_seoyeon' && u.def.id === 'seoyeon_sniper')))
   }
 
   awaken(hero, donor) {
@@ -1218,12 +1265,14 @@ export class Match {
   impact(u, target, skill, scale = 1) {
     const d = u.def, id = d.id
     const melee = d.rangeType === 'melee'
-    const heavy = id === 'oni_brawler' || id === 'dopo_club' || id === 'spiral_brawler' || id === 'armed_soratetsu'
-    const pierce = ['sniper_elite', 'spear_veteran', 'hairpin_needle', 'scar_fighter', 'armed_rin'].includes(id)
-    const extraSplash = skill && id === 'necro_scythe' ? 0.35 : 0
+    const heavy = id === 'oni_brawler' || id === 'dopo_club' || id === 'spiral_brawler' || id === 'armed_soratetsu' || id === 'ryang_glaive' || id === 'shun_wraith'
+    const pierce = ['sniper_elite', 'spear_veteran', 'hairpin_needle', 'scar_fighter', 'armed_rin', 'seoyeon_sniper', 'armed_seoyeon'].includes(id)
+    const extraSplash = skill && id === 'necro_scythe' ? 0.35 : skill && id === 'makina_drone' ? 0.45 : skill && id === 'shun_wraith' ? 0.40 : 0
     const starAoEMult = skill ? 1 + .15 * u.stars : 1
     const magBasicSplash = id === 'necro_scythe' ? .78 : id === 'blackwing_angel' ? .80
-      : ['gumiho_fire', 'rapier_flame', 'spiral_brawler'].includes(id) ? .65 : 0
+      : ['shun_wraith', 'makina_drone', 'armed_seoyeon'].includes(id) ? .75
+      : ['gumiho_fire', 'rapier_flame', 'spiral_brawler'].includes(id) ? .65
+      : ['seoyeon_sniper', 'samuel_hybrid'].includes(id) ? .55 : 0
     let radius = (skill ? (1.12 + Math.min(3.5, d.rank) * .31 + extraSplash) * starAoEMult
       : melee ? .92 : magBasicSplash ? magBasicSplash : id === 'armed_rin' ? .85 : id === 'garm_claw' && u.selfBuff > 0 ? .85 : pierce ? .45 : 0) * TILE_SIZE
     if (skill && id === 'hakama_iaido') radius *= 0.52
@@ -1243,17 +1292,21 @@ export class Match {
       this.effect('nova', target, meta.color, d.rank >= 3 ? .62 : .42, {size:radius})
       if (meta.style === 'rail_beam') {
         this.effect('rail_beam', u, meta.color, .34, {tx:target.x, ty:target.y - 12, core:meta.core, angle})
-      } else if (meta.style === 'ult_armed_rin') {
-        this.effect('ult_armed_rin', u, meta.color, .55, {tx:target.x, ty:target.y - 12, core:meta.core, angle})
+      } else if (meta.style === 'ult_armed_rin' || meta.style === 'ult_seoyeon' || meta.style === 'ult_armed_seoyeon') {
+        const beamDur = meta.style === 'ult_armed_seoyeon' ? .60 : meta.style === 'ult_seoyeon' ? .52 : .55
+        this.effect(meta.style, u, meta.color, beamDur, {tx:target.x, ty:target.y - 12, core:meta.core, angle})
       } else {
-        const dur = meta.style === 'ult_necro' ? .95 : d.rank >= 3 ? .85 : .42
+        const dur = meta.style === 'ult_necro' || meta.style === 'ult_shun' ? .95 : d.rank >= 3 ? .85 : .42
         this.effect(meta.style, target, meta.color, dur, {angle, size:radius, core:meta.core, ox:u.x, oy:u.y - 14})
       }
     }
     const dx = target.x - u.x, dy = (target.y - u.y) / PERSPECTIVE_Y
     const length = Math.hypot(dx, dy) || 1
-    const pierceRange = id === 'scar_fighter' ? 2.55 : id === 'armed_rin' ? d.range + 1.2 : d.range + 0.8
-    const pierceWidth = id === 'armed_rin' ? 48 : id === 'scar_fighter' ? 42 : 38
+    const effR = this.effectiveRange(u)
+    const pierceRange = id === 'scar_fighter' ? 2.55 : id === 'armed_seoyeon' ? effR + 1.5
+      : id === 'armed_rin' || id === 'seoyeon_sniper' ? effR + 1.2 : effR + 0.8
+    const pierceWidth = id === 'armed_seoyeon' ? 52 : id === 'armed_rin' ? 48
+      : id === 'seoyeon_sniper' ? 44 : id === 'scar_fighter' ? 42 : 38
     const vampBond = id === 'furcoat_boss' && this.hasBond('vampire_friends')
     const eleOnBench = vampBond && !this.squads.some(q => q.def.id === 'redcoat_chain') && this.bench.some(q => q?.def.id === 'redcoat_chain')
     const pactBond = id === 'wolf_rubysword' && this.hasBond('blood_thorn_pact')
@@ -1279,6 +1332,9 @@ export class Match {
       if (skill && id === 'armed_rin' && inLine) {
         this.effect('muzzle_blast', e, '#ff9b39', .38, {core: '#7cf2ff'})
       }
+      if (skill && id === 'armed_seoyeon' && inLine) {
+        this.effect('muzzle_blast', e, '#b870ff', .38, {core: '#7cf2ff'})
+      }
       if (d.damageType === 'debuffer' && !d.isBuffer) {
         const mult = (1 + .1 * this.levels.debuffer) * (skill ? 2 : 1) * (id === 'pink_flower' ? 1.25 : 1)
         const slowCap = id === 'pink_flower' ? .75 : .72
@@ -1286,6 +1342,37 @@ export class Match {
         e.slow = Math.min(slowCap, e.slow + .13 * mult)
         e.vuln = Math.min(vulnCap, e.vuln + .18 * mult)
         e.curse = 4
+      }
+      if (id === 'niya_maid') {
+        if (skill) {
+          e.vuln = Math.min(1.15, e.vuln + .30 * (1 + .10 * this.levels.debuffer))
+          e.curse = Math.max(e.curse, 5)
+        } else {
+          e.vuln = Math.min(.85, e.vuln + .12 * (1 + .08 * this.levels.debuffer))
+          e.curse = Math.max(e.curse, 4)
+        }
+      }
+      if (id === 'shun_wraith') {
+        if (skill) {
+          e.slow = Math.min(.75, e.slow + .30)
+          e.vuln = Math.min(1.55, e.vuln + .32)
+          e.curse = Math.max(e.curse, 5)
+        } else {
+          e.slow = Math.min(.60, e.slow + .10)
+          e.vuln = Math.min(1.10, e.vuln + .10)
+          e.curse = Math.max(e.curse, 3.5)
+        }
+      }
+      if (id === 'armed_seoyeon') {
+        if (skill) {
+          e.slow = Math.max(e.slow, .55)
+          e.vuln = Math.min(1.65, e.vuln + .35)
+          e.curse = Math.max(e.curse, 5)
+        } else {
+          e.slow = Math.min(.55, e.slow + .12)
+          e.vuln = Math.min(1.20, e.vuln + .12)
+          e.curse = Math.max(e.curse, 4)
+        }
       }
       if (skill && id === 'monk_whip') {
         e.slow = Math.max(e.slow, .45)
@@ -1301,9 +1388,10 @@ export class Match {
         e.stun = Math.max(e.stun, .35 * (e.boss ? .42 : 1))
         animate(e, 'stun')
       }
-      if ((heavy && (skill || (id !== 'spiral_brawler' && id !== 'armed_soratetsu' && Math.random() < .19)))
+      if ((heavy && (skill || (id !== 'spiral_brawler' && id !== 'armed_soratetsu' && id !== 'shun_wraith' && Math.random() < .19)))
         || (skill && ((melee && id !== 'furcoat_boss') || id === 'redcoat_chain' || id === 'armed_wilson'))) {
-        const dur = id === 'spiral_brawler' ? 1.20 : id === 'armed_soratetsu' ? 1.05 : heavy ? 1.45
+        const dur = id === 'ryang_glaive' || id === 'shun_wraith' ? 1.35
+          : id === 'spiral_brawler' ? 1.20 : id === 'armed_soratetsu' ? 1.05 : heavy ? 1.45
           : id === 'armed_wilson' ? .85 : id === 'scar_fighter' ? .70 : .66
         e.stun = Math.max(e.stun, dur * (e.boss ? .42 : 1))
         animate(e, 'stun')
@@ -1322,14 +1410,23 @@ export class Match {
         ? Math.min(0.16, 0.008 * this.levels.magic) : 0
       const baseCrit = id === 'armed_soratetsu' ? (skill ? 1.0 : .45)
         : id === 'hakama_iaido' ? (skill ? 1.0 : .38)
+        : id === 'armed_seoyeon' ? (skill ? .38 : .28)
         : id === 'garm_claw' ? (u.selfBuff > 0 ? .37 : .15)
-        : id === 'katana_master' ? .34 : id === 'armed_rin' ? .28 : id === 'armed_wilson' ? .26 : id === 'sniper_elite' ? .20
+        : id === 'katana_master' ? .34
+        : id === 'elysia_draw' || id === 'seoyeon_sniper' ? (skill ? .30 : .22)
+        : id === 'armed_rin' ? .28 : id === 'armed_wilson' ? .26 : id === 'ryang_glaive' ? .24 : id === 'sniper_elite' ? .20
         : (u.selfBuff > 0 ? .32 : .12)
       const critChance = Math.min(1.0, baseCrit + lineageCrit + physCritBonus + magSkillCritBonus)
       const crit = Math.random() < critChance
       const necroCenter = (skill && id === 'necro_scythe' && e === target) ? 1.28 : 1.0
-      const bossMult = (skill && id === 'armed_soratetsu' && e.boss) ? 2.4
-        : (skill && id === 'hakama_iaido' && e.boss) ? 2.0 : 1.0
+      const bossMult = e.boss ? (
+        id === 'armed_soratetsu' && skill ? 2.4
+        : id === 'armed_seoyeon' ? (skill ? 2.35 : 1.35)
+        : id === 'hakama_iaido' && skill ? 2.0
+        : id === 'seoyeon_sniper' ? (skill ? 1.95 : 1.25)
+        : id === 'ryang_glaive' && skill ? 1.75
+        : 1.0
+      ) : 1.0
       const vampMult = vampBond ? ((e.vuln > 0 || e.stun > 0) ? 1.35 : (eleOnBench ? 1.20 : 1.0)) : 1.0
       const hitDmg = power * (e === target || skill ? 1 : .62) * execute * bossMult * vampMult * necroCenter
       this.damage(u, e, hitDmg, crit, heavy || skill, skill)
@@ -1345,18 +1442,43 @@ export class Match {
   find(u) {
     let chosen = null
     const center = u.squad || u
+    const maxD = u.def.globalRange ? Infinity : this.effectiveRange(u) * TILE_SIZE
     for (const e of this.enemies) {
-      if (e.hp <= 0 || (!u.def.globalRange && worldDistance(center, e) > u.def.range * TILE_SIZE)) continue
+      if (e.hp <= 0 || worldDistance(center, e) > maxD) continue
       if (e.boss) return e
       if (!chosen || e.d > chosen.d) chosen = e
     }
     return chosen
   }
   release(u, skill) {
+    const sq = u.squad
+    if (u.def.noAttack) {
+      if (!skill) return
+      const d = u.def
+      u.mp = 0
+      u.flash = .06
+      u.auraBoost = 3.5
+      this.effect('cast_sigil', {x:sq.x, y:sq.y}, d.meta.color, .48, {
+        style: d.meta.style,
+        rank: d.rank,
+        label: d.meta.title
+      })
+      const rad = AURA_RADIUS.jamiel_s * TILE_SIZE
+      this.effect('jamiel_pulse', {x:sq.x, y:sq.y}, d.meta.color, .65, {size: rad, core: d.meta.core})
+      const bonusMp = Math.min(28, 18 + this.levels.debuffer)
+      for (const asq of this.squads) {
+        if (asq === sq || worldDistance(sq, asq) > rad) continue
+        for (const ally of asq.members) {
+          if (!ally.def.noAttack && !(ally.selfBuff > 0)) {
+            ally.mp = Math.min(100, ally.mp + bonusMp)
+          }
+        }
+      }
+      return
+    }
     const e = u.target?.hp > 0 ? u.target : this.find(u)
     if (!e) return
     const d = u.def, key = skill ? d.skill : d.attack
-    const sq = u.squad
     if (skill) {
       u.mp = 0
       u.flash = .06
@@ -1470,6 +1592,9 @@ export class Match {
       if (d.id === 'suit_gunfu') {
         u.auraBoost = 3.0
         this.effect('merc_aura', {x:sq.x, y:sq.y}, d.meta.color, .55, {size: 118, core: d.meta.core})
+      } else if (d.id === 'makina_drone') {
+        u.auraBoost = 5.0
+        this.effect('merc_aura', {x:sq.x, y:sq.y}, d.meta.color, .55, {size: AURA_RADIUS.makina_drone * TILE_SIZE, core: d.meta.core})
       } else if (d.id === 'whitewing_angel') {
         u.auraBoost = 4.0
         const rad = AURA_RADIUS.whitewing_angel * TILE_SIZE
@@ -1528,13 +1653,23 @@ export class Match {
       u.mp = Math.min(100, u.mp + (d.mpGain + 5 * u.stars + bonusMp + arcaneMp) * buffs.mpMult)
     }
     if (key.endsWith('_slash')) return this.impact(u, e, skill)
-    const count = skill ? volleys[d.id] || 1 : 1
-    const targets = this.enemies.filter(a => a.hp > 0 && (d.globalRange || worldDistance(sq, a) <= d.range * TILE_SIZE))
+    const count = skill ? (volleys[d.id] || 1) : (d.id === 'elysia_draw' ? 2 : 1)
+    const effR = this.effectiveRange(u)
+    const targets = this.enemies.filter(a => a.hp > 0 && (d.globalRange || worldDistance(sq, a) <= effR * TILE_SIZE))
     const bounces = d.id === 'armed_wilson' ? 2 : 0
+    const stagger = d.id === 'elysia_draw' ? (skill ? .055 : .07) : .08
     for (let i = 0; i < count; i++) {
-      const firstTarget = i ? targets[i % targets.length] || e : e
+      let firstTarget = e
+      if (i) {
+        if (d.id === 'elysia_draw' && targets.length > 1) {
+          const alt = targets.filter(t => t !== e)
+          firstTarget = alt[(i - 1) % alt.length] || targets[i % targets.length] || e
+        } else {
+          firstTarget = targets[i % targets.length] || e
+        }
+      }
       this.shots.push({x:u.x, y:u.y - 10, u, e:firstTarget,
-        key:i ? d.attack : key, skill:skill && !i, delay:i * .08, volley:i > 0, age:0,
+        key:i ? d.attack : key, skill:skill && !i, delay:i * stagger, volley:i > 0, age:0,
         bounces, hitSet: bounces ? new Set([firstTarget]) : null})
     }
   }
@@ -1695,6 +1830,27 @@ export class Match {
       }
       if (u.age < u.cycle) return
       animate(u, u.squad.moving ? 'walk' : 'idle')
+    }
+    if (u.def.noAttack) {
+      if (this.enemies.length > 0) {
+        const buffs = this.buffsAt(u.squad)
+        u.mp = Math.min(100, u.mp + (18 + 2.0 * this.levels.debuffer) * buffs.mpMult * dt)
+        if (u.mp >= 100) {
+          u.target = null
+          u.fired = false
+          u.cd = 1
+          u.cycle = 1
+          animate(u, 'skill')
+          return
+        }
+      }
+      const desired = u.squad.moving ? 'walk' : 'idle'
+      if (u.state !== desired) animate(u, desired)
+      return
+    }
+    if (this.enemies.length > 0 && !(u.selfBuff > 0)) {
+      const buffs = this.buffsAt(u.squad)
+      if (buffs.mpRegen > 0) u.mp = Math.min(100, u.mp + buffs.mpRegen * dt)
     }
     const skill = u.mp >= 100
     const target = this.find(u)
