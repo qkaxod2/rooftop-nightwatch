@@ -1664,9 +1664,9 @@ export function renderer(board, image, atlas) {
   let defeatRuins = null
   const D_RED = '#ff365f'
   const D_IVORY = '#fff6e5'
-  const BANNER_AT = 0.85
-  const SHATTER_AT = 1.95
-  const SHATTER_DUR = 0.65
+  const BANNER_AT = 1.75
+  const SHATTER_AT = 3.75
+  const SHATTER_DUR = 1.10
 
   const clamp01 = v => Math.max(0, Math.min(1, v))
   const easeOut3 = v => 1 - (1 - clamp01(v)) ** 3
@@ -1734,10 +1734,11 @@ export function renderer(board, image, atlas) {
   }
 
   function drawFallenBoard(game, age, isBannerPhase) {
-    const zoom = 1.0 + 0.045 * easeOut3(clamp01(age / 0.45))
-    const shakeAmt = isBannerPhase ? kick(age - BANNER_AT, 0.28) * 6 : (kick(age, 0.42) * 14 + kick(age - 0.43, 0.25) * 7)
-    const sx = shakeAmt * Math.sin(age * 92)
-    const sy = shakeAmt * Math.cos(age * 74)
+    const zoom = 1.0 + 0.04 * easeOut3(clamp01(age / 1.10))
+    const rampIn = clamp01(age / 0.12)
+    const shakeAmt = isBannerPhase ? kick(age - BANNER_AT, 0.35) * 3.5 : rampIn * (kick(age, 0.75) * 6 + kick(age - 0.80, 0.40) * 2.5)
+    const sx = shakeAmt * Math.sin(age * 42)
+    const sy = shakeAmt * Math.cos(age * 34)
 
     ctx.save()
     ctx.translate(round(STAGE_W / 2 + sx), round(STAGE_H / 2 + sy))
@@ -1750,43 +1751,44 @@ export function renderer(board, image, atlas) {
     // Living enemies continue advancing slightly on the perimeter track
     for (const e of game.enemies) {
       if (e.hp <= 0) continue
-      const advD = e.d + Math.min(48, age * 28)
+      const advD = e.d + Math.min(48, age * 18)
       const pos = path(advD)
-      const eClone = { ...e, x: pos.x, y: pos.y, d: advD, age: e.age + age, flash: 0 }
+      const eClone = { ...e, x: pos.x, y: pos.y, d: advD, age: e.age + age * 0.75, flash: 0 }
       monster(ctx, atlas, eClone, game.time + age)
     }
 
-    // Heroes knocked back into stun -> death poses without mutating game.units
+    // Heroes knocked back slowly into stun -> death poses without mutating game.units
     const units = game.units || []
     const sorted = units.map((u, idx) => ({ u, idx })).sort((a, b) => a.u.y - b.u.y)
     for (const { u, idx } of sorted) {
       const dir = u.face || 1
-      const stagger = (idx % 5) * 0.045
-      const knockP = easeOut3(clamp01(age / 0.30))
-      const arcY = -36 * Math.sin(Math.PI * clamp01(age / 0.36))
-      const ux = u.x - dir * 34 * knockP
-      const uy = u.y + 14 * knockP + arcY
-      const wanted = age < 0.27 + stagger ? 'stun' : 'death'
+      const stagger = (idx % 5) * 0.07
+      const knockP = easeOut3(clamp01(age / 0.65))
+      const arcY = -28 * Math.sin(Math.PI * clamp01(age / 0.70))
+      const ux = u.x - dir * 32 * knockP
+      const uy = u.y + 12 * knockP + arcY
+      const switchAt = 0.55 + stagger
+      const wanted = age < switchAt ? 'stun' : 'death'
       const state = u.def.states?.[wanted] ? wanted : (u.def.states?.stun ? 'stun' : 'idle')
-      const uAge = wanted === 'stun' ? age * 1.1 : (age - (0.27 + stagger)) * 1.15
+      const uAge = wanted === 'stun' ? age * 0.85 : (age - switchAt) * 0.85
       const memberCount = u.squad?.members?.length || 1
       const unitSc = UNIT_SCALE[u.def.id] || 0.90
       const ds = depthScale(uy)
       const sc = unitSc * (memberCount > 1 ? 0.87 : 1.0) * ds
       shadow(ctx, ux, uy + 24, (memberCount > 1 ? 30 : 38) * ds)
-      const uClone = { ...u, x: ux, y: uy, state, age: Math.max(0, uAge), flash: age < 0.12 ? 1 : 0 }
+      const uClone = { ...u, x: ux, y: uy, state, age: Math.max(0, uAge), flash: 0 }
       sprite(ctx, uClone, ux, uy + 24, sc)
     }
 
     ctx.restore()
 
-    // Progressive Neo-Noir desaturation & dark crimson wash
+    // Smooth gradual Neo-Noir desaturation & soft dark crimson mood wash
     ctx.save()
     ctx.globalCompositeOperation = 'saturation'
-    ctx.fillStyle = `rgba(68, 68, 68, ${clamp01((age - 0.22) / 0.55) * 0.88})`
+    ctx.fillStyle = `rgba(68, 68, 68, ${clamp01((age - 0.20) / 1.15) * 0.88})`
     ctx.fillRect(0, 0, STAGE_W, STAGE_H)
     ctx.restore()
-    ctx.fillStyle = `rgba(32, 5, 27, ${0.28 * clamp01(age / 0.7)})`
+    ctx.fillStyle = `rgba(32, 5, 27, ${0.26 * clamp01(age / 1.1)})`
     ctx.fillRect(0, 0, STAGE_W, STAGE_H)
   }
 
@@ -1795,11 +1797,16 @@ export function renderer(board, image, atlas) {
     drawFallenBoard(game, age, true)
     ctx.fillStyle = 'rgba(8, 7, 14, 0.38)'
     ctx.fillRect(0, 0, STAGE_W, STAGE_H)
-    drawDefeatRain(age, 197, 0.95)
+    drawDefeatRain(age, 185, 0.82)
 
     const k = Math.max(0, age - BANNER_AT)
-    const d = kick(k, 0.24)
-    const y = 343 + round(14 * d)
+    const enter = easeOut3(clamp01(k / 0.36))
+    const d = kick(k, 0.38)
+    const y = 343 + round(10 * d)
+    const alpha = 0.15 + 0.85 * clamp01(k / 0.18)
+
+    ctx.save()
+    ctx.globalAlpha = alpha
 
     // Full-width black band + double crimson rails + caution slashes
     rect(ctx, 0, y - 110, STAGE_W, 220, ink)
@@ -1819,8 +1826,8 @@ export function renderer(board, image, atlas) {
     ctx.restore()
     defeatLabel(pillText, 640, 181, isBoss ? 27 : 32, D_IVORY)
 
-    // Giant DEFEAT slam with chromatic shadow kick
-    defeatLabel('DEFEAT', 640 + round(25 * d), y + 9, 144, '#9c173e')
+    // Giant DEFEAT with soft settled shadow kick
+    defeatLabel('DEFEAT', 640 + round(14 * d), y + 9, 144, '#9c173e')
     defeatLabel('DEFEAT', 640, y, 144, D_RED)
 
     // Bottom crimson ribbon
@@ -1828,8 +1835,10 @@ export function renderer(board, image, atlas) {
     rect(ctx, 431, y + 113, 418, 81, D_RED)
     defeatLabel(subText, 640, y + 153, isBoss ? 42 : 48, ink)
 
-    if (d > 0.01) {
-      ctx.fillStyle = `rgba(255, 54, 95, ${0.27 * d})`
+    ctx.restore()
+
+    if (enter < 1 && d > 0.01) {
+      ctx.fillStyle = `rgba(255, 54, 95, ${0.10 * d})`
       ctx.fillRect(0, 0, STAGE_W, STAGE_H)
     }
   }
@@ -1837,44 +1846,47 @@ export function renderer(board, image, atlas) {
   function paintDefeat(game, age, reason = '몬스터 한도 초과') {
     const isBoss = reason && reason.includes('보스')
 
-    // Phase 1: BREACH (0.00 .. 0.85s)
+    // Phase 1: BREACH (0.00 .. 1.75s)
     if (age < BANNER_AT) {
+      const enter = easeOut3(clamp01(age / 0.28))
       drawFallenBoard(game, age, false)
-      const washAlpha = 0.14 + 0.44 * kick(age, 0.28) + 0.26 * kick(age - 0.43, 0.18)
+      const washAlpha = enter * (0.10 + 0.12 * kick(age - 0.06, 0.65))
       ctx.fillStyle = `rgba(255, 54, 95, ${washAlpha})`
       ctx.fillRect(0, 0, STAGE_W, STAGE_H)
 
-      const bw = 8 + round(26 * kick(age, 0.42))
+      const bw = 6 + round(4 * Math.sin(age * 4.5))
       ctx.save()
+      ctx.globalAlpha = enter * 0.88
       ctx.strokeStyle = D_RED
       ctx.lineWidth = bw
       ctx.strokeRect(bw / 2, bw / 2, STAGE_W - bw, STAGE_H - bw)
       ctx.restore()
 
-      if (age < 0.55) drawDefeatSparks(640, 350, age / 0.55, 76, 680)
-      drawDefeatRain(age, 280, 1.1)
+      if (age < 1.05) drawDefeatSparks(640, 350, age / 1.05, 48, 600)
+      drawDefeatRain(age, 240, 0.90)
 
-      // Top breach gauge bar
-      rect(ctx, 0, 0, STAGE_W, 76, ink)
-      rect(ctx, 0, 76, STAGE_W, 4, D_RED)
-      defeatLabel(isBoss ? 'BOSS' : 'LIMIT', 60, 39, 36, D_RED, 'left')
+      // Top breach gauge bar slides smoothly down over 0.28s
+      const topY = round(-76 * (1 - enter))
+      rect(ctx, 0, topY, STAGE_W, 76, ink)
+      rect(ctx, 0, topY + 76, STAGE_W, 4, D_RED)
+      defeatLabel(isBoss ? 'BOSS' : 'LIMIT', 60, topY + 39, 36, D_RED, 'left')
       for (let j = 0; j < 60; j++) {
-        rect(ctx, 235 + j * 13, 26, 10, 26, D_RED)
+        rect(ctx, 235 + j * 13, topY + 26, 10, 26, D_RED)
       }
-      defeatLabel(isBoss ? 'TIME OVER' : '60/60', 1123, 39, isBoss ? 30 : 42, D_RED)
+      defeatLabel(isBoss ? 'TIME OVER' : '60/60', 1123, topY + 39, isBoss ? 30 : 42, D_RED)
       return
     }
 
-    // Phase 2: DEFEAT banner (0.85 .. 1.95s)
+    // Phase 2: DEFEAT banner (1.75 .. 3.75s)
     if (age < SHATTER_AT) {
       drawDefeatBanner(game, age, reason)
       return
     }
 
-    // Phase 3: SHATTER scanline tear (1.95 .. 2.60s)
+    // Phase 3: SHATTER scanline drift (3.75 .. 4.85s)
     if (age < SHATTER_AT + SHATTER_DUR) {
       if (!defeatRuins) {
-        drawDefeatBanner(game, SHATTER_AT - 0.01, reason)
+        drawDefeatBanner(game, SHATTER_AT - 0.02, reason)
         defeatRuins = document.createElement('canvas')
         defeatRuins.width = STAGE_W
         defeatRuins.height = STAGE_H
@@ -1882,42 +1894,42 @@ export function renderer(board, image, atlas) {
       }
 
       drawFallenBoard(game, SHATTER_AT, true)
-      ctx.fillStyle = 'rgba(8, 7, 14, 0.62)'
+      ctx.fillStyle = 'rgba(8, 7, 14, 0.64)'
       ctx.fillRect(0, 0, STAGE_W, STAGE_H)
 
       const k = age - SHATTER_AT
-      const p = clamp01(k / 0.63)
+      const p = clamp01(k / SHATTER_DUR)
       for (let j = 0; j < 90; j++) {
         const stripY = j * 8
         const dir = j % 2 ? 1 : -1
         const dist = hash(j + 17)
         const slide = clamp01((p - dist * 0.45) * 1.82)
-        const dx = round(dir * (kick(k, 0.17) * 90 + 1800 * slide * slide))
+        const dx = round(dir * (kick(k, 0.28) * 28 + 1500 * slide * slide))
         if (p < 1) {
           ctx.drawImage(defeatRuins, 0, stripY, STAGE_W, 8, dx, stripY, STAGE_W, 8)
           rect(ctx, dx + (dir === 1 ? 0 : STAGE_W - 134), stripY, 134, 8, j % 5 ? D_RED : D_IVORY)
-          if (j % 4 === 0) rect(ctx, dx, stripY, STAGE_W, 2, 'rgba(226, 29, 73, 0.63)')
+          if (j % 4 === 0) rect(ctx, dx, stripY, STAGE_W, 2, 'rgba(226, 29, 73, 0.52)')
         }
       }
 
-      if (k < 0.20) {
-        ctx.fillStyle = `rgba(255, 54, 95, ${0.72 * kick(k, 0.22)})`
+      if (k < 0.30) {
+        ctx.fillStyle = `rgba(255, 54, 95, ${0.16 * kick(k, 0.32)})`
         ctx.fillRect(0, 0, STAGE_W, STAGE_H)
       }
-      for (let j = 0; j < 63; j++) {
+      for (let j = 0; j < 42; j++) {
         const x = 640 + (hash(j) - 0.5) * STAGE_W * (1 + p)
         const y = 380 + (hash(j + 113) - 0.5) * 760 * (1 + p)
-        rect(ctx, x, y, hash(j + 68) * 124 * (1 - p), 4 + (j % 9), j % 7 ? D_RED : D_IVORY)
+        rect(ctx, x, y, hash(j + 68) * 108 * (1 - p), 4 + (j % 7), j % 7 ? D_RED : D_IVORY)
       }
-      drawDefeatRain(age, 240, 0.96)
+      drawDefeatRain(age, 180, 0.78)
       return
     }
 
     // Phase 4: Settled dark rainy fallen rooftop behind result modal
-    drawFallenBoard(game, 2.0, true)
-    ctx.fillStyle = 'rgba(8, 7, 14, 0.64)'
+    drawFallenBoard(game, SHATTER_AT, true)
+    ctx.fillStyle = 'rgba(8, 7, 14, 0.66)'
     ctx.fillRect(0, 0, STAGE_W, STAGE_H)
-    drawDefeatRain(age, 180, 0.85)
+    drawDefeatRain(age, 140, 0.72)
   }
 
   return { paint: paintGameplayScene, paintTitle, paintDeploy, paintDefeat, resetDefeat }

@@ -1755,6 +1755,14 @@ dialog#modal.defeat-modal[open] {
   border-top: 8px solid #ff365f;
   box-shadow: 0 0 0 2px #08070e, 8px 8px 0 rgba(8, 7, 14, 0.9);
   border-radius: 0;
+  animation: defeat-modal-in 260ms steps(5);
+}
+@keyframes defeat-modal-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog#modal.defeat-modal[open] { animation: none; }
 }
 dialog#modal.defeat-modal::backdrop {
   background: rgba(8, 4, 12, 0.42);

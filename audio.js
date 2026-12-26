@@ -50,7 +50,7 @@ class RetroAudio {
     return this.muted
   }
 
-  tone(type, f0, f1, dur, gainPeak = 0.35, delay = 0) {
+  tone(type, f0, f1, dur, gainPeak = 0.35, delay = 0, attack = 0.004) {
     const ctx = this.ensure()
     if (!ctx || !this.master || ctx.state !== 'running') return
     const t = ctx.currentTime + delay
@@ -60,7 +60,7 @@ class RetroAudio {
     osc.frequency.setValueAtTime(f0, t)
     if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur)
     gain.gain.setValueAtTime(0.001, t)
-    gain.gain.linearRampToValueAtTime(gainPeak, t + 0.004)
+    gain.gain.linearRampToValueAtTime(gainPeak, t + attack)
     gain.gain.exponentialRampToValueAtTime(0.001, t + dur)
     osc.connect(gain)
     gain.connect(this.master)
@@ -68,7 +68,7 @@ class RetroAudio {
     osc.stop(t + dur + 0.01)
   }
 
-  noise(dur, freq = 1400, gainPeak = 0.2, delay = 0) {
+  noise(dur, freq = 1400, gainPeak = 0.2, delay = 0, attack = 0.004) {
     const ctx = this.ensure()
     if (!ctx || !this.master || ctx.state !== 'running') return
     const len = Math.max(1, Math.floor(ctx.sampleRate * dur))
@@ -82,7 +82,8 @@ class RetroAudio {
     filter.frequency.setValueAtTime(freq, ctx.currentTime + delay)
     const gain = ctx.createGain()
     const t = ctx.currentTime + delay
-    gain.gain.setValueAtTime(gainPeak, t)
+    gain.gain.setValueAtTime(0.001, t)
+    gain.gain.linearRampToValueAtTime(gainPeak, t + attack)
     gain.gain.exponentialRampToValueAtTime(0.001, t + dur)
     src.connect(filter)
     filter.connect(gain)
@@ -128,21 +129,21 @@ class RetroAudio {
   }
 
   defeatBreach() {
-    this.tone('sawtooth', 145, 38, 0.36, 0.34)
-    this.tone('square', 220, 110, 0.16, 0.18, 0.03)
-    this.noise(0.22, 900, 0.22)
+    this.tone('triangle', 110, 48, 0.55, 0.18, 0.02, 0.04)
+    this.tone('sine', 165, 118, 0.45, 0.10, 0.08, 0.04)
+    this.noise(0.28, 480, 0.08, 0.02, 0.03)
   }
 
   defeatSlam() {
-    this.tone('sawtooth', 98, 28, 0.34, 0.38)
-    this.tone('square', 196, 130, 0.22, 0.18, 0.02)
-    this.noise(0.14, 520, 0.20)
+    this.tone('triangle', 84, 52, 0.52, 0.20, 0, 0.03)
+    this.tone('sine', 124, 92, 0.48, 0.11, 0.03, 0.04)
+    this.noise(0.18, 360, 0.07, 0, 0.02)
   }
 
   defeatShatter() {
-    this.noise(0.28, 2600, 0.24)
-    this.tone('square', 920, 110, 0.22, 0.16, 0.02)
-    this.tone('sawtooth', 120, 42, 0.18, 0.22, 0.05)
+    this.noise(0.42, 1050, 0.09, 0, 0.03)
+    this.tone('triangle', 320, 140, 0.40, 0.09, 0.04, 0.03)
+    this.tone('sine', 110, 56, 0.36, 0.11, 0.05, 0.04)
   }
 }
 

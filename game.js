@@ -29,7 +29,7 @@ let codexTab = 'recipes', highlightRecipeId = '', lastTrackerSig = ''
 let titleIndex = 0, titleTime = 0, deployAge = 0
 const DEPLOY_DUR = 0.48
 let defeatAge = 0, defeatActive = false, defeatReason = '', defeatSlamPlayed = false, defeatShatterPlayed = false
-const DEFEAT_SLAM_AT = 0.85, DEFEAT_SHATTER_AT = 1.95, DEFEAT_TOTAL = 2.65
+const DEFEAT_SLAM_AT = 1.75, DEFEAT_SHATTER_AT = 3.75, DEFEAT_TOTAL = 4.95
 let speed = 1, hover = null, press = null, drag = null, selectBox = null, lastTap = null, lastPortrait, ultTimer = null
 let benchTierFilter = -1, lastVaultSig = '', hoverBenchZone = false
 const benchSlotPortraits = new Map()
@@ -1299,7 +1299,7 @@ document.addEventListener('keydown', e => {
     return
   }
   if (screen === 'defeating') {
-    if (!e.repeat && defeatAge >= 0.45 && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) {
+    if (!e.repeat && defeatAge >= 0.80 && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) {
       e.preventDefault()
       defeatAge = DEFEAT_TOTAL
       finish()
@@ -1319,7 +1319,7 @@ function pointer(e) {
 }
 board.oncontextmenu = e => e.preventDefault()
 board.onpointerdown = e => {
-  if (screen === 'defeating' && defeatAge >= 0.45 && e.isPrimary) {
+  if (screen === 'defeating' && defeatAge >= 0.80 && e.isPrimary) {
     defeatAge = DEFEAT_TOTAL
     finish()
     return
