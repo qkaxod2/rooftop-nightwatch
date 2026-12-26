@@ -28,7 +28,7 @@ let screen = 'title' // 'title' | 'deploying' | 'playing' | 'paused' | 'defeatin
 let codexTab = 'recipes', highlightRecipeId = '', lastTrackerSig = ''
 let titleIndex = 0, titleTime = 0, deployAge = 0
 const DEPLOY_DUR = 0.48
-let defeatAge = 0, defeatActive = false, defeatReason = '', defeatSlamPlayed = false, defeatShatterPlayed = false
+let defeatAge = 0, defeatActive = false, defeatIsEndless = false, defeatReason = '', defeatSlamPlayed = false, defeatShatterPlayed = false
 const DEFEAT_SLAM_AT = 1.75, DEFEAT_SHATTER_AT = 3.75, DEFEAT_TOTAL = 4.95
 let speed = 1, hover = null, press = null, drag = null, selectBox = null, lastTap = null, lastPortrait, ultTimer = null
 let benchTierFilter = -1, lastVaultSig = '', hoverBenchZone = false
@@ -897,11 +897,12 @@ function initMatch() {
   juice.stopMs = juice.shakePx = juice.lastCritStopAt = 0
   defeatAge = 0
   defeatActive = false
+  defeatIsEndless = false
   defeatReason = ''
   defeatSlamPlayed = false
   defeatShatterPlayed = false
   delete stage.dataset.defeat
-  modal.classList.remove('defeat-modal')
+  modal.classList.remove('defeat-modal', 'endless-modal')
   gfx?.resetDefeat()
   $('toast').hidden = $('banner').hidden = true
   $('start').disabled = false
@@ -932,7 +933,7 @@ function returnToTitle() {
 }
 
 function show(title, html, options, targetScreen = screen) {
-  modal.classList.remove('defeat-modal')
+  modal.classList.remove('defeat-modal', 'endless-modal')
   closeCodex()
   setGambleOpen(false)
   setPickOpen(false)
@@ -968,12 +969,14 @@ function startDefeatSequence() {
   $('toast').hidden = $('banner').hidden = true
   defeatAge = 0
   defeatActive = true
+  defeatIsEndless = Boolean(game.endless)
   defeatReason = game.result || '몬스터 한도 초과'
   defeatSlamPlayed = false
   defeatShatterPlayed = false
   stage.dataset.defeat = '1'
   gfx?.resetDefeat()
-  sfx.defeatBreach()
+  if (defeatIsEndless) sfx.endlessEnd()
+  else sfx.defeatBreach()
   setScreen('defeating')
   refresh()
 }
@@ -991,10 +994,28 @@ function finish() {
       + '<p>WAVE ' + game.wave + ' · 처치 ' + game.kills + '</p>', options, 'result')
     return
   }
-  const isBoss = defeatReason.includes('보스') || (game.result && game.result.includes('보스'))
   const highCount = [...game.squads, ...game.bench].filter(s => s.def.rank >= 3).length
-  const badgeText = isBoss ? 'BOSS TIME OVER' : 'LIMIT 60/60'
   const reasonText = game.result || defeatReason || '몬스터 한도 초과'
+  if (defeatIsEndless) {
+    const waveStr = String(game.wave || 61).padStart(2, '0')
+    const html = `<div class="defeat-summary">
+      <div class="defeat-badge">ENDLESS RECORD · WAVE ${waveStr}</div>
+      <p class="defeat-reason">무한 작전 완수 · ${reasonText}</p>
+      <div class="defeat-stats">
+        <div><span>최종 WAVE</span><strong>${waveStr}</strong></div>
+        <div><span>총 처치</span><strong>${game.kills}</strong></div>
+        <div><span>전설·무장</span><strong>${highCount}</strong></div>
+      </div>
+    </div>`
+    show('OPERATION END // 작전 종료', html, [
+      ['타이틀로', returnToTitle],
+      ['다시 시작', restartMatch]
+    ], 'result')
+    modal.classList.add('defeat-modal', 'endless-modal')
+    return
+  }
+  const isBoss = defeatReason.includes('보스') || (game.result && game.result.includes('보스'))
+  const badgeText = isBoss ? 'BOSS TIME OVER' : 'LIMIT 60/60'
   const html = `<div class="defeat-summary">
     <div class="defeat-badge">${badgeText}</div>
     <p class="defeat-reason">${reasonText}</p>
@@ -1490,17 +1511,19 @@ function frame(now) {
       defeatAge += dtSec
       if (!defeatSlamPlayed && defeatAge >= DEFEAT_SLAM_AT) {
         defeatSlamPlayed = true
-        sfx.defeatSlam()
+        if (defeatIsEndless) sfx.endlessBanner()
+        else sfx.defeatSlam()
       }
       if (!defeatShatterPlayed && defeatAge >= DEFEAT_SHATTER_AT) {
         defeatShatterPlayed = true
-        sfx.defeatShatter()
+        if (defeatIsEndless) sfx.endlessSweep()
+        else sfx.defeatShatter()
       }
-      gfx.paintDefeat(game, defeatAge, defeatReason)
+      gfx.paintDefeat(game, defeatAge, defeatReason, defeatIsEndless)
       if (defeatAge >= DEFEAT_TOTAL) finish()
     } else if (screen === 'result' && defeatActive) {
       defeatAge += dtSec
-      gfx.paintDefeat(game, Math.max(DEFEAT_TOTAL, defeatAge), defeatReason)
+      gfx.paintDefeat(game, Math.max(DEFEAT_TOTAL, defeatAge), defeatReason, defeatIsEndless)
     }
   }
   requestAnimationFrame(frame)
@@ -1529,15 +1552,19 @@ async function init() {
   setScreen('title')
   stage.inert = false
   window.__rtdDefeatQA = {
-    trigger(reason = '몬스터 한도 초과') {
+    trigger(reason = '몬스터 한도 초과', endless = false, waveOverride = null) {
       if (screen !== 'playing') return
+      if (endless) {
+        game.endless = true
+        if (waveOverride != null) game.wave = waveOverride
+      }
       game.result = reason
       startDefeatSequence()
     },
     seek(sec) {
       if (!defeatActive) return
       defeatAge = sec
-      gfx.paintDefeat(game, defeatAge, defeatReason)
+      gfx.paintDefeat(game, defeatAge, defeatReason, defeatIsEndless)
       if (sec >= DEFEAT_TOTAL && screen === 'defeating') finish()
     },
     getScreen() {

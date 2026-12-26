@@ -1664,6 +1664,10 @@ export function renderer(board, image, atlas) {
   let defeatRuins = null
   const D_RED = '#ff365f'
   const D_IVORY = '#fff6e5'
+  const D_CYAN = '#5cf0ff'
+  const D_GOLD = '#ffd452'
+  const D_TEAL_DARK = '#1b5e73'
+  const D_CYAN_SHAD = '#196e87'
   const BANNER_AT = 1.75
   const SHATTER_AT = 3.75
   const SHATTER_DUR = 1.10
@@ -1843,7 +1847,200 @@ export function renderer(board, image, atlas) {
     }
   }
 
-  function paintDefeat(game, age, reason = '몬스터 한도 초과') {
+  function drawEndlessBoard(game, age) {
+    const zoom = 1.0 + 0.035 * easeOut3(clamp01(age / 1.15))
+    ctx.save()
+    ctx.translate(round(STAGE_W / 2), round(STAGE_H / 2))
+    ctx.scale(zoom, zoom)
+    ctx.translate(-STAGE_W / 2, -STAGE_H / 2)
+
+    ctx.drawImage(world, -16, -16)
+    ambient(ctx, game.time + age)
+
+    // Remaining enemies gently fade out as the endless operation concludes
+    const enemyAlpha = Math.max(0.25, 1 - clamp01(age / 1.2) * 0.7)
+    ctx.save()
+    ctx.globalAlpha = enemyAlpha
+    for (const e of game.enemies) {
+      if (e.hp <= 0) continue
+      const eClone = { ...e, age: e.age + age * 0.65, flash: 0 }
+      monster(ctx, atlas, eClone, game.time + age)
+    }
+    ctx.restore()
+
+    // Heroes stand tall in idle pose with golden/cyan tactical footing rings
+    const units = game.units || []
+    const sorted = units.map((u, idx) => ({ u, idx })).sort((a, b) => a.u.y - b.u.y)
+    for (const { u, idx } of sorted) {
+      const memberCount = u.squad?.members?.length || 1
+      const unitSc = UNIT_SCALE[u.def.id] || 0.90
+      const ds = depthScale(u.y)
+      const sc = unitSc * (memberCount > 1 ? 0.87 : 1.0) * ds
+      ring(ctx, { x: u.x, y: u.y + 24 }, 26 * ds, u.def.rank >= 3 ? D_GOLD : D_CYAN, (game.time + age) * 1.4, 8, PERSPECTIVE_Y)
+      shadow(ctx, u.x, u.y + 24, (memberCount > 1 ? 30 : 38) * ds)
+      const idleClone = { ...u, state: 'idle', age: Math.max(0, (game.time + age) * 0.8 + idx * 0.13), flash: 0 }
+      sprite(ctx, idleClone, u.x, u.y + 24, sc)
+    }
+
+    ctx.restore()
+
+    // Subtle cool midnight-slate tint (no greyscale defeat desaturation)
+    ctx.fillStyle = `rgba(10, 22, 38, ${0.30 * clamp01(age / 1.0)})`
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+  }
+
+  function drawEndlessEmbers(age, count) {
+    ctx.save()
+    for (let i = 0; i < count; i++) {
+      const h = hash(i + 29)
+      const speed = 28 + h * 46
+      const x = ((h * STAGE_W) + Math.sin(age * 0.9 + i) * 18 + STAGE_W) % STAGE_W
+      const y = ((hash(i + 107) * STAGE_H - age * speed) % STAGE_H + STAGE_H) % STAGE_H
+      const sz = i % 5 === 0 ? 4 : 2
+      ctx.globalAlpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(age * 2.2 + i * 1.3))
+      rect(ctx, x, y, sz, sz, i % 3 === 0 ? D_GOLD : D_CYAN)
+    }
+    ctx.restore()
+  }
+
+  function drawEndlessBanner(game, age) {
+    drawEndlessBoard(game, age)
+    ctx.fillStyle = 'rgba(6, 11, 22, 0.42)'
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+    drawDefeatRain(age, 150, 0.72)
+
+    const k = Math.max(0, age - BANNER_AT)
+    const enter = easeOut3(clamp01(k / 0.36))
+    const d = kick(k, 0.38)
+    const y = 343 + round(8 * d)
+    const alpha = 0.15 + 0.85 * clamp01(k / 0.18)
+    const waveLabel = 'ENDLESS · WAVE ' + String(game.wave || 61).padStart(2, '0')
+
+    ctx.save()
+    ctx.globalAlpha = alpha
+
+    // Full-width tactical band + cyan/gold rails + side caution ticks
+    rect(ctx, 0, y - 110, STAGE_W, 220, ink)
+    for (const sgn of [-1, 1]) {
+      rect(ctx, 0, y + 109 * sgn - 4, STAGE_W, 8, D_CYAN)
+      rect(ctx, 0, y + 121 * sgn, STAGE_W, 3, D_GOLD)
+    }
+    defeatTicks(15, y - 37, 5, 74, D_TEAL_DARK)
+    defeatTicks(1110, y - 37, 5, 74, D_TEAL_DARK)
+
+    // Top cyan-framed record pill
+    rect(ctx, 420, 147, 440, 68, ink)
+    ctx.save()
+    ctx.strokeStyle = D_CYAN
+    ctx.lineWidth = 5
+    ctx.strokeRect(422.5, 149.5, 435, 63)
+    ctx.restore()
+    defeatLabel(waveLabel, 640, 181, 30, D_IVORY)
+
+    // Headline: OPERATION END
+    defeatLabel('OPERATION END', 640 + round(10 * d), y + 7, 82, D_CYAN_SHAD)
+    defeatLabel('OPERATION END', 640, y, 82, D_CYAN)
+
+    // Bottom gold ribbon
+    rect(ctx, 431, y + 113, 418, 81, D_GOLD)
+    defeatLabel('작전 종료', 640, y + 153, 48, ink)
+
+    ctx.restore()
+
+    if (enter < 1 && d > 0.01) {
+      ctx.fillStyle = `rgba(92, 240, 255, ${0.08 * d})`
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+    }
+  }
+
+  function paintDefeat(game, age, reason = '몬스터 한도 초과', isEndless = Boolean(game?.endless)) {
+    if (isEndless) {
+      // Endless Mode Phase 1: Tactical Stand-Down (0.00 .. 1.75s)
+      if (age < BANNER_AT) {
+        const enter = easeOut3(clamp01(age / 0.28))
+        drawEndlessBoard(game, age)
+        ctx.fillStyle = `rgba(92, 240, 255, ${enter * (0.06 + 0.08 * kick(age - 0.06, 0.65))})`
+        ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+
+        const bw = 6 + round(3 * Math.sin(age * 3.5))
+        ctx.save()
+        ctx.globalAlpha = enter * 0.80
+        ctx.strokeStyle = D_CYAN
+        ctx.lineWidth = bw
+        ctx.strokeRect(bw / 2, bw / 2, STAGE_W - bw, STAGE_H - bw)
+        ctx.restore()
+
+        drawEndlessEmbers(age, 42)
+        drawDefeatRain(age, 180, 0.78)
+
+        // Top telemetry bar slides smoothly down
+        const topY = round(-76 * (1 - enter))
+        rect(ctx, 0, topY, STAGE_W, 76, ink)
+        rect(ctx, 0, topY + 76, STAGE_W, 4, D_CYAN)
+        defeatLabel('ENDLESS', 48, topY + 39, 32, D_CYAN, 'left')
+        for (let j = 0; j < 60; j++) {
+          rect(ctx, 235 + j * 13, topY + 26, 10, 26, j % 5 === 0 ? D_GOLD : D_CYAN)
+        }
+        defeatLabel('W.' + String(game.wave || 61).padStart(2, '0'), 1130, topY + 39, 36, D_GOLD)
+        return
+      }
+
+      // Endless Mode Phase 2: OPERATION END / 작전 종료 banner (1.75 .. 3.75s)
+      if (age < SHATTER_AT) {
+        drawEndlessBanner(game, age)
+        return
+      }
+
+      // Endless Mode Phase 3: Clean cyan/gold scanline sweep (3.75 .. 4.85s)
+      if (age < SHATTER_AT + SHATTER_DUR) {
+        if (!defeatRuins) {
+          drawEndlessBanner(game, SHATTER_AT - 0.02)
+          defeatRuins = document.createElement('canvas')
+          defeatRuins.width = STAGE_W
+          defeatRuins.height = STAGE_H
+          defeatRuins.getContext('2d').drawImage(board, 0, 0)
+        }
+
+        drawEndlessBoard(game, SHATTER_AT)
+        ctx.fillStyle = 'rgba(6, 11, 22, 0.56)'
+        ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+
+        const k = age - SHATTER_AT
+        const p = clamp01(k / SHATTER_DUR)
+        for (let j = 0; j < 90; j++) {
+          const stripY = j * 8
+          const dir = j % 2 ? 1 : -1
+          const dist = hash(j + 17)
+          const slide = clamp01((p - dist * 0.45) * 1.82)
+          const dx = round(dir * (kick(k, 0.28) * 28 + 1500 * slide * slide))
+          if (p < 1) {
+            ctx.drawImage(defeatRuins, 0, stripY, STAGE_W, 8, dx, stripY, STAGE_W, 8)
+            rect(ctx, dx + (dir === 1 ? 0 : STAGE_W - 134), stripY, 134, 8, j % 5 ? D_CYAN : D_GOLD)
+            if (j % 4 === 0) rect(ctx, dx, stripY, STAGE_W, 2, 'rgba(92, 240, 255, 0.45)')
+          }
+        }
+
+        if (k < 0.30) {
+          ctx.fillStyle = `rgba(92, 240, 255, ${0.12 * kick(k, 0.30)})`
+          ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+        }
+        for (let j = 0; j < 36; j++) {
+          const x = 640 + (hash(j) - 0.5) * STAGE_W * (1 + p)
+          const y = 380 + (hash(j + 113) - 0.5) * 760 * (1 + p)
+          rect(ctx, x, y, hash(j + 68) * 96 * (1 - p), 4 + (j % 7), j % 5 ? D_CYAN : D_GOLD)
+        }
+        drawDefeatRain(age, 160, 0.72)
+        return
+      }
+
+      // Endless Mode Phase 4: Serene rain-lit rooftop with heroes standing
+      drawEndlessBoard(game, SHATTER_AT)
+      ctx.fillStyle = 'rgba(6, 11, 22, 0.58)'
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+      drawDefeatRain(age, 130, 0.68)
+      return
+    }
+
     const isBoss = reason && reason.includes('보스')
 
     // Phase 1: BREACH (0.00 .. 1.75s)

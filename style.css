@@ -1824,6 +1824,35 @@ dialog#modal.defeat-modal #options button:last-child {
   font-weight: bold;
   border-color: #ff8aa4;
 }
+dialog#modal.endless-modal[open] {
+  border-color: var(--cyan);
+  border-top: 8px solid #ffd452;
+}
+dialog#modal.endless-modal::backdrop {
+  background: rgba(5, 10, 18, 0.44);
+}
+dialog#modal.endless-modal #heading {
+  color: #5cf0ff;
+  text-shadow: 2px 2px 0 #0d3240;
+  border-bottom-color: #5cf0ff;
+}
+dialog#modal.endless-modal .defeat-badge {
+  background: #0a1b24;
+  border-color: #5cf0ff;
+  color: #ffd452;
+}
+dialog#modal.endless-modal .defeat-reason {
+  color: #d7f5ff;
+}
+dialog#modal.endless-modal .defeat-stats > div {
+  background: #0d1624;
+  border-color: #26485c;
+}
+dialog#modal.endless-modal #options button:last-child {
+  background: #ffd452;
+  color: #08070e;
+  border-color: #fff0b3;
+}
 
 /* Mobile layouts use the original battle coordinates, but lay out touch HUD
    elements in CSS pixels instead of scaling the whole 1280 × 720 stage. */

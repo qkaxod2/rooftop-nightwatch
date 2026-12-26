@@ -145,6 +145,24 @@ class RetroAudio {
     this.tone('triangle', 320, 140, 0.40, 0.09, 0.04, 0.03)
     this.tone('sine', 110, 56, 0.36, 0.11, 0.05, 0.04)
   }
+
+  endlessEnd() {
+    this.tone('triangle', 440, 330, 0.55, 0.14, 0.02, 0.04)
+    this.tone('sine', 660, 495, 0.50, 0.10, 0.08, 0.04)
+    this.tone('sine', 165, 130, 0.60, 0.12, 0.02, 0.05)
+  }
+
+  endlessBanner() {
+    this.tone('triangle', 220, 220, 0.68, 0.14, 0, 0.04)
+    this.tone('sine', 330, 330, 0.65, 0.10, 0.03, 0.04)
+    this.tone('sine', 440, 494, 0.60, 0.09, 0.06, 0.04)
+  }
+
+  endlessSweep() {
+    this.noise(0.40, 1550, 0.06, 0, 0.03)
+    this.tone('sine', 520, 392, 0.42, 0.09, 0.03, 0.03)
+    this.tone('triangle', 260, 196, 0.40, 0.09, 0.05, 0.04)
+  }
 }
 
 export const sfx = new RetroAudio()
