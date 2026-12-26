@@ -144,8 +144,30 @@ kbd {
 
 #stage[data-screen="playing"] #title-screen,
 #stage[data-screen="paused"] #title-screen,
+#stage[data-screen="defeating"] #title-screen,
 #stage[data-screen="result"] #title-screen {
   display: none;
+}
+#stage[data-screen="defeating"] #top-hud,
+#stage[data-screen="defeating"] #bottom-dock,
+#stage[data-screen="defeating"] #gamble-popover,
+#stage[data-screen="defeating"] #pick-popover,
+#stage[data-screen="defeating"] #bench-bar,
+#stage[data-screen="defeating"] #bench-popover,
+#stage[data-screen="defeating"] #recipe-tracker,
+#stage[data-screen="defeating"] #ult-cutin,
+#stage[data-screen="defeating"] #toast,
+#stage[data-screen="defeating"] #banner,
+#stage[data-screen="result"][data-defeat="1"] #top-hud,
+#stage[data-screen="result"][data-defeat="1"] #bottom-dock,
+#stage[data-screen="result"][data-defeat="1"] #gamble-popover,
+#stage[data-screen="result"][data-defeat="1"] #pick-popover,
+#stage[data-screen="result"][data-defeat="1"] #bench-bar,
+#stage[data-screen="result"][data-defeat="1"] #bench-popover,
+#stage[data-screen="result"][data-defeat="1"] #recipe-tracker,
+#stage[data-screen="result"][data-defeat="1"] #ult-cutin {
+  visibility: hidden;
+  pointer-events: none;
 }
 #stage[data-screen="playing"] #top-hud,
 #stage[data-screen="playing"] #bottom-dock,
@@ -1727,6 +1749,73 @@ dialog#modal[open] {
   background: var(--ivory);
   color: var(--bg);
 }
+dialog#modal.defeat-modal[open] {
+  background: rgba(8, 7, 14, 0.96);
+  border: 3px solid var(--crimson);
+  border-top: 8px solid #ff365f;
+  box-shadow: 0 0 0 2px #08070e, 8px 8px 0 rgba(8, 7, 14, 0.9);
+  border-radius: 0;
+}
+dialog#modal.defeat-modal::backdrop {
+  background: rgba(8, 4, 12, 0.42);
+}
+dialog#modal.defeat-modal #heading {
+  color: #ff365f;
+  font-size: 24px;
+  letter-spacing: 2px;
+  text-shadow: 2px 2px 0 #3b0817;
+  border-bottom: 2px solid #ff365f;
+}
+.defeat-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.defeat-badge {
+  padding: 5px 16px;
+  background: #1a0712;
+  border: 2px solid #ff365f;
+  color: #fff6e5;
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: 2px;
+}
+.defeat-reason {
+  color: #ffd8e0;
+  font-size: 15px;
+  text-align: center;
+}
+.defeat-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.defeat-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px;
+  background: #12101d;
+  border: 2px solid #3f2232;
+}
+.defeat-stats span {
+  font-size: 11px;
+  color: #a9a4bf;
+  letter-spacing: 1px;
+}
+.defeat-stats strong {
+  font-size: 20px;
+  color: var(--ivory);
+}
+dialog#modal.defeat-modal #options button:last-child {
+  background: #ff365f;
+  color: #08070e;
+  font-weight: bold;
+  border-color: #ff8aa4;
+}
 
 /* Mobile layouts use the original battle coordinates, but lay out touch HUD
    elements in CSS pixels instead of scaling the whole 1280 × 720 stage. */
@@ -1805,7 +1894,8 @@ dialog#modal[open] {
     inset: 0;
   }
   #stage[data-screen="title"] #board,
-  #stage[data-screen="deploying"] #board {
+  #stage[data-screen="deploying"] #board,
+  #stage[data-screen="defeating"] #board {
     max-width: none;
     max-height: none;
     width: 100%;

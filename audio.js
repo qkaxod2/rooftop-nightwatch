@@ -126,6 +126,24 @@ class RetroAudio {
     this.lastCritAt = now
     this.tone('square', 980, 1480, 0.045, 0.14)
   }
+
+  defeatBreach() {
+    this.tone('sawtooth', 145, 38, 0.36, 0.34)
+    this.tone('square', 220, 110, 0.16, 0.18, 0.03)
+    this.noise(0.22, 900, 0.22)
+  }
+
+  defeatSlam() {
+    this.tone('sawtooth', 98, 28, 0.34, 0.38)
+    this.tone('square', 196, 130, 0.22, 0.18, 0.02)
+    this.noise(0.14, 520, 0.20)
+  }
+
+  defeatShatter() {
+    this.noise(0.28, 2600, 0.24)
+    this.tone('square', 920, 110, 0.22, 0.16, 0.02)
+    this.tone('sawtooth', 120, 42, 0.18, 0.22, 0.05)
+  }
 }
 
 export const sfx = new RetroAudio()

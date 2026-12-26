@@ -1,4 +1,4 @@
-import { bakeWorld, ambient, depthScale, path, clampToDeck, PERIMETER, TILE_SIZE, PERSPECTIVE_Y } from './arena.js'
+import { STAGE_W, STAGE_H, bakeWorld, ambient, depthScale, path, clampToDeck, PERIMETER, TILE_SIZE, PERSPECTIVE_Y } from './arena.js'
 import { stamp } from './icons.js'
 import { borders, RECIPES, ARMED_FUSIONS, AURA_RADIUS } from './simulation.js'
 
@@ -1661,5 +1661,264 @@ export function renderer(board, image, atlas) {
     drawTitleActors(ctx, titleTime, heroDefs, houndDef, Math.max(0, 1 - progress * 1.25))
   }
 
-  return { paint: paintGameplayScene, paintTitle, paintDeploy }
+  let defeatRuins = null
+  const D_RED = '#ff365f'
+  const D_IVORY = '#fff6e5'
+  const BANNER_AT = 0.85
+  const SHATTER_AT = 1.95
+  const SHATTER_DUR = 0.65
+
+  const clamp01 = v => Math.max(0, Math.min(1, v))
+  const easeOut3 = v => 1 - (1 - clamp01(v)) ** 3
+  const kick = (t, dur) => (t >= 0 && t < dur ? (1 - t / dur) ** 2 : 0)
+  const hash = i => {
+    const s = Math.sin(i * 127.1 + 311.7) * 43758.5453
+    return s - Math.floor(s)
+  }
+
+  function resetDefeat() {
+    defeatRuins = null
+  }
+
+  function defeatLabel(str, x, y, size, color, align = 'center') {
+    ctx.font = `bold ${size}px 'Galmuri11', 'Galmuri9', monospace`
+    ctx.textAlign = align
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = color
+    ctx.fillText(str, round(x), round(y))
+  }
+
+  function defeatTicks(x, y, count, h, color) {
+    for (let i = 0; i < count; i++) {
+      const tx = x + i * 28
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.moveTo(tx + 12, y)
+      ctx.lineTo(tx + 26, y)
+      ctx.lineTo(tx + 14, y + h)
+      ctx.lineTo(tx, y + h)
+      ctx.closePath()
+      ctx.fill()
+    }
+  }
+
+  function drawDefeatRain(time, count, speedMul = 1) {
+    ctx.save()
+    for (let i = 0; i < count; i++) {
+      const h = hash(i + 13)
+      const x = ((h * (STAGE_W + 260) - time * (320 + h * 180) * speedMul) % (STAGE_W + 260) + (STAGE_W + 260)) % (STAGE_W + 260) - 130
+      const y = ((hash(i + 91) * (STAGE_H + 140) + time * (920 + h * 360) * speedMul) % (STAGE_H + 140)) - 70
+      const len = 18 + Math.floor(h * 22)
+      ctx.strokeStyle = i % 7 === 0 ? 'rgba(255, 82, 118, 0.42)' : 'rgba(220, 232, 255, 0.34)'
+      ctx.lineWidth = i % 9 === 0 ? 2 : 1
+      ctx.beginPath()
+      ctx.moveTo(round(x), round(y))
+      ctx.lineTo(round(x - len * 0.28), round(y + len))
+      ctx.stroke()
+    }
+    ctx.restore()
+  }
+
+  function drawDefeatSparks(cx, cy, p, count, spread) {
+    const q = clamp01(p)
+    ctx.save()
+    for (let i = 0; i < count; i++) {
+      const a = hash(i + 3) * tau
+      const dist = (0.18 + 0.82 * hash(i + 51)) * spread * easeOut3(q)
+      const x = cx + Math.cos(a) * dist
+      const y = cy + Math.sin(a) * dist * 0.72
+      const sz = Math.max(2, round((1 - q) * (4 + (i % 5))))
+      rect(ctx, x - sz / 2, y - sz / 2, sz, sz, i % 4 === 0 ? D_IVORY : D_RED)
+    }
+    ctx.restore()
+  }
+
+  function drawFallenBoard(game, age, isBannerPhase) {
+    const zoom = 1.0 + 0.045 * easeOut3(clamp01(age / 0.45))
+    const shakeAmt = isBannerPhase ? kick(age - BANNER_AT, 0.28) * 6 : (kick(age, 0.42) * 14 + kick(age - 0.43, 0.25) * 7)
+    const sx = shakeAmt * Math.sin(age * 92)
+    const sy = shakeAmt * Math.cos(age * 74)
+
+    ctx.save()
+    ctx.translate(round(STAGE_W / 2 + sx), round(STAGE_H / 2 + sy))
+    ctx.scale(zoom, zoom)
+    ctx.translate(-STAGE_W / 2, -STAGE_H / 2)
+
+    ctx.drawImage(world, -16, -16)
+    ambient(ctx, game.time + age)
+
+    // Living enemies continue advancing slightly on the perimeter track
+    for (const e of game.enemies) {
+      if (e.hp <= 0) continue
+      const advD = e.d + Math.min(48, age * 28)
+      const pos = path(advD)
+      const eClone = { ...e, x: pos.x, y: pos.y, d: advD, age: e.age + age, flash: 0 }
+      monster(ctx, atlas, eClone, game.time + age)
+    }
+
+    // Heroes knocked back into stun -> death poses without mutating game.units
+    const units = game.units || []
+    const sorted = units.map((u, idx) => ({ u, idx })).sort((a, b) => a.u.y - b.u.y)
+    for (const { u, idx } of sorted) {
+      const dir = u.face || 1
+      const stagger = (idx % 5) * 0.045
+      const knockP = easeOut3(clamp01(age / 0.30))
+      const arcY = -36 * Math.sin(Math.PI * clamp01(age / 0.36))
+      const ux = u.x - dir * 34 * knockP
+      const uy = u.y + 14 * knockP + arcY
+      const wanted = age < 0.27 + stagger ? 'stun' : 'death'
+      const state = u.def.states?.[wanted] ? wanted : (u.def.states?.stun ? 'stun' : 'idle')
+      const uAge = wanted === 'stun' ? age * 1.1 : (age - (0.27 + stagger)) * 1.15
+      const memberCount = u.squad?.members?.length || 1
+      const unitSc = UNIT_SCALE[u.def.id] || 0.90
+      const ds = depthScale(uy)
+      const sc = unitSc * (memberCount > 1 ? 0.87 : 1.0) * ds
+      shadow(ctx, ux, uy + 24, (memberCount > 1 ? 30 : 38) * ds)
+      const uClone = { ...u, x: ux, y: uy, state, age: Math.max(0, uAge), flash: age < 0.12 ? 1 : 0 }
+      sprite(ctx, uClone, ux, uy + 24, sc)
+    }
+
+    ctx.restore()
+
+    // Progressive Neo-Noir desaturation & dark crimson wash
+    ctx.save()
+    ctx.globalCompositeOperation = 'saturation'
+    ctx.fillStyle = `rgba(68, 68, 68, ${clamp01((age - 0.22) / 0.55) * 0.88})`
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+    ctx.restore()
+    ctx.fillStyle = `rgba(32, 5, 27, ${0.28 * clamp01(age / 0.7)})`
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+  }
+
+  function drawDefeatBanner(game, age, reason) {
+    const isBoss = reason && reason.includes('보스')
+    drawFallenBoard(game, age, true)
+    ctx.fillStyle = 'rgba(8, 7, 14, 0.38)'
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+    drawDefeatRain(age, 197, 0.95)
+
+    const k = Math.max(0, age - BANNER_AT)
+    const d = kick(k, 0.24)
+    const y = 343 + round(14 * d)
+
+    // Full-width black band + double crimson rails + caution slashes
+    rect(ctx, 0, y - 110, STAGE_W, 220, ink)
+    for (const sgn of [-1, 1]) {
+      rect(ctx, 0, y + 109 * sgn - 4, STAGE_W, 8, D_RED)
+      rect(ctx, 0, y + 121 * sgn, STAGE_W, 3, D_RED)
+      defeatTicks(503 + sgn * 488, y - 37, 5, 74, '#8f163b')
+    }
+
+    // Top red-framed breach pill
+    const pillText = isBoss ? 'BOSS TIME OVER' : 'LIMIT 60/60'
+    rect(ctx, 483, 147, 314, 68, ink)
+    ctx.save()
+    ctx.strokeStyle = D_RED
+    ctx.lineWidth = 5
+    ctx.strokeRect(485.5, 149.5, 309, 63)
+    ctx.restore()
+    defeatLabel(pillText, 640, 181, isBoss ? 27 : 32, D_IVORY)
+
+    // Giant DEFEAT slam with chromatic shadow kick
+    defeatLabel('DEFEAT', 640 + round(25 * d), y + 9, 144, '#9c173e')
+    defeatLabel('DEFEAT', 640, y, 144, D_RED)
+
+    // Bottom crimson ribbon
+    const subText = isBoss ? '보스 토벌 실패' : '방어선 붕괴'
+    rect(ctx, 431, y + 113, 418, 81, D_RED)
+    defeatLabel(subText, 640, y + 153, isBoss ? 42 : 48, ink)
+
+    if (d > 0.01) {
+      ctx.fillStyle = `rgba(255, 54, 95, ${0.27 * d})`
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+    }
+  }
+
+  function paintDefeat(game, age, reason = '몬스터 한도 초과') {
+    const isBoss = reason && reason.includes('보스')
+
+    // Phase 1: BREACH (0.00 .. 0.85s)
+    if (age < BANNER_AT) {
+      drawFallenBoard(game, age, false)
+      const washAlpha = 0.14 + 0.44 * kick(age, 0.28) + 0.26 * kick(age - 0.43, 0.18)
+      ctx.fillStyle = `rgba(255, 54, 95, ${washAlpha})`
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+
+      const bw = 8 + round(26 * kick(age, 0.42))
+      ctx.save()
+      ctx.strokeStyle = D_RED
+      ctx.lineWidth = bw
+      ctx.strokeRect(bw / 2, bw / 2, STAGE_W - bw, STAGE_H - bw)
+      ctx.restore()
+
+      if (age < 0.55) drawDefeatSparks(640, 350, age / 0.55, 76, 680)
+      drawDefeatRain(age, 280, 1.1)
+
+      // Top breach gauge bar
+      rect(ctx, 0, 0, STAGE_W, 76, ink)
+      rect(ctx, 0, 76, STAGE_W, 4, D_RED)
+      defeatLabel(isBoss ? 'BOSS' : 'LIMIT', 60, 39, 36, D_RED, 'left')
+      for (let j = 0; j < 60; j++) {
+        rect(ctx, 235 + j * 13, 26, 10, 26, D_RED)
+      }
+      defeatLabel(isBoss ? 'TIME OVER' : '60/60', 1123, 39, isBoss ? 30 : 42, D_RED)
+      return
+    }
+
+    // Phase 2: DEFEAT banner (0.85 .. 1.95s)
+    if (age < SHATTER_AT) {
+      drawDefeatBanner(game, age, reason)
+      return
+    }
+
+    // Phase 3: SHATTER scanline tear (1.95 .. 2.60s)
+    if (age < SHATTER_AT + SHATTER_DUR) {
+      if (!defeatRuins) {
+        drawDefeatBanner(game, SHATTER_AT - 0.01, reason)
+        defeatRuins = document.createElement('canvas')
+        defeatRuins.width = STAGE_W
+        defeatRuins.height = STAGE_H
+        defeatRuins.getContext('2d').drawImage(board, 0, 0)
+      }
+
+      drawFallenBoard(game, SHATTER_AT, true)
+      ctx.fillStyle = 'rgba(8, 7, 14, 0.62)'
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+
+      const k = age - SHATTER_AT
+      const p = clamp01(k / 0.63)
+      for (let j = 0; j < 90; j++) {
+        const stripY = j * 8
+        const dir = j % 2 ? 1 : -1
+        const dist = hash(j + 17)
+        const slide = clamp01((p - dist * 0.45) * 1.82)
+        const dx = round(dir * (kick(k, 0.17) * 90 + 1800 * slide * slide))
+        if (p < 1) {
+          ctx.drawImage(defeatRuins, 0, stripY, STAGE_W, 8, dx, stripY, STAGE_W, 8)
+          rect(ctx, dx + (dir === 1 ? 0 : STAGE_W - 134), stripY, 134, 8, j % 5 ? D_RED : D_IVORY)
+          if (j % 4 === 0) rect(ctx, dx, stripY, STAGE_W, 2, 'rgba(226, 29, 73, 0.63)')
+        }
+      }
+
+      if (k < 0.20) {
+        ctx.fillStyle = `rgba(255, 54, 95, ${0.72 * kick(k, 0.22)})`
+        ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+      }
+      for (let j = 0; j < 63; j++) {
+        const x = 640 + (hash(j) - 0.5) * STAGE_W * (1 + p)
+        const y = 380 + (hash(j + 113) - 0.5) * 760 * (1 + p)
+        rect(ctx, x, y, hash(j + 68) * 124 * (1 - p), 4 + (j % 9), j % 7 ? D_RED : D_IVORY)
+      }
+      drawDefeatRain(age, 240, 0.96)
+      return
+    }
+
+    // Phase 4: Settled dark rainy fallen rooftop behind result modal
+    drawFallenBoard(game, 2.0, true)
+    ctx.fillStyle = 'rgba(8, 7, 14, 0.64)'
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+    drawDefeatRain(age, 180, 0.85)
+  }
+
+  return { paint: paintGameplayScene, paintTitle, paintDeploy, paintDefeat, resetDefeat }
 }

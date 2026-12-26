@@ -24,10 +24,12 @@ try {
 } catch {}
 
 let data, monsters, heroById, houndDef, game, gfx
-let screen = 'title' // 'title' | 'deploying' | 'playing' | 'paused' | 'result'
+let screen = 'title' // 'title' | 'deploying' | 'playing' | 'paused' | 'defeating' | 'result'
 let codexTab = 'recipes', highlightRecipeId = '', lastTrackerSig = ''
 let titleIndex = 0, titleTime = 0, deployAge = 0
 const DEPLOY_DUR = 0.48
+let defeatAge = 0, defeatActive = false, defeatReason = '', defeatSlamPlayed = false, defeatShatterPlayed = false
+const DEFEAT_SLAM_AT = 0.85, DEFEAT_SHATTER_AT = 1.95, DEFEAT_TOTAL = 2.65
 let speed = 1, hover = null, press = null, drag = null, selectBox = null, lastTap = null, lastPortrait, ultTimer = null
 let benchTierFilter = -1, lastVaultSig = '', hoverBenchZone = false
 const benchSlotPortraits = new Map()
@@ -893,6 +895,14 @@ function initMatch() {
   lastVaultSig = ''
   cancelDrag()
   juice.stopMs = juice.shakePx = juice.lastCritStopAt = 0
+  defeatAge = 0
+  defeatActive = false
+  defeatReason = ''
+  defeatSlamPlayed = false
+  defeatShatterPlayed = false
+  delete stage.dataset.defeat
+  modal.classList.remove('defeat-modal')
+  gfx?.resetDefeat()
   $('toast').hidden = $('banner').hidden = true
   $('start').disabled = false
   refresh()
@@ -922,6 +932,7 @@ function returnToTitle() {
 }
 
 function show(title, html, options, targetScreen = screen) {
+  modal.classList.remove('defeat-modal')
   closeCodex()
   setGambleOpen(false)
   setPickOpen(false)
@@ -944,17 +955,60 @@ function show(title, html, options, targetScreen = screen) {
   $('options').lastElementChild.focus()
 }
 
+function startDefeatSequence() {
+  if (defeatActive) return
+  closeCodex()
+  setGambleOpen(false)
+  setPickOpen(false)
+  setBenchOpen(false)
+  cancelDrag()
+  hover = null
+  clearTimeout(ultTimer)
+  $('ult-cutin').hidden = true
+  $('toast').hidden = $('banner').hidden = true
+  defeatAge = 0
+  defeatActive = true
+  defeatReason = game.result || '몬스터 한도 초과'
+  defeatSlamPlayed = false
+  defeatShatterPlayed = false
+  stage.dataset.defeat = '1'
+  gfx?.resetDefeat()
+  sfx.defeatBreach()
+  setScreen('defeating')
+  refresh()
+}
+
 function finish() {
   const won = game.result === 'victory'
-  const options = [['타이틀로', returnToTitle], ['다시 시작', restartMatch]]
-  if (won) options.push(['무한 모드', () => {
-    game.result = ''
-    game.endless = true
-    setScreen('playing')
-    game.next()
-  }])
-  show(won ? '방어 성공!' : '방어 실패', (won ? FINAL_WAVE + ' 웨이브를 모두 막았습니다!' : game.result)
-    + '<p>WAVE ' + game.wave + ' · 처치 ' + game.kills + '</p>', options, 'result')
+  if (won) {
+    const options = [['타이틀로', returnToTitle], ['다시 시작', restartMatch], ['무한 모드', () => {
+      game.result = ''
+      game.endless = true
+      setScreen('playing')
+      game.next()
+    }]]
+    show('방어 성공!', FINAL_WAVE + ' 웨이브를 모두 막았습니다!'
+      + '<p>WAVE ' + game.wave + ' · 처치 ' + game.kills + '</p>', options, 'result')
+    return
+  }
+  const isBoss = defeatReason.includes('보스') || (game.result && game.result.includes('보스'))
+  const highCount = [...game.squads, ...game.bench].filter(s => s.def.rank >= 3).length
+  const badgeText = isBoss ? 'BOSS TIME OVER' : 'LIMIT 60/60'
+  const reasonText = game.result || defeatReason || '몬스터 한도 초과'
+  const html = `<div class="defeat-summary">
+    <div class="defeat-badge">${badgeText}</div>
+    <p class="defeat-reason">${reasonText}</p>
+    <div class="defeat-stats">
+      <div><span>WAVE</span><strong>${String(game.wave || 1).padStart(2, '0')}</strong></div>
+      <div><span>처치</span><strong>${game.kills}</strong></div>
+      <div><span>전설·무장</span><strong>${highCount}</strong></div>
+    </div>
+  </div>`
+  show(isBoss ? 'DEFEAT // 보스 토벌 실패' : 'DEFEAT // 방어선 붕괴', html, [
+    ['타이틀로', returnToTitle],
+    ['다시 시작', restartMatch]
+  ], 'result')
+  modal.classList.add('defeat-modal')
 }
 
 function help(fromScreen = 'paused') {
@@ -1244,6 +1298,14 @@ document.addEventListener('keydown', e => {
     }
     return
   }
+  if (screen === 'defeating') {
+    if (!e.repeat && defeatAge >= 0.45 && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) {
+      e.preventDefault()
+      defeatAge = DEFEAT_TOTAL
+      finish()
+    }
+    return
+  }
   if (screen !== 'playing' || !keys[e.code]) return
   e.preventDefault()
   if (!e.repeat && (drawer.hidden || e.code === 'KeyR' || e.code === 'KeyP')) $(keys[e.code]).click()
@@ -1257,6 +1319,11 @@ function pointer(e) {
 }
 board.oncontextmenu = e => e.preventDefault()
 board.onpointerdown = e => {
+  if (screen === 'defeating' && defeatAge >= 0.45 && e.isPrimary) {
+    defeatAge = DEFEAT_TOTAL
+    finish()
+    return
+  }
   if (screen !== 'playing' || !game || !e.isPrimary) return
   sfx.unlock()
   const p = pointer(e)
@@ -1415,7 +1482,25 @@ function frame(now) {
         refresh()
         lastHud = now
       }
-      if (game.result) finish()
+      if (game.result) {
+        if (game.result === 'victory') finish()
+        else startDefeatSequence()
+      }
+    } else if (screen === 'defeating') {
+      defeatAge += dtSec
+      if (!defeatSlamPlayed && defeatAge >= DEFEAT_SLAM_AT) {
+        defeatSlamPlayed = true
+        sfx.defeatSlam()
+      }
+      if (!defeatShatterPlayed && defeatAge >= DEFEAT_SHATTER_AT) {
+        defeatShatterPlayed = true
+        sfx.defeatShatter()
+      }
+      gfx.paintDefeat(game, defeatAge, defeatReason)
+      if (defeatAge >= DEFEAT_TOTAL) finish()
+    } else if (screen === 'result' && defeatActive) {
+      defeatAge += dtSec
+      gfx.paintDefeat(game, Math.max(DEFEAT_TOTAL, defeatAge), defeatReason)
     }
   }
   requestAnimationFrame(frame)
@@ -1443,6 +1528,22 @@ async function init() {
   initMatch()
   setScreen('title')
   stage.inert = false
+  window.__rtdDefeatQA = {
+    trigger(reason = '몬스터 한도 초과') {
+      if (screen !== 'playing') return
+      game.result = reason
+      startDefeatSequence()
+    },
+    seek(sec) {
+      if (!defeatActive) return
+      defeatAge = sec
+      gfx.paintDefeat(game, defeatAge, defeatReason)
+      if (sec >= DEFEAT_TOTAL && screen === 'defeating') finish()
+    },
+    getScreen() {
+      return screen
+    }
+  }
   requestAnimationFrame(frame)
 }
 init().catch(error => {
