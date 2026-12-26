@@ -36,6 +36,65 @@ const portraitCrops = {
   whitewing_angel: [40, 44, 48],
   armed_soratetsu: [36, 22, 54]
 }
+// Per-unit canonical height multipliers (normalized against each sprite's true head-to-foot pixel height)
+// T1 Tall Male (~74.5px): 리베르, 윌슨, 무장 윌슨, 량, 울란누르
+// T2 Male Avg (~71.0px): 가름, 강림도령, 라비, 렌야, 사무엘, 소라테츠, 소라테츠/신기합일, 슌, 왈도, 제우스
+// T3 Tall Female (~66.5px): 김빛, 니야, 린, 무장 린, 바르테스, 시노, 에리얼, 에피스티나, 키라, 히바나
+// T4 Female Avg (~60.5px): C, 가브리엘, 마키나, 미르칼라, 엘리리프, 엘리시아, 오티나, 유서연, 유서연(무장), 조피아, 코코, 클레이, 플레어, 하늬, 하디, 헤카테
+// T5 Boy (~54.5px): 자미엘
+// T6 Smallest (~51.0px): 아마츠키, 자미엘S
+export const UNIT_SCALE = {
+  // T1: 장신 남성 (남성 평균보다 아주 조금 더 큼)
+  cyansword_hero: 1.11,
+  blonde_kunai: 1.05,
+  armed_wilson: 1.05,
+  ryang_glaive: 1.26,
+  spear_veteran: 0.97,
+  // T2: 남성 평균 (175~180cm 평준화)
+  garm_claw: 1.06,
+  dopo_club: 1.06,
+  dagger_rider: 0.99,
+  monk_whip: 1.00,
+  samuel_hybrid: 1.00,
+  katana_master: 1.01,
+  armed_soratetsu: 1.08,
+  shun_wraith: 0.99,
+  suit_gunfu: 1.06,
+  spiral_brawler: 1.04,
+  // T3: 장신 여성 (남성 평균보다 조금 작음)
+  scar_fighter: 0.98,
+  niya_maid: 0.92,
+  sniper_elite: 0.92,
+  armed_rin: 0.92,
+  pink_flower: 0.90,
+  hakama_iaido: 0.98,
+  blackwing_angel: 1.04,
+  necro_scythe: 0.98,
+  kunoichi: 0.92,
+  hairpin_needle: 0.92,
+  // T4: 여성 평균 (남성보다 확실히 작게 통일)
+  batwing_demon: 0.88,
+  whitewing_angel: 1.16,
+  makina_drone: 0.93,
+  furcoat_boss: 0.90,
+  redcoat_chain: 0.84,
+  elysia_draw: 0.89,
+  pistol_girl: 0.86,
+  seoyeon_sniper: 0.84,
+  armed_seoyeon: 0.79,
+  blood_dress: 0.89,
+  mint_butterfly: 0.84,
+  blonde_sword: 0.84,
+  rapier_flame: 0.84,
+  oni_brawler: 0.85,
+  wolf_rubysword: 0.90,
+  poncho_recon: 0.84,
+  // T5: 소년 (작게)
+  cloak_rifle: 0.81,
+  // T6: 소녀 / 최소 (여성 평균보다 확실히 작게)
+  gumiho_fire: 0.84,
+  jamiel_s: 0.74
+}
 export function portrait(canvas, d) {
   const ctx = canvas.getContext('2d')
   ctx.imageSmoothingEnabled = false
@@ -253,7 +312,8 @@ function echoSprite(ctx, echoDef, u, x, y, scale, time) {
 }
 function hero(ctx, u, n, time = 0, byId = null) {
   const ds = depthScale(u.y)
-  const s = (n > 1 ? 0.78 : u.def.rank === 4 ? 0.94 : 0.90) * ds
+  const unitSc = UNIT_SCALE[u.def.id] || 0.90
+  const s = unitSc * (n > 1 ? 0.87 : 1.0) * ds
   // Signature counter-rotating dual seal under Rank-4 Armed units
   if (u.def.rank === 4) {
     ctx.save()
@@ -286,9 +346,11 @@ function hero(ctx, u, n, time = 0, byId = null) {
     ring(ctx, {x: u.x, y: u.y + 24}, (n > 1 ? 20 : 25) * ds, u.def.meta.color, time * 4, 9, PERSPECTIVE_Y)
     ctx.restore()
   }
-  shadow(ctx, u.x, u.y + 24, (n > 1 ? 30 : u.def.rank === 4 ? 42 : 38) * ds)
+  const shW = (n > 1 ? 30 : u.def.rank === 4 ? 42 : 38) * Math.min(1.18, Math.max(0.78, unitSc / 0.94)) * ds
+  shadow(ctx, u.x, u.y + 24, shW)
   if (u.def.meta?.echoId && byId?.[u.def.meta.echoId]) {
-    echoSprite(ctx, byId[u.def.meta.echoId], u, u.x, u.y + 24, s * 0.94, time)
+    const echoSc = (UNIT_SCALE[u.def.meta.echoId] || unitSc) * (n > 1 ? 0.82 : 0.94) * ds
+    echoSprite(ctx, byId[u.def.meta.echoId], u, u.x, u.y + 24, echoSc, time)
   }
   sprite(ctx, u, u.x, u.y + 24, s)
   // Bespoke orbiting weapon motes for Armed Wilson (Kira blades), Armed Rin (Zamiel mana shells) & Armed Seoyeon (JamielS cores)
