@@ -103,6 +103,8 @@
       <div class="vdiv"></div>
       <span id="used" hidden>5</span>
       <div class="hud-group hud-controls">
+        <button id="select-all" class="auto-btn" title="전장 유닛 전체 선택 (V / Ctrl+A)"><span>전체선택</span></button>
+        <button id="hold-all" class="auto-btn" aria-pressed="false" title="전장 모든 유닛 위치 고정 / 해제 (G)"><i aria-hidden="true"></i><span>전체홀드</span></button>
         <button id="auto-merge" class="auto-btn" aria-pressed="false" title="같은 유닛 3명 도달 시 자동 합성 (A)"><i aria-hidden="true"></i><span>자동합성</span></button>
         <button id="auto-awaken" class="auto-btn" aria-pressed="false" title="같은 전설 2명 보유 시 자동 각성 (Z)"><i aria-hidden="true"></i><span>자동각성</span></button>
         <button id="speed" title="전투 속도 (F)"><b>x1</b></button>
@@ -134,6 +136,10 @@
           <button id="merge" class="sq-btn" disabled title="같은 유닛 3명 합성">
             <i data-icon="sword"></i>
             <span class="micro">합성</span>
+          </button>
+          <button id="hold" class="sq-btn" disabled aria-pressed="false" title="선택된 유닛 위치 고정 / 해제 (H)">
+            <i data-icon="crosshair"></i>
+            <span class="micro">홀드</span>
           </button>
           <button id="store" class="sq-btn" disabled title="보관함 수납 / 전장 출격">
             <i data-icon="chevron_up"></i>

@@ -10,6 +10,7 @@ const titleItems = [...document.querySelectorAll('.title-item')]
 const tracks = { physical: 'phys', magic: 'magic', debuffer: 'debuff' }
 const keys = {
   Space: 'summon', KeyS: 'summon', KeyQ: 'lucky', KeyW: 'jackpot', KeyE: 'pick-toggle',
+  KeyH: 'hold', KeyG: 'hold-all', KeyV: 'select-all',
   KeyB: 'bench-expand', KeyR: 'recipes', KeyF: 'speed', KeyP: 'pause', KeyA: 'auto-merge', KeyZ: 'auto-awaken',
   Digit1: 'physical', Digit2: 'magic', Digit3: 'debuffer'
 }
@@ -27,7 +28,7 @@ let screen = 'title' // 'title' | 'deploying' | 'playing' | 'paused' | 'result'
 let codexTab = 'recipes', highlightRecipeId = '', lastTrackerSig = ''
 let titleIndex = 0, titleTime = 0, deployAge = 0
 const DEPLOY_DUR = 0.48
-let speed = 1, hover = null, press = null, drag = null, lastTap = null, lastPortrait, ultTimer = null
+let speed = 1, hover = null, press = null, drag = null, selectBox = null, lastTap = null, lastPortrait, ultTimer = null
 let benchTierFilter = -1, lastVaultSig = '', hoverBenchZone = false
 const benchSlotPortraits = new Map()
 const juice = { stopMs: 0, shakePx: 0, shakeAge: 0, shakeDur: .22, lastCritStopAt: 0 }
@@ -208,7 +209,7 @@ function drawPickShop() {
 }
 function select(uid = 0) {
   if (!game) return
-  game.selectedUid = uid && game.allSquads().some(s => s.uid === uid) ? uid : 0
+  game.setSelection(uid ? [uid] : [])
 }
 function benchDropZoneAtClient(clientX, clientY) {
   const el = document.elementFromPoint(clientX, clientY)
@@ -435,10 +436,46 @@ function drawVault(force = false) {
 }
 function updateUnitDock(craftable) {
   const dock = $('unit-dock')
+  const selField = game.selectedFieldSquads()
+  const holdBtn = $('hold')
+  const storeBtn = $('store')
+  if (selField.length > 1) {
+    dock.classList.remove('empty')
+    if (lastPortrait !== 'multi') {
+      portrait($('portrait'), selField[0].def)
+      lastPortrait = 'multi'
+      dock.style.setProperty('--tier', '#7cf2ff')
+    }
+    const totalUnits = selField.reduce((n, s) => n + s.members.length, 0)
+    const totalAtk = selField.reduce((n, s) => n + game.stats(s.members[0]).atk * s.members.length, 0)
+    const totalDps = selField.reduce((n, s) => n + game.stats(s.members[0]).dps * s.members.length, 0)
+    const allLocked = selField.every(s => s.locked)
+    put('name', `다중 선택`)
+    put('tier', `${selField.length}팀`)
+    put('stack-badge', `${totalUnits}명`)
+    put('atk', totalAtk)
+    put('dps', totalDps)
+    put('type', '우클릭·드래그 이동')
+    put('reach', '')
+    const roleHtml = allLocked ? '<span class="role-tag heavy">고정중</span>' : '<span class="role-tag bond">그룹</span>'
+    if ($('role-tags').innerHTML !== roleHtml) $('role-tags').innerHTML = roleHtml
+    put($('sell').querySelector('b'), 0)
+    $('merge').disabled = true
+    $('sell').disabled = true
+    holdBtn.disabled = false
+    holdBtn.setAttribute('aria-pressed', String(allLocked))
+    put(holdBtn.querySelector('.micro'), allLocked ? '고정중' : '홀드')
+    storeBtn.disabled = false
+    storeBtn.classList.remove('bench-mode')
+    put(storeBtn.querySelector('.micro'), '보관')
+    storeBtn.title = `선택된 ${selField.length}팀 모두 보관함 수납`
+    $('reroll').hidden = true
+    $('craft-quick').hidden = true
+    return
+  }
   const sq = game.selectedSquad()
   const u = sq?.members[0] || null
   dock.classList.toggle('empty', !u)
-  const storeBtn = $('store')
   if (!u) {
     if (lastPortrait !== null) {
       portrait($('portrait'), null)
@@ -456,6 +493,9 @@ function updateUnitDock(craftable) {
     put($('sell').querySelector('b'), 0)
     $('merge').disabled = true
     $('sell').disabled = true
+    holdBtn.disabled = true
+    holdBtn.setAttribute('aria-pressed', 'false')
+    put(holdBtn.querySelector('.micro'), '홀드')
     storeBtn.disabled = true
     storeBtn.classList.remove('bench-mode')
     put(storeBtn.querySelector('.micro'), '보관')
@@ -465,7 +505,7 @@ function updateUnitDock(craftable) {
   }
   const d = u.def, n = sq.members.length
   const sqBonds = game.bondsForSquad(sq)
-  const roleHtml = roleBadgesHtml(d, sqBonds) + (sq.onBench ? '<span class="role-tag bond">보관중</span>' : '')
+  const roleHtml = roleBadgesHtml(d, sqBonds) + (sq.onBench ? '<span class="role-tag bond">보관중</span>' : sq.locked ? '<span class="role-tag heavy">고정중</span>' : '')
   if (lastPortrait !== d) {
     portrait($('portrait'), d)
     lastPortrait = d
@@ -482,6 +522,9 @@ function updateUnitDock(craftable) {
   put('dps', stats.dps * n)
   put($('sell').querySelector('b'), game.refund(u))
   $('sell').disabled = false
+  holdBtn.disabled = !!sq.onBench
+  holdBtn.setAttribute('aria-pressed', String(!sq.onBench && !!sq.locked))
+  put(holdBtn.querySelector('.micro'), (!sq.onBench && sq.locked) ? '고정중' : '홀드')
   storeBtn.disabled = false
   storeBtn.classList.toggle('bench-mode', sq.onBench)
   put(storeBtn.querySelector('.micro'), sq.onBench ? '출격' : '보관')
@@ -638,13 +681,16 @@ function refresh() {
   $('recipe-badge').hidden = !readyCount
   put('recipe-badge', readyCount + '!')
   $('recipes').classList.toggle('ready', readyCount > 0)
+  const allHeld = !!game.holdAll || (game.squads.length > 0 && game.squads.every(s => s.locked))
+  $('hold-all').setAttribute('aria-pressed', String(allHeld))
+  $('select-all').disabled = game.squads.length === 0
   updateTracker()
   drawBench()
   updateUnitDock(available)
 }
 
 function cancelDrag() {
-  press = drag = lastTap = null
+  press = drag = selectBox = lastTap = null
   hover = null
   clearBenchDropHover()
   board.style.cursor = 'default'
@@ -909,8 +955,9 @@ function help(fromScreen = 'paused') {
     : () => pause()
   show('게임 방법', `<p><b>60 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 보스 포효 원형 경고(붉은 원)가 뜨면 분대를 드래그해 피하세요. 맞으면 1.6초간 기절합니다.</p>
     <p><b>자율 이동 · 무제한 보관함 · 일괄보관</b><br>출격 분대와 보관함 모두 인원 제한이 없습니다. 하단 보관함은 등급별·캐릭터별로 자동 정리되며, [일괄보관]과 [펼치기(B)]로 등급별 대량 보관/출격이 가능합니다. 보관함 유닛도 조합식·무장 합체·인연 시너지가 100% 유지되며 자동 합성에서 보호됩니다.</p>
+    <p><b>다중 선택 · 그룹 이동 · 위치 홀드</b><br>빈 바닥을 드래그해 박스 선택하거나 <b>전체선택(V / Ctrl+A)</b>·<b>Shift+클릭</b>으로 여러 팀을 묶어 <b>우클릭</b> 또는 <b>드래그</b>로 한 번에 이동하세요. <b>홀드(H)</b>는 선택 유닛 위치 고정, <b>전체홀드(G)</b>는 전장 전체 고정입니다.</p>
     <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>1성 구매(E): 50G 또는 보스 처치 시 층별 무료 티켓(1~6장)</p>
-    <p>Space 소환　Q / W 도박　E 1성 구매　B 보관함<br>1 / 2 / 3 강화　R 조합식　F 속도　P 정지　M 음소거</p>`,
+    <p>Space 소환　V 전체선택　H 홀드　G 전체홀드<br>Q/W 도박　E 1성　B 보관함　R 도감　F 속도　P 정지</p>`,
     [[backLabel, backAction]], fromScreen)
 }
 
@@ -1065,7 +1112,26 @@ for (const tab of $('bench-filters').children) {
     drawBench()
   }
 }
+command('select-all', () => {
+  const n = game.selectAllField()
+  if (n) { sfx.nav(); notify(`전체 선택 · ${n}팀`, '#7cf2ff') }
+})
+command('hold-all', () => {
+  if (game.toggleHoldAll() !== null) sfx.nav()
+})
+command('hold', () => {
+  if (game.toggleHoldSelected() !== null) sfx.nav()
+})
 command('store', () => {
+  const selField = game.selectedFieldSquads()
+  if (selField.length > 1) {
+    let landed = null
+    for (const s of [...selField]) landed = game.storeSquad(s.uid, true) || landed
+    sfx.nav()
+    notify(`선택 보관 · ${selField.length}팀`, '#7cf2ff')
+    select(landed?.uid || 0)
+    return
+  }
   const sq = game.selectedSquad()
   if (!sq) return
   if (sq.onBench) {
@@ -1116,7 +1182,13 @@ for (const [id, gems] of [['lucky', 2], ['jackpot', 5]]) {
 }
 
 document.addEventListener('keydown', e => {
-  if (!game || e.ctrlKey || e.metaKey || e.altKey) return
+  if (!game) return
+  if (e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyA' && screen === 'playing' && !modal.open && drawer.hidden) {
+    e.preventDefault()
+    if (!e.repeat) $('select-all').click()
+    return
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return
   if (e.code === 'KeyM' && !e.repeat) {
     sfx.toggleMute()
     updateSoundUI()
@@ -1142,6 +1214,9 @@ document.addEventListener('keydown', e => {
     } else if (!benchPop.hidden) {
       sfx.back()
       setBenchOpen(false)
+    } else if (game.selectedUids.size > 1) {
+      select(0)
+      refresh()
     }
     return
   }
@@ -1171,21 +1246,38 @@ function pointer(e) {
   const y = (e.clientY - bounds.top) * STAGE_H / bounds.height
   return { x, y, squad: game ? game.squadAt(x, y, 38) : null }
 }
+board.oncontextmenu = e => e.preventDefault()
 board.onpointerdown = e => {
-  if (screen !== 'playing' || !game || !e.isPrimary || e.button !== 0) return
+  if (screen !== 'playing' || !game || !e.isPrimary) return
   sfx.unlock()
+  const p = pointer(e)
+  if (e.button === 2) {
+    e.preventDefault()
+    setGambleOpen(false)
+    setPickOpen(false)
+    if (game.selectedFieldSquads().length > 0) {
+      game.moveSquads([...game.selectedUids], p.x, p.y)
+      sfx.nav()
+      refresh()
+    }
+    return
+  }
+  if (e.button !== 0) return
   setGambleOpen(false)
   setPickOpen(false)
-  const p = pointer(e)
-  press = { source: 'field', uid: p.squad?.uid || 0, x: p.x, y: p.y, clientX: e.clientX, clientY: e.clientY }
+  press = { source: 'field', uid: p.squad?.uid || 0, x: p.x, y: p.y, shift: e.shiftKey, clientX: e.clientX, clientY: e.clientY }
 }
 window.addEventListener('pointermove', e => {
   if (screen !== 'playing' || !game || !e.isPrimary) return
   const p = pointer(e)
   hover = p.squad
   const moved = press && Math.hypot(press.clientX - e.clientX, press.clientY - e.clientY) > 8
-  if (press && press.uid && (drag || moved)) {
-    drag = { source: press.source, uid: press.uid, x: p.x, y: p.y }
+  if (press && press.source === 'field' && !press.uid && (selectBox || moved)) {
+    selectBox = { x1: press.x, y1: press.y, x2: p.x, y2: p.y }
+  } else if (press && press.uid && (drag || moved)) {
+    const uids = (press.source === 'field' && game.selectedUids.size > 1 && game.selectedUids.has(press.uid))
+      ? [...game.selectedUids] : [press.uid]
+    drag = { source: press.source, uid: press.uid, uids, x: p.x, y: p.y }
   }
   if (drag && drag.source === 'field') {
     const inZone = benchDropZoneAtClient(e.clientX, e.clientY)
@@ -1198,7 +1290,7 @@ window.addEventListener('pointermove', e => {
       }
     }
   }
-  board.style.cursor = drag ? 'grabbing' : p.squad ? 'grab' : 'default'
+  board.style.cursor = drag ? 'grabbing' : selectBox ? 'crosshair' : p.squad ? 'grab' : 'default'
 })
 window.addEventListener('pointercancel', cancelDrag)
 board.onpointerleave = () => { if (!drag) hover = null }
@@ -1207,12 +1299,24 @@ window.addEventListener('pointerup', e => {
   const p = pointer(e)
   const dropOnBench = benchDropZoneAtClient(e.clientX, e.clientY)
   const now = performance.now()
-  if (drag) {
+  if (selectBox) {
+    const n = game.selectInRect(selectBox.x1, selectBox.y1, selectBox.x2, selectBox.y2, press.shift)
+    if (n) sfx.nav()
+    cancelDrag()
+  } else if (drag) {
     if (drag.source === 'field') {
       if (dropOnBench) {
-        const res = game.storeSquad(drag.uid)
-        if (res) sfx.nav()
+        if (drag.uids?.length > 1) {
+          for (const id of drag.uids) game.storeSquad(id, true)
+          notify(`선택 보관 · ${drag.uids.length}팀`, '#7cf2ff')
+        } else {
+          game.storeSquad(drag.uid)
+        }
+        sfx.nav()
         runAutoSweep()
+      } else if (drag.uids?.length > 1) {
+        game.moveSquads(drag.uids, p.x, p.y)
+        sfx.nav()
       } else {
         const hitSq = game.squadAt(p.x, p.y, 38)
         const targetUid = hitSq && hitSq.uid !== drag.uid ? hitSq.uid : 0
@@ -1244,15 +1348,21 @@ window.addEventListener('pointerup', e => {
   } else {
     const hitSq = game.squadAt(p.x, p.y, 38)
     if (hitSq && hitSq.uid === press.uid) {
-      const canDoubleFuse = (hitSq.members.length === 3 && !game.isProtectedSquad(hitSq))
-        || (hitSq.def.rank >= 3 && game.partner(hitSq.members[0]))
-      if (hitSq.uid === lastTap?.uid && now - lastTap.time < 380 && canDoubleFuse) {
-        const fused = game.merge(hitSq.uid)
-        if (fused) { sfx.merge(); runAutoSweep() }
+      if (press.shift) {
+        game.toggleSelectUid(hitSq.uid)
+        sfx.nav()
         lastTap = null
       } else {
-        select(hitSq.uid)
-        lastTap = { uid: hitSq.uid, time: now }
+        const canDoubleFuse = (hitSq.members.length === 3 && !game.isProtectedSquad(hitSq))
+          || (hitSq.def.rank >= 3 && game.partner(hitSq.members[0]))
+        if (hitSq.uid === lastTap?.uid && now - lastTap.time < 380 && canDoubleFuse) {
+          const fused = game.merge(hitSq.uid)
+          if (fused) { sfx.merge(); runAutoSweep() }
+          lastTap = null
+        } else {
+          select(hitSq.uid)
+          lastTap = { uid: hitSq.uid, time: now }
+        }
       }
     } else {
       select(0)
@@ -1291,7 +1401,7 @@ function frame(now) {
         game.step(dt)
         elapsed -= dt
       }
-      gfx.paint(game, hover, drag, shakeOffset(), highlightRecipeId)
+      gfx.paint(game, hover, drag, shakeOffset(), highlightRecipeId, selectBox)
       if (now - lastHud > 75 || game.result) {
         refresh()
         lastHud = now

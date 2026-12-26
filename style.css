@@ -433,7 +433,7 @@ kbd {
 .threat-bar {
   position: relative;
   flex: 1;
-  max-width: 330px;
+  max-width: 248px;
   height: 22px;
   margin: 0 auto;
   background: #161522;
@@ -509,13 +509,20 @@ kbd {
 #auto-merge[aria-pressed="true"] i {
   background: var(--cyan);
 }
-#auto-awaken[aria-pressed="true"] {
+#auto-awaken[aria-pressed="true"],
+#hold-all[aria-pressed="true"] {
   border-color: var(--gold);
   color: var(--ivory);
   background: #2b2110;
 }
-#auto-awaken[aria-pressed="true"] i {
+#auto-awaken[aria-pressed="true"] i,
+#hold-all[aria-pressed="true"] i {
   background: var(--gold);
+}
+#select-all:enabled:hover {
+  border-color: var(--cyan);
+  color: var(--cyan);
+  background: #112430;
 }
 #speed {
   width: 40px;
@@ -636,11 +643,11 @@ kbd {
 .unit-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .sq-btn {
-  width: 48px;
+  width: 44px;
   height: 58px;
   padding: 4px 2px;
   flex-direction: column;
@@ -665,6 +672,15 @@ kbd {
   border-color: var(--cyan);
 }
 
+#hold {
+  border-color: #6b7290;
+  background: #111524;
+}
+#hold[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: #2b2110;
+}
+#hold[aria-pressed="true"] .micro { color: var(--gold); }
 #store {
   border-color: var(--cyan);
   background: #0e1e2b;

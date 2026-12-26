@@ -181,6 +181,8 @@ export class Match {
     this.squads = []
     this.bench = []
     this.selectedUid = 0
+    this.selectedUids = new Set()
+    this.holdAll = false
     this._nextUid = 1
     this.enemies = []
     this.fallen = []
@@ -219,6 +221,113 @@ export class Match {
   selectedSquad() {
     if (!this.selectedUid) return null
     return this.allSquads().find(s => s.uid === this.selectedUid) || null
+  }
+  selectedFieldSquads() {
+    return this.squads.filter(s => this.selectedUids.has(s.uid))
+  }
+  setSelection(uids) {
+    const valid = new Set(this.allSquads().map(s => s.uid))
+    const list = uids instanceof Set ? [...uids] : Array.isArray(uids) ? uids : (uids ? [uids] : [])
+    const next = list.filter(id => valid.has(id))
+    this.selectedUids = new Set(next)
+    this.selectedUid = next[0] || 0
+    return next
+  }
+  toggleSelectUid(uid) {
+    const s = this.squads.find(q => q.uid === uid)
+    if (!s) return []
+    const fieldSet = new Set(this.squads.map(q => q.uid))
+    for (const id of [...this.selectedUids]) {
+      if (!fieldSet.has(id)) this.selectedUids.delete(id)
+    }
+    if (this.selectedUids.has(uid)) this.selectedUids.delete(uid)
+    else this.selectedUids.add(uid)
+    this.selectedUid = [...this.selectedUids][0] || 0
+    return [...this.selectedUids]
+  }
+  selectAllField() {
+    this.selectedUids = new Set(this.squads.map(s => s.uid))
+    this.selectedUid = this.squads[0]?.uid || 0
+    return this.squads.length
+  }
+  selectInRect(x1, y1, x2, y2, additive = false) {
+    const minX = Math.min(x1, x2) - 16, maxX = Math.max(x1, x2) + 16
+    const minY = Math.min(y1, y2) - 16, maxY = Math.max(y1, y2) + 16
+    const fieldSet = new Set(this.squads.map(s => s.uid))
+    const next = new Set(additive ? [...this.selectedUids].filter(id => fieldSet.has(id)) : [])
+    for (const s of this.squads) {
+      if (s.x >= minX && s.x <= maxX && s.y >= minY && s.y <= maxY) next.add(s.uid)
+    }
+    this.selectedUids = next
+    this.selectedUid = [...next][0] || 0
+    return next.size
+  }
+  moveSquads(uids, tx, ty) {
+    const idSet = uids instanceof Set ? uids : new Set(uids)
+    const targets = this.squads.filter(s => idSet.has(s.uid))
+    if (!targets.length) return 0
+    const center = clampToDeck(tx, ty, 28, 18)
+    const n = targets.length
+    if (n === 1) {
+      const s = targets[0]
+      s.holdX = center.x; s.holdY = center.y
+      s.holdTime = s.locked ? 0 : 2.6
+      s.hasGoal = false
+    } else {
+      const cols = Math.ceil(Math.sqrt(n))
+      const rows = Math.ceil(n / cols)
+      const spacingX = 44, spacingY = 34
+      targets.forEach((s, idx) => {
+        const c = idx % cols, r = Math.floor(idx / cols)
+        const ox = (c - (cols - 1) / 2) * spacingX + (r % 2 ? spacingX * 0.18 : 0)
+        const oy = (r - (rows - 1) / 2) * spacingY
+        const p = clampToDeck(center.x + ox, center.y + oy, 28, 18)
+        s.holdX = p.x; s.holdY = p.y
+        s.holdTime = s.locked ? 0 : 2.8
+        s.hasGoal = false
+      })
+    }
+    this.effect('move_ping', center, '#7cf2ff', .42)
+    return n
+  }
+  toggleHoldSelected() {
+    const targets = this.selectedFieldSquads()
+    if (!targets.length) return null
+    const nextLock = !targets.every(s => s.locked)
+    for (const s of targets) {
+      s.locked = nextLock
+      if (nextLock) {
+        const p = clampToDeck(s.x, s.y, 28, 18)
+        s.holdX = p.x; s.holdY = p.y; s.holdTime = 0; s.hasGoal = false
+        s.vx = s.vy = 0; s.moving = false
+      } else {
+        s.holdTime = 0
+      }
+    }
+    this.holdAll = this.squads.length > 0 && this.squads.every(s => s.locked)
+    this.notify(
+      nextLock
+        ? (targets.length > 1 ? `위치 고정 · ${targets.length}팀` : `위치 고정 · ${targets[0].def.name}`)
+        : (targets.length > 1 ? `자율 이동 해제 · ${targets.length}팀` : `자율 이동 해제 · ${targets[0].def.name}`),
+      nextLock ? '#ffd452' : '#7cf2ff'
+    )
+    return nextLock
+  }
+  toggleHoldAll() {
+    const nextLock = !(this.holdAll || (this.squads.length > 0 && this.squads.every(s => s.locked)))
+    this.holdAll = nextLock
+    for (const s of this.squads) {
+      s.locked = nextLock
+      if (nextLock) {
+        const p = clampToDeck(s.x, s.y, 28, 18)
+        s.holdX = p.x; s.holdY = p.y; s.holdTime = 0; s.hasGoal = false
+        s.vx = s.vy = 0; s.moving = false
+      } else {
+        s.holdTime = 0
+      }
+    }
+    this.notify(nextLock ? `전체 위치 고정 · ${this.squads.length}팀` : '전체 자율 이동 전환', nextLock ? '#ffd452' : '#7cf2ff')
+    return nextLock
   }
   squadOf(u) { return u?.squad || null }
   squadAt(x, y, radius = 36) {
@@ -383,6 +492,7 @@ export class Match {
       x: p.x, y: p.y,
       vx: 0, vy: 0,
       holdTime: 0, holdX: p.x, holdY: p.y,
+      locked: onBench ? false : !!this.holdAll,
       goalX: p.x, goalY: p.y, hasGoal: false,
       aiCd: Math.random() * 0.25,
       moving: false,
@@ -399,7 +509,8 @@ export class Match {
       const idx = this.squads.indexOf(s)
       if (idx >= 0) this.squads.splice(idx, 1)
     }
-    if (this.selectedUid === s.uid) this.selectedUid = 0
+    this.selectedUids?.delete(s.uid)
+    if (this.selectedUid === s.uid) this.selectedUid = [...(this.selectedUids || [])][0] || 0
   }
 
   // Find partial stack (prefer field first, then bench)
@@ -449,6 +560,7 @@ export class Match {
     if (!s) return null
     this._removeSquad(s)
     s.onBench = true
+    s.locked = false
     s.vx = s.vy = 0; s.moving = false; s.holdTime = 0; s.hasGoal = false
     for (const u of s.members) { u.stun = 0; animate(u, 'idle') }
     let landed = s
@@ -530,9 +642,10 @@ export class Match {
     const p = (x !== null && y !== null) ? clampToDeck(x, y, 28, 18) : this._pickSpawnPos()
     this.bench.splice(idx, 1)
     s.onBench = false
+    s.locked = !!this.holdAll
     s.x = p.x; s.y = p.y
     s.holdX = p.x; s.holdY = p.y
-    s.holdTime = (x !== null && y !== null) ? 2.0 : 0.4
+    s.holdTime = s.locked ? 0 : (x !== null && y !== null) ? 2.0 : 0.4
     s.vx = s.vy = 0; s.moving = false
     this.squads.push(s)
     this.syncMembers(s, true)
@@ -594,9 +707,9 @@ export class Match {
     }
     const p = clampToDeck(x, y, 28, 18)
     s.holdX = p.x; s.holdY = p.y
-    s.holdTime = 2.2
+    s.holdTime = s.locked ? 0 : 2.6
     s.hasGoal = false
-    this.selectedUid = s.uid
+    this.setSelection([s.uid])
     return s
   }
 
@@ -1469,7 +1582,10 @@ export class Match {
     const speed = ROAM_SPEED[s.def.rangeType] || 180
     let goalX = s.x, goalY = s.y, wantMove = false
 
-    if (s.holdTime > 0) {
+    if (s.locked) {
+      goalX = s.holdX; goalY = s.holdY
+      wantMove = Math.hypot(goalX - s.x, goalY - s.y) > 4
+    } else if (s.holdTime > 0) {
       s.holdTime = Math.max(0, s.holdTime - dt)
       goalX = s.holdX; goalY = s.holdY
       wantMove = Math.hypot(goalX - s.x, goalY - s.y) > 4
@@ -1521,21 +1637,23 @@ export class Match {
       vy += (dy / dist) * stepSpd
     }
 
-    // Adaptive soft Boids separation so unlimited roaming squads fan out smoothly without piling
-    const squadN = this.squads.length
-    const sepR = Math.max(26, Math.min(48, 52 - Math.max(0, squadN - 10) * 1.4))
-    const sepPush = Math.max(70, 135 - Math.max(0, squadN - 14) * 3)
+    // Adaptive soft Boids separation (skip for stationary locked squads so allies cannot push them)
     let sx = 0, sy = 0
-    for (const o of this.squads) {
-      if (o === s) continue
-      const dx = s.x - o.x, dy = s.y - o.y
-      const d = Math.hypot(dx, dy)
-      if (d > 0.01 && d < sepR) {
-        const push = ((sepR - d) / sepR) * (s.holdTime > 0 ? Math.min(45, sepPush * 0.4) : sepPush)
-        sx += (dx / d) * push
-        sy += (dy / d) * push
-      } else if (d <= 0.01) {
-        sx += (s.uid > o.uid ? 1 : -1) * 45
+    if (!(s.locked && !wantMove)) {
+      const squadN = this.squads.length
+      const sepR = Math.max(26, Math.min(48, 52 - Math.max(0, squadN - 10) * 1.4))
+      const sepPush = Math.max(70, 135 - Math.max(0, squadN - 14) * 3)
+      for (const o of this.squads) {
+        if (o === s) continue
+        const dx = s.x - o.x, dy = s.y - o.y
+        const d = Math.hypot(dx, dy)
+        if (d > 0.01 && d < sepR) {
+          const push = ((sepR - d) / sepR) * (s.holdTime > 0 ? Math.min(45, sepPush * 0.4) : sepPush)
+          sx += (dx / d) * push
+          sy += (dy / d) * push
+        } else if (d <= 0.01) {
+          sx += (s.uid > o.uid ? 1 : -1) * 45
+        }
       }
     }
     vx += sx; vy += sy

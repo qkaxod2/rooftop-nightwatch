@@ -137,13 +137,24 @@ function roleMark(ctx, x, y, kind) {
   const rx = round(x), ry = round(y)
   const border = kind === 'heavy' ? '#ff9b39' : kind === 'stun' ? '#ffd452'
     : kind === 'buff' ? '#ffe994' : kind === 'immune' ? '#ff7ab8'
-    : kind === 'hybrid' ? '#ff4d6d' : kind === 'bond' ? '#7cf2ff' : '#c98aff'
+    : kind === 'hybrid' ? '#ff4d6d' : kind === 'bond' ? '#7cf2ff'
+    : kind === 'hold' ? '#ffd452' : '#c98aff'
   const bg = kind === 'heavy' ? '#331a0a' : kind === 'stun' ? '#2c200b'
     : kind === 'buff' ? '#2b2410' : kind === 'immune' ? '#301325'
-    : kind === 'hybrid' ? '#330d18' : kind === 'bond' ? '#0c2230' : '#241436'
+    : kind === 'hybrid' ? '#330d18' : kind === 'bond' ? '#0c2230'
+    : kind === 'hold' ? '#2b210b' : '#241436'
   rect(ctx, rx, ry, 14, 14, ink)
   rect(ctx, rx + 1, ry + 1, 12, 12, border)
   rect(ctx, rx + 2, ry + 2, 10, 10, bg)
+  if (kind === 'hold') {
+    // Crisp gold pixel padlock / position pin mark
+    rect(ctx, rx + 5, ry + 3, 4, 2, '#fff2a6')
+    rect(ctx, rx + 4, ry + 4, 1, 3, '#fff2a6')
+    rect(ctx, rx + 9, ry + 4, 1, 3, '#fff2a6')
+    rect(ctx, rx + 3, ry + 6, 8, 5, '#ffd452')
+    rect(ctx, rx + 6, ry + 8, 2, 2, '#2b210b')
+    return
+  }
   if (kind === 'bond') {
     // Crisp interlocking pixel link mark in neon cyan
     rect(ctx, rx + 3, ry + 4, 4, 4, '#7cf2ff')
@@ -864,6 +875,16 @@ function fx(ctx, atlas, f) {
       stamp(ctx, atlas, 'nova_burst_ring', x, y, Math.min(96, 24 + p * f.size * 0.65))
       ring(ctx, f, f.size * p, color, 0, 12, PERSPECTIVE_Y)
       break
+    case 'move_ping': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.85
+      const r = Math.max(4, 24 * (1 - p * 0.72))
+      ring(ctx, {x, y: y + 12}, r, color, p * 4, 8, PERSPECTIVE_Y)
+      rect(ctx, x - 6, y + 11, 12, 2, ivory)
+      rect(ctx, x - 1, y + 7, 2, 10, ivory)
+      ctx.restore()
+      break
+    }
     case 'loot':
       stamp(ctx, atlas, 'gem', x - 16, y - 54 - p * 38, 20)
       text(ctx, f.text, x + 6, y - 54 - p * 38, cyan)
@@ -978,7 +999,7 @@ export function renderer(board, image, atlas) {
   ctx.imageSmoothingEnabled = false
   const world = bakeWorld(image)
 
-  function paintGameplayScene(game, hover, drag, shake, highlightRecipeId = '') {
+  function paintGameplayScene(game, hover, drag, shake, highlightRecipeId = '', selectBox = null) {
     ctx.save()
     ctx.translate(shake.x, shake.y)
     ctx.drawImage(world, -16, -16)
@@ -989,8 +1010,9 @@ export function renderer(board, image, atlas) {
       if (f.kind === 'ult_dim') fx(ctx, atlas, f)
     }
 
-    const selSq = game.selectedSquad()
-    const selField = selSq && !selSq.onBench ? selSq : null
+    const selSet = game.selectedUids || new Set()
+    const selFieldList = game.squads.filter(s => selSet.has(s.uid))
+    const selField = selFieldList.length === 1 ? selFieldList[0] : null
     const lead = selField?.members[0] || null
 
     if (selField) {
@@ -1000,17 +1022,19 @@ export function renderer(board, image, atlas) {
       } else {
         ring(ctx, {x: selField.x, y: selField.y + 16}, selField.def.range * TILE_SIZE, 'rgba(124, 242, 255, 0.68)', game.time * 1.4, 18, PERSPECTIVE_Y)
       }
-      if (selField.holdTime > 0) {
+    }
+    for (const s of selFieldList) {
+      if ((s.holdTime > 0 || s.locked) && Math.hypot(s.holdX - s.x, s.holdY - s.y) > 8) {
         ctx.save()
-        ctx.strokeStyle = 'rgba(244, 236, 216, 0.45)'
+        ctx.strokeStyle = s.locked ? 'rgba(255, 212, 82, 0.58)' : 'rgba(244, 236, 216, 0.45)'
         ctx.lineWidth = 1.5
         ctx.setLineDash([4, 4])
         ctx.beginPath()
-        ctx.moveTo(round(selField.x), round(selField.y + 16))
-        ctx.lineTo(round(selField.holdX), round(selField.holdY + 16))
+        ctx.moveTo(round(s.x), round(s.y + 16))
+        ctx.lineTo(round(s.holdX), round(s.holdY + 16))
         ctx.stroke()
         ctx.restore()
-        ring(ctx, {x: selField.holdX, y: selField.holdY + 16}, 14, ivory, game.time * 3, 8, 0.45)
+        ring(ctx, {x: s.holdX, y: s.holdY + 16}, 12, s.locked ? '#ffd452' : ivory, game.time * 3, 8, 0.45)
       }
     }
 
@@ -1050,11 +1074,12 @@ export function renderer(board, image, atlas) {
       }
     }
 
-    // Subtle tier footing arc under every field squad
+    // Subtle tier footing arc under every field squad (ivory = selected, gold = locked)
     for (const sq of game.squads) {
-      const isSel = selField && sq.uid === selField.uid
+      const isSel = selSet.has(sq.uid)
       const isHov = hover && hover.uid === sq.uid
-      squadFootRing(ctx, sq, sq.members.length > 1 ? 29 : 23, isSel ? ivory : isHov ? '#d8e8ff' : borders[sq.def.rank], isSel ? 3 : 1.8, isSel ? 0.95 : isHov ? 0.72 : 0.45)
+      const col = isSel ? ivory : isHov ? '#d8e8ff' : sq.locked ? '#ffd452' : borders[sq.def.rank]
+      squadFootRing(ctx, sq, sq.members.length > 1 ? 29 : 23, col, isSel ? 3 : sq.locked ? 2.2 : 1.8, isSel ? 0.95 : isHov ? 0.72 : sq.locked ? 0.78 : 0.45)
     }
 
     if (selField) {
@@ -1202,6 +1227,8 @@ export function renderer(board, image, atlas) {
       // Tiny gold star for craftable Legendary ingredient, or cyan bond mark
       if (craftableUids.has(sq.uid)) {
         text(ctx, '★', sq.x + 26, sq.y - 40, Math.floor(game.time * 4) % 2 ? '#fff2a6' : '#f8c957', 12)
+      } else if (sq.locked) {
+        roleMark(ctx, sq.x + 19, sq.y - 48, 'hold')
       } else if (game.bondsForSquad(sq).length > 0) {
         roleMark(ctx, sq.x + 19, sq.y - 48, 'bond')
       }
@@ -1232,7 +1259,11 @@ export function renderer(board, image, atlas) {
     }
 
     if (dragSq && drag) {
-      if (drag.source === 'field') {
+      const groupUids = drag.source === 'field' && drag.uids?.length > 1 ? drag.uids : [drag.uid]
+      const dragSquads = drag.source === 'field'
+        ? game.squads.filter(q => groupUids.includes(q.uid))
+        : [dragSq]
+      if (drag.source === 'field' && dragSquads.length === 1) {
         const steps = Math.max(2, Math.floor(Math.hypot(drag.x - dragSq.x, drag.y - dragSq.y) / 18))
         for (let k = 1; k < steps; k++) {
           const px = dragSq.x + (drag.x - dragSq.x) * k / steps
@@ -1242,13 +1273,38 @@ export function renderer(board, image, atlas) {
         }
       }
       ctx.save()
-      ctx.globalAlpha = 0.82
-      const scale = (dragSq.members.length > 1 ? 0.78 : 0.90) * depthScale(drag.y)
-      for (const u of dragSq.members) {
-        const ox = drag.source === 'field' ? (u.x - dragSq.x) : 0
-        const oy = drag.source === 'field' ? (u.y - dragSq.y) : 0
-        sprite(ctx, u, drag.x + ox, drag.y + oy + 24, scale)
-      }
+      ctx.globalAlpha = 0.80
+      const cols = Math.ceil(Math.sqrt(dragSquads.length))
+      const rows = Math.ceil(dragSquads.length / cols)
+      dragSquads.forEach((dsq, idx) => {
+        const c = idx % cols, r = Math.floor(idx / cols)
+        const gx = dragSquads.length > 1 ? drag.x + (c - (cols - 1) / 2) * 44 : drag.x
+        const gy = dragSquads.length > 1 ? drag.y + (r - (rows - 1) / 2) * 34 : drag.y
+        if (dragSquads.length > 1) ring(ctx, {x: gx, y: gy + 16}, 14, cyan, game.time * 2, 10, PERSPECTIVE_Y)
+        const scale = (dsq.members.length > 1 ? 0.78 : 0.90) * depthScale(gy)
+        for (const u of dsq.members) {
+          const ox = drag.source === 'field' ? (u.x - dsq.x) : 0
+          const oy = drag.source === 'field' ? (u.y - dsq.y) : 0
+          sprite(ctx, u, gx + ox, gy + oy + 24, scale)
+        }
+      })
+      ctx.restore()
+    }
+    if (selectBox) {
+      const bx = round(Math.min(selectBox.x1, selectBox.x2))
+      const by = round(Math.min(selectBox.y1, selectBox.y2))
+      const bw = round(Math.abs(selectBox.x2 - selectBox.x1))
+      const bh = round(Math.abs(selectBox.y2 - selectBox.y1))
+      ctx.save()
+      ctx.fillStyle = 'rgba(124, 242, 255, 0.14)'
+      ctx.fillRect(bx, by, bw, bh)
+      ctx.strokeStyle = cyan
+      ctx.lineWidth = 2
+      ctx.strokeRect(bx + 1, by + 1, Math.max(0, bw - 2), Math.max(0, bh - 2))
+      rect(ctx, bx - 1, by - 1, 4, 4, ivory)
+      rect(ctx, bx + bw - 3, by - 1, 4, 4, ivory)
+      rect(ctx, bx - 1, by + bh - 3, 4, 4, ivory)
+      rect(ctx, bx + bw - 3, by + bh - 3, 4, 4, ivory)
       ctx.restore()
     }
     ctx.restore()
