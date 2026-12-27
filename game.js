@@ -1,5 +1,5 @@
 import { STAGE_W, STAGE_H } from './arena.js'
-import { Match, FINAL_WAVE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
+import { Match, FINAL_WAVE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, PICK_COST, RARE_PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
 import { icons } from './icons.js'
 import { loadImage, loadAtlas, renderer, portrait } from './render.js'
 import { sfx } from './audio.js'
@@ -11,16 +11,19 @@ const tracks = { physical: 'phys', magic: 'magic', debuffer: 'debuff' }
 const keys = {
   Space: 'summon', KeyS: 'summon', KeyQ: 'lucky', KeyW: 'jackpot', KeyE: 'pick-toggle',
   KeyH: 'hold', KeyG: 'hold-all', KeyV: 'select-all',
-  KeyB: 'bench-expand', KeyR: 'recipes', KeyF: 'speed', KeyP: 'pause', KeyA: 'auto-merge', KeyZ: 'auto-awaken',
+  KeyB: 'bench-expand', KeyR: 'recipes', KeyF: 'speed', KeyP: 'pause', KeyA: 'auto-merge', KeyZ: 'auto-awaken', KeyX: 'shake-toggle',
   Digit1: 'physical', Digit2: 'magic', Digit3: 'debuffer'
 }
 
 const AUTO_MERGE_KEY = 'usual_saviors_auto_merge'
 const AUTO_AWAKEN_KEY = 'usual_saviors_auto_awaken'
-let autoMerge = false, autoAwaken = false
+const SHAKE_KEY = 'usual_saviors_shake'
+let autoMerge = false, autoAwaken = false, screenShake = true
+let pickTab = 0
 try {
   autoMerge = localStorage.getItem(AUTO_MERGE_KEY) === '1'
   autoAwaken = localStorage.getItem(AUTO_AWAKEN_KEY) === '1'
+  screenShake = localStorage.getItem(SHAKE_KEY) !== '0'
 } catch {}
 
 let data, monsters, heroById, houndDef, game, gfx
@@ -61,6 +64,10 @@ function updateAutoUI() {
   }
 }
 
+function updateShakeUI() {
+  $('shake-toggle')?.setAttribute('aria-pressed', String(screenShake))
+}
+
 function runAutoSweep() {
   if (!game) return false
   game.autoMerge = autoMerge
@@ -96,11 +103,17 @@ function triggerJuice(stopMs = 40, shakePx = 4.5, crit = false) {
     juice.lastCritStopAt = now
     sfx.crit()
   }
+  if (!screenShake) {
+    juice.stopMs = 0
+    juice.shakePx = 0
+    return
+  }
   juice.stopMs = Math.max(stopMs, juice.stopMs)
   juice.shakePx = Math.max(shakePx, juice.shakePx * Math.max(0, 1 - juice.shakeAge / juice.shakeDur))
   juice.shakeAge = 0
 }
 function shakeOffset() {
+  if (!screenShake) return { x: 0, y: 0 }
   const amp = juice.shakePx * Math.max(0, 1 - juice.shakeAge / juice.shakeDur) ** 2
   const axis = () => Math.round((Math.random() * 2 - 1) * amp / 2) * 2
   return amp < 1 ? { x: 0, y: 0 } : { x: axis(), y: axis() }
@@ -160,11 +173,25 @@ function setBenchOpen(open) {
 }
 function drawPickShop() {
   if (!data || !game) return
+  const tabCommon = $('pick-tab-common')
+  const tabRare = $('pick-tab-rare')
+  tabCommon.classList.toggle('active', pickTab === 0)
+  tabCommon.setAttribute('aria-selected', String(pickTab === 0))
+  tabCommon.classList.toggle('has-tix', game.tickets > 0)
+  put(tabCommon, game.tickets > 0 ? `1성 (${game.tickets})` : '1성 일반')
+
+  tabRare.classList.toggle('active', pickTab === 1)
+  tabRare.setAttribute('aria-selected', String(pickTab === 1))
+  tabRare.classList.toggle('has-tix', game.rareTickets > 0)
+  put(tabRare, game.rareTickets > 0 ? `희귀 ★${game.rareTickets}` : '2성 희귀')
+
   const grid = $('pick-grid')
-  const commons = data.filter(x => x.rank === 0)
-  if (grid.children.length !== commons.length) {
+  const units = data.filter(x => x.rank === pickTab)
+  grid.dataset.tier = String(pickTab)
+  if (grid.dataset.renderedTier !== String(pickTab) || grid.children.length !== units.length) {
+    grid.dataset.renderedTier = String(pickTab)
     grid.replaceChildren()
-    for (const d of commons) {
+    for (const d of units) {
       const btn = document.createElement('button')
       btn.type = 'button'
       btn.dataset.id = d.id
@@ -172,12 +199,15 @@ function drawPickShop() {
       portrait(btn.querySelector('canvas'), d)
       btn.onclick = () => {
         if (screen !== 'playing' || !game) return
-        const u = game.buyCommon(d.id)
+        const u = pickTab === 0 ? game.buyCommon(d.id) : game.buyRare(d.id)
         if (u) {
           sfx.summon()
           if (!runAutoSweep()) select(u.squad.uid)
           else if (!game.selectedSquad()) select(game.squads[0]?.uid || 0)
-          if (game.tickets === 0 && game.gold < PICK_COST) setPickOpen(false)
+          const stillCan = pickTab === 0
+            ? (game.tickets > 0 || game.gold >= PICK_COST)
+            : (game.rareTickets > 0 || game.gold >= RARE_PICK_COST)
+          if (!stillCan && game.tickets === 0 && game.rareTickets === 0) setPickOpen(false)
           else drawPickShop()
           refresh()
         }
@@ -185,10 +215,23 @@ function drawPickShop() {
       grid.append(btn)
     }
   }
-  const hasTicket = game.tickets > 0
+  const tixCount = pickTab === 0 ? game.tickets : game.rareTickets
+  const cost = pickTab === 0 ? PICK_COST : RARE_PICK_COST
+  const hasTicket = tixCount > 0
   const status = $('pick-status')
-  put(status, hasTicket ? `무료 티켓 ${game.tickets}장 (클릭 시 무료!)` : `${PICK_COST}G`)
+  put(status, hasTicket ? `${pickTab === 0 ? '1성' : '희귀'} 선택권 ${tixCount}장 (무료!)` : `${cost}G`)
   status.classList.toggle('free', hasTicket)
+
+  const neededArmed = new Set()
+  for (const f of ARMED_FUSIONS) {
+    for (const [pid, need] of f.parts) {
+      if (game.byId[pid]?.rank === pickTab && !game.allSquads().some(s => s.def.id === pid && s.members.length >= need)) {
+        if (game.allUnits().some(u => u.def.id === f.id) || f.parts.some(([op]) => op !== pid && game.countById(op) > 0)) {
+          neededArmed.add(pid)
+        }
+      }
+    }
+  }
   const missingForNear = new Set()
   for (const r of RECIPES) {
     const owned = r.ingredients.filter(id => game.countById(id) > 0)
@@ -197,14 +240,15 @@ function drawPickShop() {
       if (miss) missingForNear.add(miss)
     }
   }
-  const canAfford = hasTicket || game.gold >= PICK_COST
+  const canAfford = hasTicket || game.gold >= cost
   for (const btn of grid.children) {
     const d = game.byId[btn.dataset.id]
     const ownedCount = game.countById(d.id)
-    const needRecipe = missingForNear.has(d.id)
-    const cls = 'pick-item' + (needRecipe ? ' needed' : ownedCount >= 2 ? ' pair' : '') + (!canAfford ? ' poor' : '')
+    const needArmed = neededArmed.has(d.id)
+    const needRecipe = !needArmed && missingForNear.has(d.id)
+    const cls = 'pick-item' + ((needArmed || needRecipe) ? ' needed' : ownedCount >= 2 ? ' pair' : '') + (!canAfford ? ' poor' : '')
     if (btn.className !== cls) btn.className = cls
-    const tag = needRecipe ? '★조합!' : ownedCount >= 2 ? 'x2' : ownedCount === 1 ? 'x1' : '1성'
+    const tag = needArmed ? '★무장!' : needRecipe ? '★조합!' : ownedCount >= 2 ? 'x2' : ownedCount === 1 ? 'x1' : (pickTab === 0 ? '1성' : '희귀')
     put(btn.querySelector('.p-tag'), tag)
     if (btn.disabled !== !canAfford) btn.disabled = !canAfford
   }
@@ -539,11 +583,16 @@ function updateUnitDock(craftable) {
   put(storeBtn.querySelector('.micro'), sq.onBench ? '출격' : '보관')
   storeBtn.title = sq.onBench ? '전장으로 출격' : '보관함으로 수납 (조합·시너지 유지)'
   const highTier = d.rank >= 3
-  $('merge').disabled = highTier ? !game.partner(u) : n < 3
-  put($('merge').querySelector('.micro'), highTier ? '각성' : '합성')
-  $('merge').title = highTier
-    ? '동일 전설/무장 유닛으로 각성 · 별당 공격력 +120% · 공속 +15% · 스킬 강화'
-    : '같은 유닛 3명으로 합성'
+  const awakenOpt = highTier ? game.awakenOption(u, false) : null
+  const canAwaken = Boolean(awakenOpt && game.gems >= (awakenOpt.gems || 0))
+  $('merge').disabled = highTier ? !canAwaken : n < 3
+  put($('merge').querySelector('.micro'), highTier ? (awakenOpt?.gems ? `각성 ${awakenOpt.gems}◆` : '각성') : '합성')
+  const armedMeta = d.rank === 4 ? ARMED_FUSIONS.find(f => f.id === d.id) : null
+  $('merge').title = d.rank === 4
+    ? `무장 각성 · 별당 공격력 +120% · 공속 +15% (${armedMeta?.awakenHint || '동일 무장'})`
+    : highTier
+      ? '동일 전설 유닛으로 각성 · 별당 공격력 +120% · 공속 +15% · 스킬 강화'
+      : '같은 유닛 3명으로 합성'
   $('reroll').hidden = d.rank !== 3
   $('reroll').disabled = d.rank !== 3 || game.gems < REROLL_COST
   $('reroll').classList.toggle('poor', game.gems < REROLL_COST)
@@ -682,9 +731,15 @@ function refresh() {
   $('summon').classList.toggle('poor', game.gold < game.cost)
   $('lucky').classList.toggle('poor', game.gems < 2)
   $('jackpot').classList.toggle('poor', game.gems < 5)
-  $('pick-toggle').classList.toggle('has-ticket', game.tickets > 0)
-  $('pick-toggle').classList.toggle('poor', game.tickets === 0 && game.gold < PICK_COST)
-  put('pick-cost', game.tickets > 0 ? '무료 x' + game.tickets : PICK_COST + 'G')
+  const hasAnyTicket = game.tickets > 0 || game.rareTickets > 0
+  $('pick-toggle').classList.toggle('has-ticket', hasAnyTicket)
+  $('pick-toggle').classList.toggle('poor', !hasAnyTicket && game.gold < PICK_COST)
+  const pickLabel = (game.tickets > 0 && game.rareTickets > 0)
+    ? `1성${game.tickets}·희${game.rareTickets}`
+    : game.tickets > 0 ? `무료 x${game.tickets}`
+    : game.rareTickets > 0 ? `희귀 x${game.rareTickets}`
+    : `${PICK_COST}G`
+  put('pick-cost', pickLabel)
   if (!pickPop.hidden) drawPickShop()
   const available = game.craftableRecipes()
   const armedReady = game.fusableArmed(true)
@@ -785,7 +840,7 @@ function drawBonds() {
     const costLabel = f.gems ? `${f.gold}G · ${f.gems}◆` : '촉매 무료 · ★계승'
     card.innerHTML = `<canvas width="48" height="48"></canvas>
       <h3>${d.name}<small>${costLabel} · ${d.meta.title}</small></h3>
-      <button></button><p>${d.description}</p><div class="ingredients"></div>`
+      <button></button><p>${d.description} <span class="awaken-hint">각성: ${f.awakenHint}</span></p><div class="ingredients"></div>`
     portrait(card.querySelector('canvas'), d)
     let metCount = 0
     for (const [pid, need] of f.parts) {
@@ -892,6 +947,7 @@ function initMatch() {
   setPickOpen(false)
   setBenchOpen(false)
   benchTierFilter = -1
+  pickTab = 0
   lastVaultSig = ''
   cancelDrag()
   juice.stopMs = juice.shakePx = juice.lastCritStopAt = 0
@@ -1040,15 +1096,28 @@ function help(fromScreen = 'paused') {
   show('게임 방법', `<p><b>60 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 보스 포효 원형 경고(붉은 원)가 뜨면 분대를 드래그해 피하세요. 맞으면 1.6초간 기절합니다.</p>
     <p><b>자율 이동 · 무제한 보관함 · 일괄보관</b><br>출격 분대와 보관함 모두 인원 제한이 없습니다. 하단 보관함은 등급별·캐릭터별로 자동 정리되며, [일괄보관]과 [펼치기(B)]로 등급별 대량 보관/출격이 가능합니다. 보관함 유닛도 조합식·무장 합체·인연 시너지가 100% 유지되며 자동 합성에서 보호됩니다.</p>
     <p><b>다중 선택 · 그룹 이동 · 위치 홀드</b><br>빈 바닥을 드래그해 박스 선택하거나 <b>전체선택(V / Ctrl+A)</b>·<b>Shift+클릭</b>으로 여러 팀을 묶어 <b>우클릭</b> 또는 <b>드래그</b>로 한 번에 이동하세요. <b>홀드(H)</b>는 선택 유닛 위치 고정, <b>전체홀드(G)</b>는 전장 전체 고정입니다.</p>
-    <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>1성 구매(E): 50G 또는 보스 처치 시 층별 무료 티켓(1~6장)</p>
-    <p>Space 소환　V 전체선택　H 홀드　G 전체홀드<br>Q/W 도박　E 1성　B 보관함　R 도감　F 속도　P 정지</p>`,
+    <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>선택 구매(E): 1성(50G) · 2성 희귀(150G) · 보스 처치 시 무료 선택권 지급</p>
+    <p>Space 소환　V 전체선택　H 홀드　G 전체홀드　X 흔들림<br>Q/W 도박　E 선택구매　B 보관함　R 도감　F 속도　P 정지</p>`,
     [[backLabel, backAction]], fromScreen)
+}
+
+function toggleScreenShake() {
+  screenShake = !screenShake
+  try { localStorage.setItem(SHAKE_KEY, screenShake ? '1' : '0') } catch {}
+  if (!screenShake) {
+    juice.shakePx = 0
+    juice.stopMs = 0
+  }
+  updateShakeUI()
+  sfx.nav()
+  notify('화면 흔들림 ' + (screenShake ? 'ON' : 'OFF'), screenShake ? '#7cf2ff' : '#a9a4bf')
 }
 
 function pause() {
   if (screen !== 'playing' && screen !== 'paused') return
   show('일시 정지', 'WAVE ' + (game.wave || 1) + ' · 처치 ' + game.kills, [
     ['타이틀로', returnToTitle],
+    ['흔들림: ' + (screenShake ? 'ON' : 'OFF'), () => { toggleScreenShake(); pause() }],
     ['게임 방법', () => help('paused')],
     ['다시 시작', restartMatch],
     ['계속하기', () => { sfx.play(); setScreen('playing') }]
@@ -1156,6 +1225,21 @@ command('auto-awaken', () => {
   sfx.nav()
   if (autoAwaken) runAutoSweep()
 })
+command('shake-toggle', () => {
+  toggleScreenShake()
+})
+$('pick-tab-common').onclick = () => {
+  if (pickTab === 0) return
+  pickTab = 0
+  sfx.nav()
+  drawPickShop()
+}
+$('pick-tab-rare').onclick = () => {
+  if (pickTab === 1) return
+  pickTab = 1
+  sfx.nav()
+  drawPickShop()
+}
 command('merge', () => {
   const fused = game.merge()
   if (fused) {
@@ -1519,11 +1603,11 @@ function frame(now) {
         if (defeatIsEndless) sfx.endlessSweep()
         else sfx.defeatShatter()
       }
-      gfx.paintDefeat(game, defeatAge, defeatReason, defeatIsEndless)
+      gfx.paintDefeat(game, defeatAge, defeatReason, defeatIsEndless, screenShake)
       if (defeatAge >= DEFEAT_TOTAL) finish()
     } else if (screen === 'result' && defeatActive) {
       defeatAge += dtSec
-      gfx.paintDefeat(game, Math.max(DEFEAT_TOTAL, defeatAge), defeatReason, defeatIsEndless)
+      gfx.paintDefeat(game, Math.max(DEFEAT_TOTAL, defeatAge), defeatReason, defeatIsEndless, screenShake)
     }
   }
   requestAnimationFrame(frame)
@@ -1548,6 +1632,7 @@ async function init() {
   icons(atlas)
   gfx = renderer(board, world, atlas)
   updateSoundUI()
+  updateShakeUI()
   initMatch()
   setScreen('title')
   stage.inert = false
@@ -1564,11 +1649,58 @@ async function init() {
     seek(sec) {
       if (!defeatActive) return
       defeatAge = sec
-      gfx.paintDefeat(game, defeatAge, defeatReason, defeatIsEndless)
+      gfx.paintDefeat(game, defeatAge, defeatReason, defeatIsEndless, screenShake)
       if (sec >= DEFEAT_TOTAL && screen === 'defeating') finish()
     },
     getScreen() {
       return screen
+    }
+  }
+  window.__rtdFeatureQA = {
+    getGame() { return game },
+    getShake() { return screenShake },
+    setAutoAwaken(on) {
+      autoAwaken = Boolean(on)
+      try { localStorage.setItem(AUTO_AWAKEN_KEY, autoAwaken ? '1' : '0') } catch {}
+      updateAutoUI()
+      if (autoAwaken) runAutoSweep()
+    },
+    triggerJuiceTest() {
+      triggerJuice(40, 8, false)
+      return shakeOffset()
+    },
+    spawnUnit(id, count = 1, bench = false) {
+      const def = game.byId[id]
+      let last = null
+      for (let i = 0; i < count; i++) last = game.place(def, bench ? { bench: true } : null)
+      runAutoSweep()
+      refresh()
+      return last?.squad?.uid || 0
+    },
+    getUnits() {
+      return game.allUnits().map(u => ({ id: u.def.id, name: u.def.name, rank: u.def.rank, stars: u.stars, uid: u.squad.uid }))
+    },
+    awakenSelected(uid) {
+      select(uid)
+      const res = game.merge(uid)
+      refresh()
+      return Boolean(res)
+    },
+    grantBossClear(wave = 20) {
+      game.wave = wave
+      const t = game.spawn(true)
+      game.damage(game.units[0], t, t.hp + 999999, false, false, false)
+      refresh()
+      return { tickets: game.tickets, rareTickets: game.rareTickets }
+    },
+    openCodexBonds() {
+      openCodex('bonds')
+    },
+    openPickTab(tab) {
+      pickTab = tab
+      setPickOpen(true)
+      drawPickShop()
+      refresh()
     }
   }
   requestAnimationFrame(frame)

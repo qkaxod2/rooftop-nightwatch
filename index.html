@@ -106,7 +106,8 @@
         <button id="select-all" class="auto-btn" title="전장 유닛 전체 선택 (V / Ctrl+A)"><span>전체선택</span></button>
         <button id="hold-all" class="auto-btn" aria-pressed="false" title="전장 모든 유닛 위치 고정 / 해제 (G)"><i aria-hidden="true"></i><span>전체홀드</span></button>
         <button id="auto-merge" class="auto-btn" aria-pressed="false" title="같은 유닛 3명 도달 시 자동 합성 (A)"><i aria-hidden="true"></i><span>자동합성</span></button>
-        <button id="auto-awaken" class="auto-btn" aria-pressed="false" title="같은 전설 2명 보유 시 자동 각성 (Z)"><i aria-hidden="true"></i><span>자동각성</span></button>
+        <button id="auto-awaken" class="auto-btn" aria-pressed="false" title="같은 전설 2명 또는 무료 무장 재료(시노·유서연 등) 보유 시 자동 각성 (Z)"><i aria-hidden="true"></i><span>자동각성</span></button>
+        <button id="shake-toggle" class="auto-btn" aria-pressed="true" title="화면 흔들림 효과 ON / OFF (X)"><i aria-hidden="true"></i><span>흔들림</span></button>
         <button id="speed" title="전투 속도 (F)"><b>x1</b></button>
         <button id="pause" title="일시 정지 (P)" aria-label="일시 정지"><i data-icon="pause"></i></button>
       </div>
@@ -171,8 +172,8 @@
           <span class="btn-main">GAMBLE</span>
           <span class="btn-cost">2/5◆</span>
         </button>
-        <button id="pick-toggle" title="1성(일반) 유닛 지정 구매 · 50G 또는 보스 무료 티켓 (E)" aria-controls="pick-popover" aria-expanded="false">
-          <span class="btn-main">1성 구매</span>
+        <button id="pick-toggle" title="1성 일반 / 2성 희귀 지정 구매 · 보스 처치 시 무료 선택권 지급 (E)" aria-controls="pick-popover" aria-expanded="false">
+          <span class="btn-main">선택 구매</span>
           <span class="btn-cost" id="pick-cost">50G</span>
         </button>
       </div>
@@ -256,12 +257,15 @@
       </button>
     </div>
 
-    <div id="pick-popover" hidden role="menu" aria-label="1성(일반) 지정 구매">
+    <div id="pick-popover" hidden role="menu" aria-label="지정 구매 (1성 일반 / 2성 희귀)">
       <div class="pick-head">
-        <span>1성(일반) 지정 구매</span>
+        <div class="pick-tabs" role="tablist">
+          <button type="button" id="pick-tab-common" class="pick-tab active" data-tier="0" role="tab" aria-selected="true">1성 일반</button>
+          <button type="button" id="pick-tab-rare" class="pick-tab" data-tier="1" role="tab" aria-selected="false">2성 희귀</button>
+        </div>
         <b id="pick-status">50G</b>
       </div>
-      <div id="pick-grid"></div>
+      <div id="pick-grid" data-tier="0"></div>
     </div>
 
     <div id="shade" hidden></div>

@@ -10,14 +10,26 @@ export const types = {physical:'물리', magic:'마법', debuffer:'디버프', h
 export const ranges = {melee:'근거리', mid:'중거리', ranged:'원거리'}
 export const REROLL_COST = 3
 export const PICK_COST = 50
+export const RARE_PICK_COST = 150
 export function bossTickets(wave) {
   return wave <= 10 ? 1 : wave <= 15 ? 2 : wave <= 25 ? 3 : wave <= 35 ? 4 : wave <= 45 ? 5 : 6
 }
+export function bossRareTickets(wave) {
+  return wave <= 15 ? 1 : wave <= 35 ? 2 : 3
+}
 export const ARMED_FUSIONS = [
-  { id: 'armed_soratetsu', parts: [['katana_master', 3], ['hakama_iaido', 1]], gold: 0, gems: 0, inheritFrom: 'hakama_iaido', title: '신기합일' },
-  { id: 'armed_rin', parts: [['sniper_elite', 3], ['cloak_rifle', 3]], gold: 180, gems: 6, inheritFrom: '', title: '마탄 자미엘 동화' },
-  { id: 'armed_wilson', parts: [['blonde_kunai', 3], ['kunoichi', 3]], gold: 240, gems: 8, inheritFrom: '', title: '천영 키라 동화' },
-  { id: 'armed_seoyeon', parts: [['seoyeon_sniper', 1], ['jamiel_s', 1]], gold: 0, gems: 0, inheritFrom: 'seoyeon_sniper', title: '마탄격발-자미엘' }
+  { id: 'armed_soratetsu', parts: [['katana_master', 3], ['hakama_iaido', 1]], gold: 0, gems: 0, inheritFrom: 'hakama_iaido', title: '신기합일',
+    awakenDonors: [{ id: 'hakama_iaido', need: 1, gems: 0 }, { id: 'katana_master', need: 3, gems: 3 }],
+    awakenHint: '시노 1기(무료·자동각성) 또는 소라테츠×3+3◆' },
+  { id: 'armed_rin', parts: [['sniper_elite', 3], ['cloak_rifle', 3]], gold: 180, gems: 6, inheritFrom: '', title: '마탄 자미엘 동화',
+    awakenDonors: [{ id: 'sniper_elite', need: 3, gems: 3 }, { id: 'cloak_rifle', need: 3, gems: 3 }],
+    awakenHint: '린×3 또는 자미엘×3 + 3◆ (또는 동일 무장)' },
+  { id: 'armed_wilson', parts: [['blonde_kunai', 3], ['kunoichi', 3]], gold: 240, gems: 8, inheritFrom: '', title: '천영 키라 동화',
+    awakenDonors: [{ id: 'kunoichi', need: 3, gems: 3 }, { id: 'blonde_kunai', need: 3, gems: 3 }],
+    awakenHint: '키라×3 또는 윌슨×3 + 3◆ (또는 동일 무장)' },
+  { id: 'armed_seoyeon', parts: [['seoyeon_sniper', 1], ['jamiel_s', 1]], gold: 0, gems: 0, inheritFrom: 'seoyeon_sniper', title: '마탄격발-자미엘',
+    awakenDonors: [{ id: 'seoyeon_sniper', need: 1, gems: 0 }, { id: 'jamiel_s', need: 1, gems: 3 }],
+    awakenHint: '유서연 1기(무료·자동각성) 또는 자미엘S+3◆' }
 ]
 export const BONDS = [
   { id: 'vampire_friends', name: '진조의 벗', relation: '진조 친구', members: [['furcoat_boss', 1], ['redcoat_chain', 1]],
@@ -241,6 +253,7 @@ export class Match {
     this.gold = 135
     this.gems = 5
     this.tickets = 0
+    this.rareTickets = 0
     this.cost = 20
     this.levels = {physical:0, magic:0, debuffer:0}
     this.time = this.wave = this.remaining = this.kills = 0
@@ -672,9 +685,10 @@ export class Match {
     if (targetFieldUid) {
       const dst = this.squads.find(q => q.uid === targetFieldUid)
       if (dst) {
-        if ((s.def.id === 'hakama_iaido' && dst.def.id === 'armed_soratetsu')
-          || (s.def.id === 'seoyeon_sniper' && dst.def.id === 'armed_seoyeon')) {
-          return this.awaken(dst.members[0], s.members[0])
+        if (dst.def.rank === 4 && s.def.id !== dst.def.id) {
+          const af = ARMED_FUSIONS.find(x => x.id === dst.def.id)
+          const opt = af?.awakenDonors?.find(d => d.id === s.def.id && s.members.length >= d.need)
+          if (opt) return this.awakenFromSquad(dst.members[0], s, opt.need, opt.gems || 0)
         }
         if (dst.def.id === s.def.id) {
           if (s.def.rank >= 3) return this.awaken(dst.members[0], s.members[0])
@@ -739,9 +753,10 @@ export class Match {
     if (targetFieldUid && targetFieldUid !== uid) {
       const dst = this.squads.find(q => q.uid === targetFieldUid)
       if (dst) {
-        if ((s.def.id === 'hakama_iaido' && dst.def.id === 'armed_soratetsu')
-          || (s.def.id === 'seoyeon_sniper' && dst.def.id === 'armed_seoyeon')) {
-          return this.awaken(dst.members[0], s.members[0])
+        if (dst.def.rank === 4 && s.def.id !== dst.def.id) {
+          const af = ARMED_FUSIONS.find(x => x.id === dst.def.id)
+          const opt = af?.awakenDonors?.find(d => d.id === s.def.id && s.members.length >= d.need)
+          if (opt) return this.awakenFromSquad(dst.members[0], s, opt.need, opt.gems || 0)
         }
         if (s.def.id === dst.def.id) {
           if (s.def.rank >= 3) return this.awaken(dst.members[0], s.members[0])
@@ -1009,13 +1024,51 @@ export class Match {
     this.notify('판매 완료  +' + this.refund(u) + 'G', '#ffd168')
   }
 
-  partner(hero) {
-    return this.allUnits().find(u => u !== hero && (u.def.id === hero.def.id
-      || (hero.def.id === 'armed_soratetsu' && u.def.id === 'hakama_iaido')
-      || (hero.def.id === 'armed_seoyeon' && u.def.id === 'seoyeon_sniper')))
+  awakenOption(hero, checkCost = true) {
+    if (!hero || hero.def.rank < 3) return null
+    const allUnits = this.allUnits()
+    const dupUnits = allUnits
+      .filter(u => u !== hero && u.def.id === hero.def.id)
+      .sort((a, b) => (b.squad.onBench - a.squad.onBench) || ((a.stars || 0) - (b.stars || 0)))
+    if (dupUnits.length) return { kind: 'unit', donor: dupUnits[0], gems: 0 }
+    if (hero.def.rank === 4) {
+      const af = ARMED_FUSIONS.find(x => x.id === hero.def.id)
+      const allSq = this.allSquads()
+      for (const opt of af?.awakenDonors || []) {
+        const matches = allSq
+          .filter(s => s !== hero.squad && s.def.id === opt.id && s.members.length >= opt.need)
+          .sort((a, b) => (b.onBench - a.onBench) || (a.members.length - b.members.length))
+        if (matches.length && (!checkCost || this.gems >= (opt.gems || 0))) {
+          return { kind: 'squad', squad: matches[0], need: opt.need, gems: opt.gems || 0 }
+        }
+      }
+    }
+    return null
   }
 
-  awaken(hero, donor) {
+  partner(hero) {
+    return this.awakenOption(hero, true)
+  }
+
+  awakenFromSquad(hero, squad, need, gems = 0) {
+    if (!hero || !squad || squad.members.length < need) return null
+    if (this.gems < gems) {
+      this.notify('보석이 부족합니다 (' + gems + '◆ 필요)')
+      return null
+    }
+    this.gems -= gems
+    const removed = squad.members.splice(-need)
+    let extraStars = 0, extraKills = 0
+    for (const ru of removed) {
+      extraKills += ru.kills
+      extraStars = Math.max(extraStars, ru.stars || 0)
+    }
+    if (!squad.members.length) this._removeSquad(squad)
+    else this.syncMembers(squad, false)
+    return this.awaken(hero, null, extraStars, extraKills)
+  }
+
+  awaken(hero, donor, extraStars = 0, extraKills = 0) {
     if (donor) {
       const ds = donor.squad
       const idx = ds.members.indexOf(donor)
@@ -1024,7 +1077,8 @@ export class Match {
       if (!ds.members.length) this._removeSquad(ds)
       else this.syncMembers(ds, false)
     }
-    hero.stars += 1 + (donor?.stars || 0)
+    hero.kills += extraKills
+    hero.stars += 1 + (donor?.stars || 0) + extraStars
     const hs = hero.squad
     const label = '★' + hero.stars + (hero.def.rank === 4 ? ' 무장 각성' : ' 전설 각성')
     this.effect('ult_dim', {x:0, y:0}, hero.def.meta.color, .28)
@@ -1041,9 +1095,10 @@ export class Match {
     if (!s || !s.members.length) return
     const lead = s.members[0]
     if (lead.def.rank >= 3) {
-      const donor = this.partner(lead)
-      if (donor) return this.awaken(lead, donor)
-      return
+      const opt = this.awakenOption(lead, false)
+      if (!opt) return
+      if (opt.kind === 'unit') return this.awaken(lead, opt.donor)
+      return this.awakenFromSquad(lead, opt.squad, opt.need, opt.gems)
     }
     if (s.members.length !== 3) return
     const wasBench = s.onBench
@@ -1107,12 +1162,45 @@ export class Match {
     return u
   }
 
+  buyRare(id) {
+    const def = this.byId[id]
+    if (!def || def.rank !== 1) return
+    const useTicket = this.rareTickets > 0
+    if (!useTicket && this.gold < RARE_PICK_COST) return this.notify('골드가 부족합니다 (' + RARE_PICK_COST + 'G 필요)')
+    if (useTicket) this.rareTickets--
+    else this.gold -= RARE_PICK_COST
+    const u = this.place(def, null)
+    const sq = u.squad
+    if (!sq.onBench) this.effect('pillar', {x:sq.x, y:sq.y}, borders[1], .62)
+    const count = sq.members.length
+    const where = sq.onBench ? ' (보관함)' : ''
+    const suffix = count === 3 ? ' (x3 합성 가능!)' : count === 2 ? ' (x2 분대 합류!)' : ''
+    this.notify((useTicket ? '희귀 선택권 · ' : '희귀 구매 · ') + def.name + suffix + where, useTicket ? '#ffd452' : borders[1])
+    return u
+  }
+
   sweepAuto() {
     let changed = false
     for (let guard = 0; guard < 16; guard++) {
       let did = false
       if (this.autoAwaken) {
-        const highSquads = this.allSquads().filter(s => s.def.rank >= 3)
+        // First auto-awaken Armed heroes with FREE donors only (duplicate Armed, 시노→소라테츠, 유서연→무장 유서연)
+        const armedSquads = this.allSquads()
+          .filter(s => s.def.rank === 4 && s.members.length > 0)
+          .sort((a, b) => (a.onBench - b.onBench) || ((b.members[0].stars || 0) - (a.members[0].stars || 0)))
+        for (const sq of armedSquads) {
+          const keep = sq.members[0]
+          const opt = this.awakenOption(keep, true)
+          if (opt && (opt.gems || 0) === 0) {
+            if (opt.kind === 'unit') this.awaken(keep, opt.donor)
+            else this.awakenFromSquad(keep, opt.squad, opt.need, 0)
+            did = changed = true
+            break
+          }
+        }
+      }
+      if (!did && this.autoAwaken) {
+        const highSquads = this.allSquads().filter(s => s.def.rank === 3)
         outer: for (let a = 0; a < highSquads.length; a++) {
           for (let b = a + 1; b < highSquads.length; b++) {
             const sa = highSquads[a], sb = highSquads[b]
@@ -1191,15 +1279,8 @@ export class Match {
     })
     const existing = this.allUnits().find(u => u.def.id === id)
     if (existing) {
-      existing.kills += totalKills
-      existing.stars += 1 + inheritedStars
       this.selectedUid = existing.squad.uid
-      this.effect('ult_dim', {x:0, y:0}, existing.def.meta.color, .30)
-      if (!existing.squad.onBench) this.effect('lightning', {x:existing.squad.x, y:existing.squad.y}, borders[4], .95)
-      this.juice(48, 6.5)
-      this.onUlt(existing.def, '★' + existing.stars + ' 무장 초월')
-      this.notify('★' + existing.stars + ' 무장 각성 · ' + existing.def.name, borders[4], true)
-      return existing
+      return this.awaken(existing, null, inheritedStars, totalKills)
     }
     const hero = this.place(this.byId[id], spawnPos || this._pickSpawnPos(), true)
     hero.kills = totalKills
@@ -1321,9 +1402,11 @@ export class Match {
     if (e.boss) {
       this.boss = null
       const tix = bossTickets(this.wave)
+      const rareTix = bossRareTickets(this.wave)
       this.tickets += tix
+      this.rareTickets += rareTix
       this.juice(45, 6)
-      this.notify('보스 처치!  +' + bossGold + 'G  +' + gems + '◆  +1성 티켓 ' + tix + '장', '#ffe284', true)
+      this.notify('보스 처치!  +' + bossGold + 'G  +' + gems + '◆  +1성 ' + tix + '장  +희귀 ' + rareTix + '장', '#ffe284', true)
     }
   }
   impact(u, target, skill, scale = 1) {

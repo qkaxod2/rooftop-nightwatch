@@ -12321,7 +12321,7 @@
   },
   {
     "id": "armed_soratetsu",
-    "name": "소라테츠/신기합일",
+    "name": "무장 소라테츠",
     "tier": "armed",
     "rangeType": "mid",
     "damageType": "physical",
@@ -15786,7 +15786,7 @@
   },
   {
     "id": "armed_seoyeon",
-    "name": "유서연(무장)",
+    "name": "무장 유서연",
     "tier": "armed",
     "rangeType": "ranged",
     "damageType": "magic",

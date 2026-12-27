@@ -38,9 +38,9 @@ const portraitCrops = {
 }
 // Per-unit canonical height multipliers (normalized against each sprite's true head-to-foot pixel height)
 // T1 Tall Male (~74.5px): 리베르, 윌슨, 무장 윌슨, 량, 울란누르
-// T2 Male Avg (~71.0px): 가름, 강림도령, 라비, 렌야, 사무엘, 소라테츠, 소라테츠/신기합일, 슌, 왈도, 제우스
+// T2 Male Avg (~71.0px): 가름, 강림도령, 라비, 렌야, 사무엘, 소라테츠, 무장 소라테츠, 슌, 왈도, 제우스
 // T3 Tall Female (~66.5px): 김빛, 니야, 린, 무장 린, 바르테스, 시노, 에리얼, 에피스티나, 키라, 히바나
-// T4 Female Avg (~60.5px): C, 가브리엘, 마키나, 미르칼라, 엘리리프, 엘리시아, 오티나, 유서연, 유서연(무장), 조피아, 코코, 클레이, 플레어, 하늬, 하디, 헤카테
+// T4 Female Avg (~60.5px): C, 가브리엘, 마키나, 미르칼라, 엘리리프, 엘리시아, 오티나, 유서연, 무장 유서연, 조피아, 코코, 클레이, 플레어, 하늬, 하디, 헤카테
 // T5 Boy (~54.5px): 자미엘
 // T6 Smallest (~51.0px): 아마츠키, 자미엘S
 export const UNIT_SCALE = {
@@ -1737,10 +1737,11 @@ export function renderer(board, image, atlas) {
     ctx.restore()
   }
 
-  function drawFallenBoard(game, age, isBannerPhase) {
+  function drawFallenBoard(game, age, isBannerPhase, shakeEnabled = true) {
     const zoom = 1.0 + 0.04 * easeOut3(clamp01(age / 1.10))
     const rampIn = clamp01(age / 0.12)
-    const shakeAmt = isBannerPhase ? kick(age - BANNER_AT, 0.35) * 3.5 : rampIn * (kick(age, 0.75) * 6 + kick(age - 0.80, 0.40) * 2.5)
+    const shakeAmt = !shakeEnabled ? 0
+      : isBannerPhase ? kick(age - BANNER_AT, 0.35) * 3.5 : rampIn * (kick(age, 0.75) * 6 + kick(age - 0.80, 0.40) * 2.5)
     const sx = shakeAmt * Math.sin(age * 42)
     const sy = shakeAmt * Math.cos(age * 34)
 
@@ -1796,9 +1797,9 @@ export function renderer(board, image, atlas) {
     ctx.fillRect(0, 0, STAGE_W, STAGE_H)
   }
 
-  function drawDefeatBanner(game, age, reason) {
+  function drawDefeatBanner(game, age, reason, shakeEnabled = true) {
     const isBoss = reason && reason.includes('보스')
-    drawFallenBoard(game, age, true)
+    drawFallenBoard(game, age, true, shakeEnabled)
     ctx.fillStyle = 'rgba(8, 7, 14, 0.38)'
     ctx.fillRect(0, 0, STAGE_W, STAGE_H)
     drawDefeatRain(age, 185, 0.82)
@@ -1953,7 +1954,7 @@ export function renderer(board, image, atlas) {
     }
   }
 
-  function paintDefeat(game, age, reason = '몬스터 한도 초과', isEndless = Boolean(game?.endless)) {
+  function paintDefeat(game, age, reason = '몬스터 한도 초과', isEndless = Boolean(game?.endless), shakeEnabled = true) {
     if (isEndless) {
       // Endless Mode Phase 1: Tactical Stand-Down (0.00 .. 1.75s)
       if (age < BANNER_AT) {
@@ -2046,7 +2047,7 @@ export function renderer(board, image, atlas) {
     // Phase 1: BREACH (0.00 .. 1.75s)
     if (age < BANNER_AT) {
       const enter = easeOut3(clamp01(age / 0.28))
-      drawFallenBoard(game, age, false)
+      drawFallenBoard(game, age, false, shakeEnabled)
       const washAlpha = enter * (0.10 + 0.12 * kick(age - 0.06, 0.65))
       ctx.fillStyle = `rgba(255, 54, 95, ${washAlpha})`
       ctx.fillRect(0, 0, STAGE_W, STAGE_H)
@@ -2076,21 +2077,21 @@ export function renderer(board, image, atlas) {
 
     // Phase 2: DEFEAT banner (1.75 .. 3.75s)
     if (age < SHATTER_AT) {
-      drawDefeatBanner(game, age, reason)
+      drawDefeatBanner(game, age, reason, shakeEnabled)
       return
     }
 
     // Phase 3: SHATTER scanline drift (3.75 .. 4.85s)
     if (age < SHATTER_AT + SHATTER_DUR) {
       if (!defeatRuins) {
-        drawDefeatBanner(game, SHATTER_AT - 0.02, reason)
+        drawDefeatBanner(game, SHATTER_AT - 0.02, reason, shakeEnabled)
         defeatRuins = document.createElement('canvas')
         defeatRuins.width = STAGE_W
         defeatRuins.height = STAGE_H
         defeatRuins.getContext('2d').drawImage(board, 0, 0)
       }
 
-      drawFallenBoard(game, SHATTER_AT, true)
+      drawFallenBoard(game, SHATTER_AT, true, shakeEnabled)
       ctx.fillStyle = 'rgba(8, 7, 14, 0.64)'
       ctx.fillRect(0, 0, STAGE_W, STAGE_H)
 
@@ -2123,7 +2124,7 @@ export function renderer(board, image, atlas) {
     }
 
     // Phase 4: Settled dark rainy fallen rooftop behind result modal
-    drawFallenBoard(game, SHATTER_AT, true)
+    drawFallenBoard(game, SHATTER_AT, true, shakeEnabled)
     ctx.fillStyle = 'rgba(8, 7, 14, 0.66)'
     ctx.fillRect(0, 0, STAGE_W, STAGE_H)
     drawDefeatRain(age, 140, 0.72)
