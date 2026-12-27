@@ -61,7 +61,7 @@ export const BONDS = [
   { id: 'demon_mother_daughter', name: '심연의 악마 모녀', relation: '악마 모녀', members: [['lilith_queen', 1], ['lilim_clone', 1]],
     desc: '릴리스 기절 적에게 릴림 +38%·치명 +15% · 릴림 자가복제 필요 스킬 15→12회 · 릴리스 MP 충전 +18%' },
   { id: 'astral_party', name: '성좌의 방랑 파티', relation: '파티원들', members: [['ludia_fortune', 1], ['kairos_chrono', 1], ['necro_scythe', 1]],
-    desc: '루디아 점괘 충전 8→7회 · 파티 전원 공격력 +14% · 공속 +10% (보관 상태 발동)' },
+    desc: '루디아 점괘 주기 5→4스테이지 · 파티 전원 공격력 +16% · 공속 +12% (보관 상태 발동)' },
   { id: 'asgard_calamity', name: '아스가르드의 종말수', relation: '아스가르드의 재앙', members: [['rayon_wolf', 1], ['garm_claw', 1]],
     desc: '레이온 공격력 +35% · 치명 +20% · 가름 공속 +25% · 공격력 +18% (보관 상태 발동)' },
   { id: 'angels_of_death', name: '종언의 쌍익 사신', relation: '죽음의 천사들', members: [['samael_reaper', 1], ['blackwing_angel', 1]],
@@ -141,7 +141,7 @@ const abilities = {
   trie_cat: ['공격 없음 · 주변 아군 공격력·치명·공속 버프 토템 · 스킬 야옹.', 'sniper_bullet'],
   freya_oracle: ['황금창 광역 마법 타격 & 주변 아군 딜·스킬 증폭 오라.', 'golden_slash'],
   rayon_wolf: ['근접 물리 순수딜러 · 스킬로 적을 강하게 밀쳐낸다.', 'crimson_slash'],
-  ludia_fortune: ['주변 아군 공+10% 오라 · 8회 시전+24초마다 [점괘] 1회 충전 (99% 대길 / 1% 3초 닭 대참사!).', 'necro_skull_orb'],
+  ludia_fortune: ['주변 아군 공+12% 오라 · 5스테이지마다 [점괘] 1회 충전 (루디아 직접 타로 뽑기 · 99% 대길 / 1% 당황 & 3초 닭 대참사!).', 'necro_skull_orb'],
   rene_blade: ['맵 전체 물리 사격 · 스킬 발동 시 5초간 공속 +65% 고속 자버프.', 'sniper_bullet'],
   lilith_queen: ['진홍 마법 광역 타격 · 스킬 발동 시 넓은 범위를 강하게 기절시킨다.', 'violet_hex_slash'],
   lilim_clone: ['근접 물리 딜러 · 스킬 15회 발동마다 본인을 1기 자가복제 소환!', 'crimson_slash'],
@@ -238,7 +238,7 @@ export function prepare(data) {
       : d.id === 'rene_blade'
       ? Math.round(28 * 5.4 * delay)
       : d.id === 'ludia_fortune'
-      ? Math.round(power * delay * 0.60)
+      ? Math.round(power * delay * 0.72)
       : d.id === 'zirnitra_mage'
       ? Math.round(power * delay * 0.70)
       : Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
@@ -258,7 +258,7 @@ export function prepare(data) {
     const isArmed = rank === 4
     const baseMp = d.rangeType === 'melee' ? 21 : d.rangeType === 'mid' ? 19 : 18
     const mpBonus = d.id === 'necro_scythe' ? 2 : 0
-    const mpGain = (d.id === 'violetta_bar' || d.id === 'zirnitra_mage') ? 0 : d.id === 'ludia_fortune' ? 16 : baseMp + (i * 3 % 7) + mpBonus
+    const mpGain = (d.id === 'violetta_bar' || d.id === 'zirnitra_mage') ? 0 : d.id === 'ludia_fortune' ? 18 : baseMp + (i * 3 % 7) + mpBonus
     return {...d, rank, range, delay, base, mpGain, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, noAttack, noSkill, uniqueCap, noMerge, isolatedMp, isHybrid, isArmed}
   })
 }
@@ -315,9 +315,8 @@ export class Match {
     this._echoCd = 0
     this._echoCount = 0
     this._hadiHits = 0
-    this.fortuneCasts = 0
+    this.fortuneWaveProgress = 0
     this.fortuneCharges = 0
-    this.fortuneCd = 0
     this._ludiaPlaced = false
     this.tarotEvent = null
     this.chickenTime = 0
@@ -641,8 +640,8 @@ export class Match {
     if (!list.length) return null
     return list.sort((a, b) => (b.stars - a.stars) || (a.squad.uid - b.squad.uid))[0]
   }
-  fortuneNeed() {
-    return this.hasBond('astral_party') ? 7 : 8
+  fortuneWavesNeed() {
+    return this.hasBond('astral_party') ? 4 : 5
   }
   drawFortune(forceKind = null) {
     if (!forceKind && (this.fortuneCharges <= 0 || !this.primaryLudia())) return null
@@ -652,8 +651,7 @@ export class Match {
     }
     if (!forceKind) {
       this.fortuneCharges = 0
-      this.fortuneCasts = 0
-      this.fortuneCd = 24.0
+      this.fortuneWaveProgress = 0
     }
     const fail = forceKind ? (forceKind === 'fail') : (Math.random() < 0.01)
     if (!fail) {
@@ -662,25 +660,25 @@ export class Match {
           cardName: 'THE SUN',
           subName: '태양 · 대길',
           iconKind: 'sun',
-          rewardText: '+75G · +1◆ 획득!',
-          apply: () => { this.gold += 75; this.gems += 1 }
+          rewardText: '+140G · +3◆ 획득!',
+          apply: () => { this.gold += 140; this.gems += 3 }
         },
         {
           cardName: 'WHEEL OF FORTUNE',
           subName: '운명의 수레바퀴 · 대길',
           iconKind: 'wheel',
-          rewardText: '8초 전맵 공+20% · 공속+12%!',
-          apply: () => { this.fortuneBuffTime = 8.0; this.fortuneAtkBonus = 0.20; this.fortuneSpdBonus = 0.12 }
+          rewardText: '14초 전맵 공+30% · 공속+18%!',
+          apply: () => { this.fortuneBuffTime = 14.0; this.fortuneAtkBonus = 0.30; this.fortuneSpdBonus = 0.18 }
         },
         {
           cardName: 'THE STAR',
           subName: '별 · 대길',
           iconKind: 'star',
-          rewardText: '필드 아군 MP +30 충전!',
+          rewardText: '필드 아군 MP +50 충전!',
           apply: () => {
             for (const u of this.units) {
               if (!u.def.noSkill && !u.def.isolatedMp && u.def.id !== 'ludia_fortune') {
-                u.mp = Math.min(100, u.mp + 30)
+                u.mp = Math.min(100, u.mp + 50)
               }
             }
           }
@@ -692,7 +690,7 @@ export class Match {
           get rewardText() { return this._text },
           _text: '1성 선택권 +1장 획득!',
           apply() {
-            const bonusRare = Math.random() < 0.25
+            const bonusRare = Math.random() < 0.45
             this._match.tickets += 1
             if (bonusRare) this._match.rareTickets += 1
             this._text = bonusRare ? '1성 선택권 +1장 · 희귀 선택권 +1장!' : '1성 선택권 +1장 획득!'
@@ -702,15 +700,15 @@ export class Match {
           cardName: 'TEMPERANCE',
           subName: '절제 · 대길',
           iconKind: 'temperance',
-          rewardText: '타이머 0.8초 정지 · +35G!',
-          apply: () => { this.timeFreeze = Math.max(this.timeFreeze, 0.8); this.gold += 35 }
+          rewardText: '타이머 2.5초 정지 · +70G!',
+          apply: () => { this.timeFreeze = Math.max(this.timeFreeze, 2.5); this.gold += 70 }
         }
       ]
       const chosen = pick(outcomes)
       chosen._match = this
       chosen.apply()
       this.tarotEvent = {
-        kind: 'success', age: 0, dur: 2.1,
+        kind: 'success', age: 0, dur: 2.55,
         cardName: chosen.cardName, subName: chosen.subName,
         rewardText: chosen.rewardText, iconKind: chosen.iconKind,
         triggered: true
@@ -720,7 +718,7 @@ export class Match {
       return this.tarotEvent
     }
     this.tarotEvent = {
-      kind: 'fail', age: 0, dur: 1.85,
+      kind: 'fail', age: 0, dur: 2.55,
       cardName: 'THE FOOL', subName: 'REVERSED · 대실패!!',
       rewardText: '점괘 대실패! 3초간 전원 닭 변신!!',
       iconKind: 'chicken', triggered: false
@@ -746,9 +744,9 @@ export class Match {
     }
     if (def.id === 'ludia_fortune' && !this._ludiaPlaced) {
       this._ludiaPlaced = true
-      this.fortuneCd = 24.0
-      this.fortuneCasts = 0
-      this.fortuneCharges = 0
+      this.fortuneWaveProgress = 0
+      this.fortuneCharges = 1
+      this.notify('루디아 첫 점괘 준비 완료! [점괘] 버튼 클릭', '#64f0d8', true)
     }
     let actor = null
     if (posOrOpt && typeof posOrOpt === 'object' && 'bench' in posOrOpt) {
@@ -1023,7 +1021,7 @@ export class Match {
         if (fAtk > freyaAtk) freyaAtk = fAtk
         if (fSkill > freyaSkill) freyaSkill = fSkill
       } else if (lead.def.id === 'ludia_fortune') {
-        const lAtk = 0.10 + 0.03 * lead.stars + (lead.auraBoost > 0 ? 0.06 : 0)
+        const lAtk = 0.12 + 0.04 * lead.stars + (lead.auraBoost > 0 ? 0.06 : 0)
         if (lAtk > ludiaAtk) ludiaAtk = lAtk
       } else if (lead.def.id === 'zirnitra_mage' && isMagUnit) {
         const zAtk = 0.08 + 0.03 * lead.stars
@@ -1153,8 +1151,8 @@ export class Match {
       bondAtk *= 1.24
     }
     if (this.hasBond('astral_party') && ['ludia_fortune', 'kairos_chrono', 'necro_scythe'].includes(id)) {
-      bondAtk *= 1.14
-      bondSpd += 0.10
+      bondAtk *= 1.16
+      bondSpd += 0.12
     }
     if (this.hasBond('asgard_calamity')) {
       if (id === 'rayon_wolf') bondAtk *= 1.35
@@ -1543,6 +1541,14 @@ export class Match {
     this.wave++
     if (this.wave > 1) {
       this.gold += 18 + Math.round(this.wave * 3.8)
+      if (this.countById('ludia_fortune') > 0 && this.fortuneCharges < 1) {
+        const need = this.fortuneWavesNeed()
+        this.fortuneWaveProgress = Math.min(need, this.fortuneWaveProgress + 1)
+        if (this.fortuneWaveProgress >= need) {
+          this.fortuneCharges = 1
+          this.notify('루디아 점괘 준비 완료! [점괘] 버튼 클릭', '#64f0d8', true)
+        }
+      }
     }
     this.remaining = 14 + Math.min(20, this.wave) + Math.floor(Math.max(0, this.wave - 20) / 2)
     this.spawnCd = 0
@@ -1954,14 +1960,6 @@ export class Match {
       }
       if (d.id === 'ludia_fortune') {
         u.auraBoost = 4.0
-        if (u === this.primaryLudia() && this.fortuneCharges < 1) {
-          const need = this.fortuneNeed()
-          this.fortuneCasts = Math.min(need, (this.fortuneCasts || 0) + 1)
-          if (this.fortuneCasts >= need && this.fortuneCd <= 0) {
-            this.fortuneCharges = 1
-            this.notify('루디아 점괘 발동 가능! [점괘] 버튼 클릭', '#64f0d8', true)
-          }
-        }
       }
       if (d.id === 'rene_blade') {
         u.selfBuff = 5.0
@@ -2415,20 +2413,26 @@ export class Match {
       this.juice(45, 6)
     }
   }
+  stepTarotCutin(dt) {
+    if (!this.tarotEvent) return false
+    this.tarotEvent.age += dt
+    if (this.tarotEvent.kind === 'fail' && !this.tarotEvent.triggered && this.tarotEvent.age >= 1.95) {
+      this.tarotEvent.triggered = true
+      this.chickenTime = 3.0
+      this.juice(35, 5)
+    }
+    if (this.tarotEvent.age >= this.tarotEvent.dur) {
+      this.tarotEvent = null
+    }
+    return true
+  }
   step(dt) {
     if (this.result) return
-    this.time += dt
     if (this.tarotEvent) {
-      this.tarotEvent.age += dt
-      if (this.tarotEvent.kind === 'fail' && !this.tarotEvent.triggered && this.tarotEvent.age >= 1.25) {
-        this.tarotEvent.triggered = true
-        this.chickenTime = 3.0
-        this.juice(35, 5)
-      }
-      if (this.tarotEvent.age >= this.tarotEvent.dur) {
-        this.tarotEvent = null
-      }
+      this.stepTarotCutin(dt)
+      return
     }
+    this.time += dt
     if (this.chickenTime > 0) {
       this.chickenTime = Math.max(0, this.chickenTime - dt)
       this.effects = this.effects.filter(f => (f.age += dt) < f.duration)
@@ -2452,13 +2456,6 @@ export class Match {
       if (fieldZirs.length > 0) {
         this.zirnitraMp = Math.min(100, this.zirnitraMp + 6.25 * dt)
         for (const z of fieldZirs) z.mp = this.zirnitraMp
-      }
-      if (this.primaryLudia() && this.fortuneCharges < 1 && this.fortuneCd > 0) {
-        this.fortuneCd = Math.max(0, this.fortuneCd - dt)
-        if (this.fortuneCd <= 0 && this.fortuneCasts >= this.fortuneNeed()) {
-          this.fortuneCharges = 1
-          this.notify('루디아 점괘 발동 가능! [점괘] 버튼 클릭', '#64f0d8', true)
-        }
       }
     }
     this._paradoxCd = Math.max(0, this._paradoxCd - dt)

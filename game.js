@@ -719,7 +719,7 @@ function refresh() {
     const totalSec = game.boss ? 45 : 24
     const leftSec = Math.max(0, game.boss ? game.bossTime : game.waveTime)
     const sec = Math.ceil(leftSec)
-    const isFrozen = (game.timeFreeze || 0) > 0
+    const isFrozen = (game.timeFreeze || 0) > 0 || Boolean(game.tarotEvent)
     put('timer-tag', isFrozen ? 'FREEZE' : isFinal ? 'FINAL' : game.boss ? 'BOSS' : 'NEXT')
     put('timer', isFinal ? 'WAVE' : sec + 's')
     const pct = isFinal ? 100 : Math.min(100, (leftSec / totalSec) * 100)
@@ -764,16 +764,11 @@ function refresh() {
     if (hasLudia) {
       const onField = Boolean(game.primaryLudia())
       const charges = game.fortuneCharges || 0
-      const need = game.fortuneNeed()
-      const cdSec = Math.ceil(game.fortuneCd || 0)
-      const casts = game.fortuneCasts || 0
+      const need = game.fortuneWavesNeed()
+      const prog = game.fortuneWaveProgress || 0
       fBtn.classList.toggle('ready', onField && charges > 0)
       fBtn.disabled = !onField || charges <= 0 || Boolean(game.tarotEvent) || (game.chickenTime || 0) > 0
-      const label = !onField ? '배치필요'
-        : charges > 0 ? '발동!'
-        : (cdSec > 0 && casts >= need) ? `${cdSec}s`
-        : cdSec > 0 ? `${casts}/${need} · ${cdSec}s`
-        : `${casts}/${need}`
+      const label = !onField ? '배치필요' : charges > 0 ? '발동!' : `${prog}/${need}층`
       put('fortune-count', label)
     }
   }
@@ -1607,14 +1602,20 @@ function frame(now) {
         refresh()
       }
     } else if (screen === 'playing' && !modal.open) {
-      const activeMs = Math.max(0, rawDtMs - juice.stopMs)
-      juice.stopMs = Math.max(0, juice.stopMs - rawDtMs)
-      juice.shakeAge += rawDtMs / 1000
-      let elapsed = Math.min(activeMs, 100) * speed / 1000
-      while (elapsed > 0 && !juice.stopMs && !game.result) {
-        const dt = Math.min(1 / 60, elapsed)
-        game.step(dt)
-        elapsed -= dt
+      if (game.tarotEvent) {
+        juice.stopMs = Math.max(0, juice.stopMs - rawDtMs)
+        juice.shakeAge += rawDtMs / 1000
+        game.stepTarotCutin(dtSec)
+      } else {
+        const activeMs = Math.max(0, rawDtMs - juice.stopMs)
+        juice.stopMs = Math.max(0, juice.stopMs - rawDtMs)
+        juice.shakeAge += rawDtMs / 1000
+        let elapsed = Math.min(activeMs, 100) * speed / 1000
+        while (elapsed > 0 && !juice.stopMs && !game.result) {
+          const dt = Math.min(1 / 60, elapsed)
+          game.step(dt)
+          elapsed -= dt
+        }
       }
       gfx.paint(game, hover, drag, shakeOffset(), highlightRecipeId, selectBox)
       if (now - lastHud > 75 || game.result) {
@@ -1653,8 +1654,9 @@ async function manifest(path) {
   return res.json()
 }
 async function init() {
-  const [heroes, enemies, atlas, world] = await Promise.all([
+  const [heroes, enemies, atlas, world, tarotSuccImg, tarotFailImg] = await Promise.all([
     manifest('units'), manifest('monsters'), manifest('vfx'), loadImage('assets/world/battlefield.png'),
+    loadImage('assets/vfx/ludia_tarot_success.png'), loadImage('assets/vfx/ludia_tarot_fail.png'),
     Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))])
   ])
   data = prepare(heroes)
@@ -1664,7 +1666,7 @@ async function init() {
   await Promise.all([...data, ...monsters].map(loadAtlas))
   atlas.image = await loadImage(atlas.atlasUrl)
   icons(atlas)
-  gfx = renderer(board, world, atlas)
+  gfx = renderer(board, world, atlas, { success: tarotSuccImg, fail: tarotFailImg })
   updateSoundUI()
   updateShakeUI()
   initMatch()
@@ -1751,7 +1753,7 @@ async function init() {
     seekTarot(age) {
       if (!game.tarotEvent) return false
       game.tarotEvent.age = age
-      if (game.tarotEvent.kind === 'fail' && !game.tarotEvent.triggered && age >= 1.25) {
+      if (game.tarotEvent.kind === 'fail' && !game.tarotEvent.triggered && age >= 1.95) {
         game.tarotEvent.triggered = true
         game.chickenTime = 3.0
       }

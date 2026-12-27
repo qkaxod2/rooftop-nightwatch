@@ -415,7 +415,7 @@ function drawTarotCardFrame(ctx, w, h, borderCol, bgCol, patternCol, flipped = f
   ctx.restore()
 }
 
-function drawTarotShortAnim(ctx, ev, time) {
+function drawTarotShortAnim(ctx, ev, time, tarotSprites = null) {
   if (!ev) return
   const tHash = i => {
     const s = Math.sin(i * 127.1 + 311.7) * 43758.5453
@@ -429,73 +429,75 @@ function drawTarotShortAnim(ctx, ev, time) {
     ctx.fillText(str, round(x), round(y))
   }
   const p = Math.max(0, Math.min(1, ev.age / ev.dur))
-  const fadeOut = p > 0.80 ? Math.max(0, (1 - p) / 0.20) : 1
-  const enter = Math.min(1, ev.age / 0.25)
-  const cx = STAGE_W / 2, cy = 328
+  const fadeOut = p > 0.86 ? Math.max(0, (1 - p) / 0.14) : 1
+  const enter = Math.min(1, ev.age / 0.22)
+  const cx = STAGE_W / 2, cy = 326
+  const stageX = cx - 140, cardX = cx + 148
+  const sheet = tarotSprites ? (ev.kind === 'success' ? tarotSprites.success : tarotSprites.fail) : null
+  const frameIdx = Math.min(23, Math.max(0, Math.floor((ev.age / 2.40) * 24)))
+  const fx = (frameIdx % 6) * 200
+  const fy = Math.floor(frameIdx / 6) * 200
 
   ctx.save()
   ctx.globalAlpha = fadeOut
 
   if (ev.kind === 'success') {
-    // Soft midnight-gold spotlight wash
-    ctx.fillStyle = `rgba(8, 12, 28, ${(0.52 * enter).toFixed(3)})`
+    ctx.fillStyle = `rgba(8, 12, 28, ${(0.62 * enter).toFixed(3)})`
     ctx.fillRect(0, 0, STAGE_W, STAGE_H)
 
-    // Radiating golden light beams behind center card
+    // Radiating golden light beams behind both panels (driven by ev.age during time-stop!)
     ctx.save()
     ctx.translate(cx, cy)
-    ctx.rotate(time * 0.45)
+    ctx.rotate(ev.age * 0.45)
     for (let i = 0; i < 12; i++) {
       ctx.rotate(tau / 12)
-      ctx.fillStyle = i % 2 ? 'rgba(255, 224, 112, 0.14)' : 'rgba(100, 240, 216, 0.10)'
+      ctx.fillStyle = i % 2 ? 'rgba(255, 224, 112, 0.11)' : 'rgba(100, 240, 216, 0.08)'
       ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.lineTo(-26, -340)
-      ctx.lineTo(26, -340)
-      ctx.closePath()
-      ctx.fill()
+      ctx.moveTo(0, 0); ctx.lineTo(-28, -360); ctx.lineTo(28, -360); ctx.closePath(); ctx.fill()
     }
     ctx.restore()
 
-    // 6 ornate midnight-blue/gold tarot cards fanning & orbiting inward
-    for (let i = 0; i < 6; i++) {
-      const spread = (1 - Math.min(1, ev.age / 0.52))
-      const a = (i / 6) * tau + ev.age * (1.8 + spread * 2.4)
-      const rad = 115 + spread * 165
-      const kx = cx + Math.cos(a) * rad * 1.35
-      const ky = cy + Math.sin(a) * rad * 0.46
-      ctx.save()
-      ctx.translate(round(kx), round(ky))
-      ctx.rotate(Math.sin(a) * 0.18)
-      ctx.globalAlpha = fadeOut * (0.35 + 0.55 * (1 - spread))
-      drawTarotCardFrame(ctx, 56, 86, '#ffd85c', '#12223d', '#64f0d8')
-      rect(ctx, -6, -6, 12, 12, '#64f0d8')
-      rect(ctx, -3, -3, 6, 6, '#ffe885')
-      ctx.restore()
+    // Left-center live Ludia stage frame (drawing the card herself!)
+    const sw = 248, sh = 248
+    rect(ctx, stageX - sw / 2 - 4, cy - sh / 2 - 4, sw + 8, sh + 8, ink)
+    rect(ctx, stageX - sw / 2, cy - sh / 2, sw, sh, '#ffd85c')
+    rect(ctx, stageX - sw / 2 + 4, cy - sh / 2 + 4, sw - 8, sh - 8, '#101d36')
+    ctx.strokeStyle = '#64f0d8'
+    ctx.lineWidth = 2
+    ctx.strokeRect(stageX - sw / 2 + 9, cy - sh / 2 + 9, sw - 18, sh - 18)
+    // Starry dots inside Ludia stage
+    for (let d = 0; d < 12; d++) {
+      const dx = stageX - 108 + tHash(d + 11) * 216
+      const dy = cy - 108 + tHash(d + 31) * 190
+      rect(ctx, dx, dy, (Math.floor(ev.age * 6 + d) % 2) ? 4 : 2, (Math.floor(ev.age * 6 + d) % 2) ? 4 : 2, d % 2 ? '#ffe885' : '#64f0d8')
     }
+    if (sheet) {
+      ctx.drawImage(sheet, fx, fy, 200, 200, round(stageX - 116), round(cy - 116), 232, 232)
+    }
+    // Cute calm name tag below frame corner
+    rect(ctx, stageX - 48, cy + sh / 2 - 14, 96, 20, ink)
+    tLabel('루디아', stageX, cy + sh / 2 - 4, 12, '#64f0d8')
 
-    // Center Arcana card flipping open cleanly
-    const flipP = Math.max(0, Math.min(1, (ev.age - 0.16) / 0.36))
+    // Right-center revealed Arcana card flipping cleanly as Ludia draws it
+    const flipP = Math.max(0, Math.min(1, (ev.age - 0.55) / 0.48))
     const scaleX = Math.max(0.06, Math.abs(Math.cos((1 - flipP) * Math.PI / 2)))
     ctx.save()
-    ctx.translate(cx, cy - round(Math.sin(Math.min(1, ev.age / 0.6) * Math.PI) * 14))
+    ctx.translate(cardX, cy - round(Math.sin(Math.min(1, ev.age / 0.9) * Math.PI) * 10))
     ctx.scale(scaleX, 1)
     const showFront = flipP > 0.38
     drawTarotCardFrame(ctx, 152, 228, '#ffd85c', showFront ? '#101d36' : '#182442', showFront ? '#64f0d8' : '#ffd85c')
     if (showFront) {
-      // Ornate pixel motif inside the card
       const mCol = ev.iconKind === 'sun' ? '#ffd84d'
         : ev.iconKind === 'wheel' ? '#64f0d8'
         : ev.iconKind === 'star' ? '#a6e8ff'
         : ev.iconKind === 'empress' ? '#ff94c8' : '#96ffbe'
       for (let r = 0; r < 8; r++) {
-        const ra = r * (tau / 8) + time * 1.4
+        const ra = r * (tau / 8) + ev.age * 1.4
         rect(ctx, Math.cos(ra) * 34 - 3, -16 + Math.sin(ra) * 34 - 3, 6, 6, mCol)
       }
       rect(ctx, -20, -36, 40, 40, ink)
       rect(ctx, -16, -32, 32, 32, mCol)
       rect(ctx, -9, -25, 18, 18, '#fff7d4')
-      // Top & bottom card text
       tLabel('ARCANA', 0, -86, 13, '#64f0d8')
       tLabel(ev.cardName, 0, 56, ev.cardName.length > 11 ? 11 : 14, '#ffe885')
       tLabel(ev.subName, 0, 79, 11, ivory)
@@ -507,62 +509,74 @@ function drawTarotShortAnim(ctx, ev, time) {
 
     // Twinkling pixel sparkles
     for (let s = 0; s < 18; s++) {
-      const sa = tHash(s + 9) * tau + time * 0.6
-      const sr = 105 + tHash(s + 27) * 190
+      const sa = tHash(s + 9) * tau + ev.age * 0.6
+      const sr = 125 + tHash(s + 27) * 200
       const sx = cx + Math.cos(sa) * sr
-      const sy = cy + Math.sin(sa) * sr * 0.65 - (ev.age * 24)
-      const sz = (Math.floor(time * 8 + s) % 2) ? 6 : 4
+      const sy = cy + Math.sin(sa) * sr * 0.60 - (ev.age * 18)
+      const sz = (Math.floor(ev.age * 8 + s) % 2) ? 6 : 4
       rect(ctx, sx - sz / 2, sy - sz / 2, sz, sz, s % 2 ? '#ffe885' : '#64f0d8')
     }
 
-    // Top banner & reward ribbon
-    rect(ctx, cx - 220, 128, 440, 44, ink)
+    rect(ctx, cx - 230, 122, 460, 44, ink)
     ctx.strokeStyle = '#ffd85c'
     ctx.lineWidth = 3
-    ctx.strokeRect(cx - 218, 130, 436, 40)
-    text(ctx, '✦ TAROT FORTUNE · 대길! ✦', cx, 150, '#ffe885', 22)
+    ctx.strokeRect(cx - 228, 124, 456, 40)
+    text(ctx, "✦ LUDIA'S TAROT · 대길! ✦", cx, 144, '#ffe885', 22)
 
-    rect(ctx, cx - 250, 468, 500, 44, ink)
+    rect(ctx, cx - 250, 474, 500, 44, ink)
     ctx.strokeStyle = '#64f0d8'
     ctx.lineWidth = 3
-    ctx.strokeRect(cx - 248, 470, 496, 40)
-    text(ctx, ev.rewardText, cx, 490, ivory, 19)
+    ctx.strokeRect(cx - 248, 476, 496, 40)
+    text(ctx, ev.rewardText, cx, 496, ivory, 19)
   } else {
-    // 1% CATASTROPHE — Inverted Fool card cracks & POOF into chicken feathers!
-    const shakeX = ev.age < 1.25 ? Math.round(Math.sin(ev.age * 68) * 7) : 0
-    const shakeY = ev.age < 1.25 ? Math.round(Math.cos(ev.age * 54) * 5) : 0
-    ctx.fillStyle = `rgba(34, 6, 20, ${(0.60 * enter).toFixed(3)})`
+    // 1% CATASTROPHE — Ludia draws a cursed card, panics frantically, then POOF! chickens!
+    const isPoof = ev.age >= 1.95
+    const shakeX = (!isPoof && ev.age >= 0.75) ? Math.round(Math.sin(ev.age * 64) * 6) : 0
+    const shakeY = (!isPoof && ev.age >= 0.75) ? Math.round(Math.cos(ev.age * 52) * 4) : 0
+    ctx.fillStyle = `rgba(34, 6, 20, ${(0.68 * enter).toFixed(3)})`
     ctx.fillRect(0, 0, STAGE_W, STAGE_H)
 
-    // 6 shuddering crimson-violet cards
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * tau + Math.sin(ev.age * 16 + i) * 0.14
-      const rad = 165 + Math.sin(ev.age * 24 + i) * 14
-      const kx = cx + Math.cos(a) * rad * 1.25 + shakeX
-      const ky = cy + Math.sin(a) * rad * 0.45 + shakeY
-      ctx.save()
-      ctx.translate(round(kx), round(ky))
-      ctx.rotate(Math.PI + Math.sin(ev.age * 30 + i) * 0.25)
-      ctx.globalAlpha = fadeOut * (ev.age >= 1.25 ? Math.max(0, 1 - (ev.age - 1.25) / 0.4) : 0.85)
-      drawTarotCardFrame(ctx, 56, 86, '#ff365f', '#240a1c', '#d066ff')
-      rect(ctx, -6, -6, 12, 12, '#ff365f')
-      ctx.restore()
+    // Left-center live Ludia panic stage frame!
+    const sw = 248, sh = 248
+    const lShakeX = ev.age >= 0.85 ? Math.round(Math.sin(ev.age * 46) * 4) : 0
+    rect(ctx, stageX - sw / 2 - 4 + lShakeX, cy - sh / 2 - 4, sw + 8, sh + 8, ink)
+    rect(ctx, stageX - sw / 2 + lShakeX, cy - sh / 2, sw, sh, '#ff365f')
+    rect(ctx, stageX - sw / 2 + 4 + lShakeX, cy - sh / 2 + 4, sw - 8, sh - 8, '#220919')
+    ctx.strokeStyle = '#d066ff'
+    ctx.lineWidth = 2
+    ctx.strokeRect(stageX - sw / 2 + 9 + lShakeX, cy - sh / 2 + 9, sw - 18, sh - 18)
+    if (sheet) {
+      ctx.drawImage(sheet, fx, fy, 200, 200, round(stageX - 116 + lShakeX), round(cy - 116), 232, 232)
     }
+    // Comical animated pixel sweatdrops & panic bubble once the card misfires!
+    if (ev.age >= 0.85) {
+      const dropY = (ev.age * 38) % 24
+      for (const sxOff of [-62, 58]) {
+        rect(ctx, stageX + sxOff + lShakeX, cy - 82 + dropY, 6, 10, '#7cf2ff')
+        rect(ctx, stageX + sxOff + 2 + lShakeX, cy - 86 + dropY, 2, 4, '#ffffff')
+      }
+      // Crisp panic speech bubble above Ludia's frame!
+      rect(ctx, stageX - 112 + lShakeX, cy - sh / 2 - 36, 224, 28, ink)
+      ctx.strokeStyle = '#ffd452'
+      ctx.lineWidth = 2
+      ctx.strokeRect(stageX - 111 + lShakeX, cy - sh / 2 - 35, 222, 26)
+      text(ctx, '"어, 어라?! 망했다...!!"', stageX + lShakeX, cy - sh / 2 - 22, '#ffe885', 13)
+    }
+    rect(ctx, stageX - 58 + lShakeX, cy + sh / 2 - 14, 116, 20, ink)
+    tLabel('루디아 (당황)', stageX + lShakeX, cy + sh / 2 - 4, 12, '#ff6b8a')
 
-    if (ev.age < 1.28) {
-      // Shaking UPSIDE-DOWN Fool card + lightning cracks!
+    // Right-center upside-down cracked Fool card -> feather POOF!
+    if (!isPoof) {
       ctx.save()
-      ctx.translate(cx + shakeX, cy + shakeY)
-      const tilt = Math.sin(ev.age * 28) * 0.08
+      ctx.translate(cardX + shakeX, cy + shakeY)
+      const tilt = ev.age >= 0.75 ? Math.sin(ev.age * 28) * 0.08 : 0
       ctx.rotate(tilt)
       drawTarotCardFrame(ctx, 152, 228, '#ff365f', '#200918', '#b855ff', true)
-      // Draw mini inverted chicken sigil inside!
       drawChicken(ctx, 0, 32, 1.05, 1, ev.age * 2, true, false, 3)
       tLabel('THE FOOL', 0, -88, 14, '#ff6b8a')
       tLabel('REVERSED', 0, 74, 15, '#ffd452')
-      // Jagged pixel crack down the card face after 0.45s
-      if (ev.age > 0.45) {
-        const crackP = Math.min(1, (ev.age - 0.45) / 0.45)
+      if (ev.age > 0.75) {
+        const crackP = Math.min(1, (ev.age - 0.75) / 0.65)
         ctx.strokeStyle = '#fff5d6'
         ctx.lineWidth = 4
         ctx.beginPath()
@@ -575,35 +589,33 @@ function drawTarotShortAnim(ctx, ev, time) {
       }
       ctx.restore()
     } else {
-      // POOF! White feather explosion!
-      const bp = Math.min(1, (ev.age - 1.25) / 0.60)
-      for (let i = 0; i < 28; i++) {
+      const bp = Math.min(1, (ev.age - 1.95) / 0.60)
+      for (let i = 0; i < 30; i++) {
         const a = tHash(i + 5) * tau
         const dist = (45 + tHash(i + 41) * 260) * bp
-        const fx = cx + Math.cos(a) * dist
-        const fy = cy + Math.sin(a) * dist * 0.75 + bp * bp * 60
-        rect(ctx, fx - 6, fy - 3, 12, 6, i % 3 ? '#fffdf5' : '#ffe885')
+        const px = cardX + Math.cos(a) * dist
+        const py = cy + Math.sin(a) * dist * 0.75 + bp * bp * 60
+        rect(ctx, px - 6, py - 3, 12, 6, i % 3 ? '#fffdf5' : '#ffe885')
       }
-      const cloudR = 46 + bp * 120
+      const cloudR = 46 + bp * 110
       ctx.save()
       ctx.globalAlpha = Math.max(0, 1 - bp * 0.8)
-      rect(ctx, cx - cloudR, cy - cloudR * 0.55, cloudR * 2, cloudR * 1.1, '#fffdf5')
+      rect(ctx, cardX - cloudR, cy - cloudR * 0.55, cloudR * 2, cloudR * 1.1, '#fffdf5')
       ctx.restore()
-      text(ctx, 'POOF!! 꼬끼오!!', cx, cy, '#ff365f', 36)
+      text(ctx, 'POOF!! 꼬끼오!!', cardX, cy, '#ff365f', 28)
     }
 
-    // Warning Header & Ribbon
-    rect(ctx, cx - 235, 128, 470, 44, ink)
+    rect(ctx, cx - 235, 118, 470, 42, ink)
     ctx.strokeStyle = '#ff365f'
     ctx.lineWidth = 3
-    ctx.strokeRect(cx - 233, 130, 466, 40)
-    text(ctx, '⚠ 점괘 대실패!! (1%) ⚠', cx, 150, '#ff6b8a', 22)
+    ctx.strokeRect(cx - 233, 120, 466, 38)
+    text(ctx, '⚠ 점괘 대실패!! (1%) ⚠', cx, 139, '#ff6b8a', 22)
 
-    rect(ctx, cx - 265, 468, 530, 44, ink)
+    rect(ctx, cx - 265, 474, 530, 44, ink)
     ctx.strokeStyle = '#ffd452'
     ctx.lineWidth = 3
-    ctx.strokeRect(cx - 263, 470, 526, 40)
-    text(ctx, ev.rewardText, cx, 490, '#ffd452', 19)
+    ctx.strokeRect(cx - 263, 476, 526, 40)
+    text(ctx, ev.rewardText, cx, 496, '#ffd452', 19)
   }
 
   ctx.restore()
@@ -1722,7 +1734,7 @@ function drawTitleActors(ctx, titleTime, heroDefs, houndDef, alpha = 1) {
   ctx.restore()
 }
 
-export function renderer(board, image, atlas) {
+export function renderer(board, image, atlas, tarotSprites = null) {
   const ctx = board.getContext('2d', { alpha: false })
   ctx.imageSmoothingEnabled = false
   const world = bakeWorld(image)
@@ -2086,7 +2098,7 @@ export function renderer(board, image, atlas) {
       ctx.strokeRect(481, 83, 318, 24)
       text(ctx, `✦ 마딜 ×1.50 · 물/마 ×1.25 (${game.magicSurgeTime.toFixed(1)}s)`, 640, 95, '#38e8ff', 12)
     }
-    if (chickenMode) {
+    if (chickenMode && !game.tarotEvent) {
       rect(ctx, 415, 102, 450, 32, ink)
       ctx.strokeStyle = '#ffd452'
       ctx.lineWidth = 2
@@ -2094,7 +2106,7 @@ export function renderer(board, image, atlas) {
       text(ctx, `CHICKEN HAPPENING · ${game.chickenTime.toFixed(1)}s (적 이동 외 정지)`, 640, 118, '#ffe885', 14)
     }
     if (game.tarotEvent) {
-      drawTarotShortAnim(ctx, game.tarotEvent, game.time)
+      drawTarotShortAnim(ctx, game.tarotEvent, game.time, tarotSprites)
     }
     ctx.restore()
   }
