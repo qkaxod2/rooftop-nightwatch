@@ -98,7 +98,17 @@ export const UNIT_SCALE = {
   maya_noble: 1.10,    // T4 여성 평균 (60.5px)
   kairos_chrono: 1.04, // T2 남성 평균 (71.0px)
   trie_cat: 0.81,      // T5 작은 남자아이 (54.5px)
-  freya_oracle: 1.19   // T3 장신 여성 (66.5px)
+  freya_oracle: 1.19,  // T3 장신 여성 (66.5px)
+  // Batch 8
+  rayon_wolf: 0.88,
+  ludia_fortune: 0.78,
+  rene_blade: 0.80,
+  lilith_queen: 0.84,
+  lilim_clone: 0.74,
+  violetta_bar: 0.82,
+  samael_reaper: 0.92,
+  xiaoyang_dragon: 0.80,
+  zirnitra_mage: 0.85
 }
 export function portrait(canvas, d) {
   const ctx = canvas.getContext('2d')
@@ -288,6 +298,10 @@ function squadUI(ctx, game, s) {
   const totalW = 50
   const start = x - (n > 1 || u.stars ? 42 : totalW / 2)
   const gap = 2
+  if (u.def.noSkill) {
+    // Decoration/passive aura unit has no skill bar; show subtle lounge tag when hovered/active
+    return
+  }
   const segW = Math.floor((totalW - gap * (n - 1)) / n)
   rect(ctx, start - 2, barY - 2, segW * n + gap * (n - 1) + 4, 7, ink)
   s.members.forEach((member, idx) => {
@@ -315,7 +329,296 @@ function echoSprite(ctx, echoDef, u, x, y, scale, time) {
     round(echoDef.frameWidth * scale), round(echoDef.frameHeight * scale))
   ctx.restore()
 }
-function hero(ctx, u, n, time = 0, byId = null) {
+function drawChicken(ctx, x, y, scale, face, time, isBoss = false, isAlly = false, seed = 0) {
+  const sc = Math.max(0.65, scale * (isBoss ? 1.55 : 1.0))
+  const px = 2 * sc
+  const hop = Math.abs(Math.sin(time * 9 + seed)) * 5 * sc
+  const flap = Math.sin(time * 22 + seed * 1.7) > 0 ? -1 : 1
+  const cx = round(x), cy = round(y - hop)
+  shadow(ctx, x, y, (isBoss ? 58 : 30) * sc)
+  ctx.save()
+  ctx.translate(cx, cy)
+  ctx.scale(face >= 0 ? 1 : -1, 1)
+
+  const pr = (gx, gy, gw, gh, col) => {
+    ctx.fillStyle = col
+    ctx.fillRect(round(gx * px), round(gy * px), Math.max(1, round(gw * px)), Math.max(1, round(gh * px)))
+  }
+
+  // Tiny orange feet stepping
+  const stepA = Math.sin(time * 16 + seed) > 0 ? 1 : 0
+  pr(-4, -3 + stepA, 2, 3, '#ff9820')
+  pr(1, -3 + (1 - stepA), 2, 3, '#ff9820')
+  pr(-5, -1 + stepA, 4, 1, '#ff9820')
+  pr(0, -1 + (1 - stepA), 4, 1, '#ff9820')
+
+  // Tail feathers (dramatic crimson-gold for Boss Rooster!)
+  pr(-10, -12, 4, 5, isBoss ? '#ff365f' : '#e6e0d4')
+  pr(-11, -15, 3, 4, isBoss ? '#ffd452' : '#d6cfc2')
+  if (isBoss) pr(-13, -17, 3, 4, '#ff6b8a')
+
+  // Dark outline behind plump body
+  pr(-7, -14, 13, 12, ink)
+  pr(-8, -12, 15, 8, ink)
+  // Plump white body
+  pr(-6, -13, 11, 10, '#fffdf5')
+  pr(-7, -11, 13, 6, '#f4ecd8')
+  pr(-5, -7, 9, 4, '#dfd6c2')
+
+  // Ally cyan-gold ribbon scarf so player recognizes friendly chickens
+  if (isAlly) {
+    pr(-3, -13, 8, 2, '#3ce8ff')
+    pr(-5, -12, 3, 4, '#ffd452')
+  }
+
+  // Head + outline
+  pr(0, -21, 9, 9, ink)
+  pr(1, -20, 7, 7, '#fffdf5')
+  // Red comb & wattle
+  pr(2, -24, 2, 4, '#ff3355')
+  pr(4, -25, 2, 5, '#ff3355')
+  pr(6, -23, 2, 3, '#ff3355')
+  pr(7, -15, 2, 3, '#ff3355')
+  // Orange beak
+  pr(8, -18, 4, 3, ink)
+  pr(8, -17, 3, 2, '#ffae24')
+  // Eye
+  pr(5, -18, 2, 2, ink)
+  pr(6, -18, 1, 1, '#ffffff')
+
+  // Boss Golden Crown!
+  if (isBoss) {
+    pr(0, -29, 9, 5, ink)
+    pr(1, -28, 7, 3, '#ffd452')
+    pr(1, -30, 2, 2, '#ffe985')
+    pr(4, -31, 2, 3, '#ffe985')
+    pr(7, -30, 2, 2, '#ffe985')
+    pr(4, -27, 2, 2, '#ff365f')
+  }
+
+  // Animated flapping wing
+  const wy = flap < 0 ? -12 : -9
+  pr(-4, wy, 7, 5, ink)
+  pr(-3, wy + 1, 5, 3, '#ede6d6')
+  ctx.restore()
+}
+
+function drawTarotCardFrame(ctx, w, h, borderCol, bgCol, patternCol, flipped = false) {
+  ctx.save()
+  if (flipped) ctx.rotate(Math.PI)
+  rect(ctx, -w / 2 - 3, -h / 2 - 3, w + 6, h + 6, ink)
+  rect(ctx, -w / 2, -h / 2, w, h, borderCol)
+  rect(ctx, -w / 2 + 5, -h / 2 + 5, w - 10, h - 10, bgCol)
+  ctx.strokeStyle = patternCol
+  ctx.lineWidth = 2
+  ctx.strokeRect(round(-w / 2 + 10), round(-h / 2 + 10), round(w - 20), round(h - 20))
+  ctx.restore()
+}
+
+function drawTarotShortAnim(ctx, ev, time) {
+  if (!ev) return
+  const tHash = i => {
+    const s = Math.sin(i * 127.1 + 311.7) * 43758.5453
+    return s - Math.floor(s)
+  }
+  const tLabel = (str, x, y, size, color) => {
+    ctx.font = `bold ${size}px 'Galmuri11', 'Galmuri9', monospace`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = color
+    ctx.fillText(str, round(x), round(y))
+  }
+  const p = Math.max(0, Math.min(1, ev.age / ev.dur))
+  const fadeOut = p > 0.80 ? Math.max(0, (1 - p) / 0.20) : 1
+  const enter = Math.min(1, ev.age / 0.25)
+  const cx = STAGE_W / 2, cy = 328
+
+  ctx.save()
+  ctx.globalAlpha = fadeOut
+
+  if (ev.kind === 'success') {
+    // Soft midnight-gold spotlight wash
+    ctx.fillStyle = `rgba(8, 12, 28, ${(0.52 * enter).toFixed(3)})`
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+
+    // Radiating golden light beams behind center card
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.rotate(time * 0.45)
+    for (let i = 0; i < 12; i++) {
+      ctx.rotate(tau / 12)
+      ctx.fillStyle = i % 2 ? 'rgba(255, 224, 112, 0.14)' : 'rgba(100, 240, 216, 0.10)'
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(-26, -340)
+      ctx.lineTo(26, -340)
+      ctx.closePath()
+      ctx.fill()
+    }
+    ctx.restore()
+
+    // 6 ornate midnight-blue/gold tarot cards fanning & orbiting inward
+    for (let i = 0; i < 6; i++) {
+      const spread = (1 - Math.min(1, ev.age / 0.52))
+      const a = (i / 6) * tau + ev.age * (1.8 + spread * 2.4)
+      const rad = 115 + spread * 165
+      const kx = cx + Math.cos(a) * rad * 1.35
+      const ky = cy + Math.sin(a) * rad * 0.46
+      ctx.save()
+      ctx.translate(round(kx), round(ky))
+      ctx.rotate(Math.sin(a) * 0.18)
+      ctx.globalAlpha = fadeOut * (0.35 + 0.55 * (1 - spread))
+      drawTarotCardFrame(ctx, 56, 86, '#ffd85c', '#12223d', '#64f0d8')
+      rect(ctx, -6, -6, 12, 12, '#64f0d8')
+      rect(ctx, -3, -3, 6, 6, '#ffe885')
+      ctx.restore()
+    }
+
+    // Center Arcana card flipping open cleanly
+    const flipP = Math.max(0, Math.min(1, (ev.age - 0.16) / 0.36))
+    const scaleX = Math.max(0.06, Math.abs(Math.cos((1 - flipP) * Math.PI / 2)))
+    ctx.save()
+    ctx.translate(cx, cy - round(Math.sin(Math.min(1, ev.age / 0.6) * Math.PI) * 14))
+    ctx.scale(scaleX, 1)
+    const showFront = flipP > 0.38
+    drawTarotCardFrame(ctx, 152, 228, '#ffd85c', showFront ? '#101d36' : '#182442', showFront ? '#64f0d8' : '#ffd85c')
+    if (showFront) {
+      // Ornate pixel motif inside the card
+      const mCol = ev.iconKind === 'sun' ? '#ffd84d'
+        : ev.iconKind === 'wheel' ? '#64f0d8'
+        : ev.iconKind === 'star' ? '#a6e8ff'
+        : ev.iconKind === 'empress' ? '#ff94c8' : '#96ffbe'
+      for (let r = 0; r < 8; r++) {
+        const ra = r * (tau / 8) + time * 1.4
+        rect(ctx, Math.cos(ra) * 34 - 3, -16 + Math.sin(ra) * 34 - 3, 6, 6, mCol)
+      }
+      rect(ctx, -20, -36, 40, 40, ink)
+      rect(ctx, -16, -32, 32, 32, mCol)
+      rect(ctx, -9, -25, 18, 18, '#fff7d4')
+      // Top & bottom card text
+      tLabel('ARCANA', 0, -86, 13, '#64f0d8')
+      tLabel(ev.cardName, 0, 56, ev.cardName.length > 11 ? 11 : 14, '#ffe885')
+      tLabel(ev.subName, 0, 79, 11, ivory)
+    } else {
+      rect(ctx, -14, -14, 28, 28, '#64f0d8')
+      rect(ctx, -8, -8, 16, 16, '#ffd85c')
+    }
+    ctx.restore()
+
+    // Twinkling pixel sparkles
+    for (let s = 0; s < 18; s++) {
+      const sa = tHash(s + 9) * tau + time * 0.6
+      const sr = 105 + tHash(s + 27) * 190
+      const sx = cx + Math.cos(sa) * sr
+      const sy = cy + Math.sin(sa) * sr * 0.65 - (ev.age * 24)
+      const sz = (Math.floor(time * 8 + s) % 2) ? 6 : 4
+      rect(ctx, sx - sz / 2, sy - sz / 2, sz, sz, s % 2 ? '#ffe885' : '#64f0d8')
+    }
+
+    // Top banner & reward ribbon
+    rect(ctx, cx - 220, 128, 440, 44, ink)
+    ctx.strokeStyle = '#ffd85c'
+    ctx.lineWidth = 3
+    ctx.strokeRect(cx - 218, 130, 436, 40)
+    text(ctx, '✦ TAROT FORTUNE · 대길! ✦', cx, 150, '#ffe885', 22)
+
+    rect(ctx, cx - 250, 468, 500, 44, ink)
+    ctx.strokeStyle = '#64f0d8'
+    ctx.lineWidth = 3
+    ctx.strokeRect(cx - 248, 470, 496, 40)
+    text(ctx, ev.rewardText, cx, 490, ivory, 19)
+  } else {
+    // 1% CATASTROPHE — Inverted Fool card cracks & POOF into chicken feathers!
+    const shakeX = ev.age < 1.25 ? Math.round(Math.sin(ev.age * 68) * 7) : 0
+    const shakeY = ev.age < 1.25 ? Math.round(Math.cos(ev.age * 54) * 5) : 0
+    ctx.fillStyle = `rgba(34, 6, 20, ${(0.60 * enter).toFixed(3)})`
+    ctx.fillRect(0, 0, STAGE_W, STAGE_H)
+
+    // 6 shuddering crimson-violet cards
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * tau + Math.sin(ev.age * 16 + i) * 0.14
+      const rad = 165 + Math.sin(ev.age * 24 + i) * 14
+      const kx = cx + Math.cos(a) * rad * 1.25 + shakeX
+      const ky = cy + Math.sin(a) * rad * 0.45 + shakeY
+      ctx.save()
+      ctx.translate(round(kx), round(ky))
+      ctx.rotate(Math.PI + Math.sin(ev.age * 30 + i) * 0.25)
+      ctx.globalAlpha = fadeOut * (ev.age >= 1.25 ? Math.max(0, 1 - (ev.age - 1.25) / 0.4) : 0.85)
+      drawTarotCardFrame(ctx, 56, 86, '#ff365f', '#240a1c', '#d066ff')
+      rect(ctx, -6, -6, 12, 12, '#ff365f')
+      ctx.restore()
+    }
+
+    if (ev.age < 1.28) {
+      // Shaking UPSIDE-DOWN Fool card + lightning cracks!
+      ctx.save()
+      ctx.translate(cx + shakeX, cy + shakeY)
+      const tilt = Math.sin(ev.age * 28) * 0.08
+      ctx.rotate(tilt)
+      drawTarotCardFrame(ctx, 152, 228, '#ff365f', '#200918', '#b855ff', true)
+      // Draw mini inverted chicken sigil inside!
+      drawChicken(ctx, 0, 32, 1.05, 1, ev.age * 2, true, false, 3)
+      tLabel('THE FOOL', 0, -88, 14, '#ff6b8a')
+      tLabel('REVERSED', 0, 74, 15, '#ffd452')
+      // Jagged pixel crack down the card face after 0.45s
+      if (ev.age > 0.45) {
+        const crackP = Math.min(1, (ev.age - 0.45) / 0.45)
+        ctx.strokeStyle = '#fff5d6'
+        ctx.lineWidth = 4
+        ctx.beginPath()
+        ctx.moveTo(-18, -108)
+        if (crackP > 0.25) ctx.lineTo(14, -46)
+        if (crackP > 0.50) ctx.lineTo(-22, 18)
+        if (crackP > 0.75) ctx.lineTo(24, 72)
+        if (crackP >= 0.95) ctx.lineTo(-8, 108)
+        ctx.stroke()
+      }
+      ctx.restore()
+    } else {
+      // POOF! White feather explosion!
+      const bp = Math.min(1, (ev.age - 1.25) / 0.60)
+      for (let i = 0; i < 28; i++) {
+        const a = tHash(i + 5) * tau
+        const dist = (45 + tHash(i + 41) * 260) * bp
+        const fx = cx + Math.cos(a) * dist
+        const fy = cy + Math.sin(a) * dist * 0.75 + bp * bp * 60
+        rect(ctx, fx - 6, fy - 3, 12, 6, i % 3 ? '#fffdf5' : '#ffe885')
+      }
+      const cloudR = 46 + bp * 120
+      ctx.save()
+      ctx.globalAlpha = Math.max(0, 1 - bp * 0.8)
+      rect(ctx, cx - cloudR, cy - cloudR * 0.55, cloudR * 2, cloudR * 1.1, '#fffdf5')
+      ctx.restore()
+      text(ctx, 'POOF!! 꼬끼오!!', cx, cy, '#ff365f', 36)
+    }
+
+    // Warning Header & Ribbon
+    rect(ctx, cx - 235, 128, 470, 44, ink)
+    ctx.strokeStyle = '#ff365f'
+    ctx.lineWidth = 3
+    ctx.strokeRect(cx - 233, 130, 466, 40)
+    text(ctx, '⚠ 점괘 대실패!! (1%) ⚠', cx, 150, '#ff6b8a', 22)
+
+    rect(ctx, cx - 265, 468, 530, 44, ink)
+    ctx.strokeStyle = '#ffd452'
+    ctx.lineWidth = 3
+    ctx.strokeRect(cx - 263, 470, 526, 40)
+    text(ctx, ev.rewardText, cx, 490, '#ffd452', 19)
+  }
+
+  ctx.restore()
+}
+
+function hero(ctx, u, n, time = 0, byId = null, chickenMode = false) {
+  if (chickenMode) {
+    const ds = depthScale(u.y)
+    const sc = (n > 1 ? 0.85 : 1.0) * ds
+    drawChicken(ctx, u.x, u.y + 24, sc, u.face || 1, time, false, true, u.squad?.uid || 0)
+    if (Math.floor(time * 2.5 + (u.squad?.uid || 0)) % 7 === 0) {
+      text(ctx, (u.squad?.uid || 0) % 2 ? '꼬끼오!' : '삐약?!', u.x, u.y - 26 * ds, '#ffe885', 11)
+    }
+    return
+  }
   const ds = depthScale(u.y)
   const unitSc = UNIT_SCALE[u.def.id] || 0.90
   const s = unitSc * (n > 1 ? 0.87 : 1.0) * ds
@@ -374,11 +677,16 @@ function hero(ctx, u, n, time = 0, byId = null) {
     }
   }
 }
-function monster(ctx, atlas, e, time) {
+function monster(ctx, atlas, e, time, chickenMode = false) {
   const ds = depthScale(e.y)
   const footOff = e.boss ? 18 : 12
   const x = e.x + e.joltX, y = e.y + e.joltY + footOff
   const pulse = Math.floor(time * 6) % 2
+  if (chickenMode && e.hp > 0) {
+    drawChicken(ctx, x, y, 0.90 * ds, e.face || 1, time, !!e.boss, false, round(e.d) % 13)
+    if (e.boss) text(ctx, 'BOSS 닭!', x, Math.max(54, round(y - 96 * ds)), pulse ? '#ffd452' : '#ff6b8a', 14)
+    return
+  }
   ctx.save()
   if (e.hp <= 0 && e.age > .65) ctx.globalAlpha = Math.max(.2, round((.95 - e.age) / .3 * 4) / 4)
   if (e.boss && e.hp > 0) ring(ctx, {x, y}, 54 + pulse * 3, pulse ? '#ff8ba3' : crimson, time * 3, 7, 0.34)
@@ -488,8 +796,25 @@ function fx(ctx, atlas, f) {
         rect(ctx, x - beamW / 2, 40, beamW, y - 16, color)
       }
       ctx.globalAlpha = 1 - p
-      const labelSize = high ? (f.label.length >= 11 ? 12 : 14) : (f.label.length >= 11 ? 10 : 11)
-      if (f.label) text(ctx, f.label, x, y - 34 - p * 22, high ? ivory : color, labelSize)
+      if (f.label) {
+        if (f.kanjiFont) {
+          ctx.save()
+          ctx.font = "900 18px 'Gungsuh', 'Batang', 'Noto Serif KR', 'Nanum Myeongjo', serif"
+          ctx.textAlign = 'center'
+          ctx.textBaseline = 'middle'
+          const tx = round(x), ty = round(y - 38 - p * 26)
+          ctx.fillStyle = ink
+          for (const [dx, dy] of outline) ctx.fillText(f.label, tx + dx, ty + dy)
+          ctx.fillStyle = '#c81428'
+          ctx.fillText(f.label, tx + 1, ty + 1)
+          ctx.fillStyle = '#ffe57f'
+          ctx.fillText(f.label, tx, ty)
+          ctx.restore()
+        } else {
+          const labelSize = high ? (f.label.length >= 11 ? 12 : 14) : (f.label.length >= 11 ? 10 : 11)
+          text(ctx, f.label, x, y - 34 - p * 22, high ? ivory : color, labelSize)
+        }
+      }
       ctx.restore()
       break
     }
@@ -1165,6 +1490,107 @@ function fx(ctx, atlas, f) {
       ctx.restore()
       break
     }
+    // ==================== BATCH 8 HERO VFX ====================
+    case 'wolf_knockback': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.78
+      crossSlash(ctx, x, y - 10, 96, p, '#ff8b3d', '#fff2cc', 0.35)
+      ring(ctx, {x, y: y + 10}, 20 + p * 84, '#ff8b3d', p * 6, 8, PERSPECTIVE_Y)
+      text(ctx, 'KNOCKBACK!', x, y - 42 - p * 24, '#ffe0a6', 12)
+      ctx.restore()
+      break
+    }
+    case 'ult_ludia': {
+      ctx.save()
+      const R = Math.max(105, (f.size || 150) * 0.80)
+      ctx.globalAlpha = 1 - p * 0.76
+      ring(ctx, {x, y: y + 10}, R * (0.3 + p * 0.7), '#64f0d8', p * 5, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 10}, R * 0.55, '#ffe885', -p * 7, 10, PERSPECTIVE_Y)
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * tau + p * 3.8
+        const kx = x + Math.cos(a) * R * 0.52
+        const ky = y - 4 + Math.sin(a) * R * 0.52 * PERSPECTIVE_Y - p * 16
+        rect(ctx, kx - 5, ky - 7, 10, 14, ink)
+        rect(ctx, kx - 4, ky - 6, 8, 12, i % 2 ? '#ffe885' : '#64f0d8')
+      }
+      ctx.restore()
+      break
+    }
+    case 'rene_rush': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.80
+      ring(ctx, {x, y: y + 12}, 22 + p * 58, '#4de8ff', p * 8, 8, PERSPECTIVE_Y)
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * tau + p * 5
+        rect(ctx, x + Math.cos(a) * (18 + p * 36) - 3, y - 6 + Math.sin(a) * 14 - 3, 6, 6, '#ffffff')
+      }
+      text(ctx, '전속전진! +65% SPD', x, y - 44 - p * 22, '#4de8ff', 12)
+      ctx.restore()
+      break
+    }
+    case 'ult_lilith': {
+      ctx.save()
+      const R = Math.max(122, (f.size || 180) * 0.86)
+      const fade = 1 - p * 0.74
+      ctx.globalAlpha = 0.36 * fade
+      ctx.fillStyle = '#28071a'
+      ctx.beginPath()
+      ctx.ellipse(round(x), round(y + 10), round(R * (0.4 + p * 0.6)), round(R * (0.4 + p * 0.6) * PERSPECTIVE_Y), 0, 0, tau)
+      ctx.fill()
+      ctx.globalAlpha = fade
+      ring(ctx, {x, y: y + 10}, R * (0.35 + p * 0.65), '#e0367c', p * 5, 7, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 10}, R * 0.62, '#ffd6eb', -p * 6, 9, PERSPECTIVE_Y)
+      crossSlash(ctx, x, y - 12, 114, p, '#e0367c', '#ffd6eb', 0.78)
+      ctx.restore()
+      break
+    }
+    case 'lilim_pop': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.78
+      crossSlash(ctx, x, y - 10, 82, p, '#ff7ad9', '#fff0fa', 0.5)
+      ring(ctx, {x, y: y + 10}, 16 + p * 62, '#ff7ad9', p * 6, 8, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'ult_samael': {
+      ctx.save()
+      const R = Math.max(115, (f.size || 175) * 0.82)
+      ctx.globalAlpha = 1 - p * 0.75
+      ring(ctx, {x, y: y + 10}, R * (0.35 + p * 0.65), '#52c4ff', p * 4.5, 7, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 10}, R * 0.60, '#e0f7ff', -p * 7, 9, PERSPECTIVE_Y)
+      crescentSlash(ctx, x, y - 12, (f.angle || 0), 132, p, '#52c4ff', '#e0f7ff')
+      stamp(ctx, atlas, 'necro_skull_large', x, y - 16 - p * 12, 92 + p * 26)
+      ctx.restore()
+      break
+    }
+    case 'dragon_flurry': {
+      ctx.save()
+      ctx.globalAlpha = 1 - p * 0.74
+      for (let i = 0; i < 4; i++) {
+        crescentSlash(ctx, x + (i - 1.5) * 14, y - 10, (f.angle || 0) + (i - 1.5) * 0.65, 118 - i * 8, p, i % 2 ? '#ff3b3b' : '#ffe066', '#ffffff')
+      }
+      ring(ctx, {x, y: y + 10}, 24 + p * 98, '#ff3b3b', p * 7, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 10}, 16 + p * 66, '#ffe066', -p * 8, 9, PERSPECTIVE_Y)
+      ctx.restore()
+      break
+    }
+    case 'ult_zirnitra':
+    case 'zirnitra_surge': {
+      ctx.save()
+      const isGlobal = f.kind === 'zirnitra_surge'
+      const R = isGlobal ? 320 : Math.max(120, (f.size || 165) * 0.85)
+      const fade = 1 - p * 0.72
+      if (isGlobal) {
+        ctx.globalAlpha = 0.16 * fade
+        rect(ctx, 0, 40, 1280, 588, '#38e8ff')
+      }
+      ctx.globalAlpha = fade
+      ring(ctx, {x, y: y + 10}, 30 + p * R, '#38e8ff', p * 4, 8, PERSPECTIVE_Y)
+      ring(ctx, {x, y: y + 10}, 18 + p * R * 0.68, '#ffffff', -p * 6, 10, PERSPECTIVE_Y)
+      if (isGlobal) text(ctx, '✦ 마딜 최종뎀 ×1.75! ✦', x, y - 52 - p * 28, '#38e8ff', 18)
+      ctx.restore()
+      break
+    }
     case 'execute_mark':
       crossSlash(ctx, x, y - 18, 42, p, crimson, ivory, 0.78)
       text(ctx, 'EXECUTE!', x, y - 46 - p * 28, crimson, 15)
@@ -1349,23 +1775,31 @@ export function renderer(board, image, atlas) {
     const auraSourceSq = (dragSq?.def.isBuffer && dragPos) ? { ...dragPos, def: dragSq.def }
       : (selField?.def.isBuffer ? selField : null)
     if (auraSourceSq) {
-      const auraCol = {
-        whitewing_angel: '#ffe994',
-        jamiel_s: '#b870ff',
-        makina_drone: '#3be8ff',
-        suit_gunfu: '#7cf2ff',
-        trie_cat: '#7effb2',
-        freya_oracle: '#ffd84d'
-      }[auraSourceSq.def.id] || '#7cf2ff'
-      const rad = (AURA_RADIUS[auraSourceSq.def.id] || 1.55) * TILE_SIZE
-      ctx.save()
-      ctx.globalAlpha = 0.14
-      ctx.fillStyle = auraCol
-      ctx.beginPath()
-      ctx.ellipse(round(auraSourceSq.x), round(auraSourceSq.y + 16), round(rad), round(rad * PERSPECTIVE_Y), 0, 0, tau)
-      ctx.fill()
-      ctx.restore()
-      ring(ctx, {x: auraSourceSq.x, y: auraSourceSq.y + 16}, rad, auraCol, game.time * 1.8, 14, PERSPECTIVE_Y)
+      if (auraSourceSq.def.id === 'violetta_bar') {
+        const pct = game.hasBond('hound_and_beauty') ? '+26%' : '+18%'
+        squadFootRing(ctx, auraSourceSq, 36, '#ff8ad4', 3, 0.92)
+        text(ctx, `ALL MAP 공속 ${pct}`, auraSourceSq.x, auraSourceSq.y - 48, '#ff8ad4', 11)
+      } else {
+        const auraCol = {
+          whitewing_angel: '#ffe994',
+          jamiel_s: '#b870ff',
+          makina_drone: '#3be8ff',
+          suit_gunfu: '#7cf2ff',
+          trie_cat: '#7effb2',
+          freya_oracle: '#ffd84d',
+          ludia_fortune: '#64f0d8',
+          zirnitra_mage: '#38e8ff'
+        }[auraSourceSq.def.id] || '#7cf2ff'
+        const rad = (AURA_RADIUS[auraSourceSq.def.id] || 1.55) * TILE_SIZE
+        ctx.save()
+        ctx.globalAlpha = 0.14
+        ctx.fillStyle = auraCol
+        ctx.beginPath()
+        ctx.ellipse(round(auraSourceSq.x), round(auraSourceSq.y + 16), round(rad), round(rad * PERSPECTIVE_Y), 0, 0, tau)
+        ctx.fill()
+        ctx.restore()
+        ring(ctx, {x: auraSourceSq.x, y: auraSourceSq.y + 16}, rad, auraCol, game.time * 1.8, 14, PERSPECTIVE_Y)
+      }
     }
 
     if (dragSq && dragPos && !dragSq.def.noAttack) {
@@ -1451,14 +1885,24 @@ export function renderer(board, image, atlas) {
       text(ctx, '!', z.x, z.y - 24, pulse ? ivory : crimson, 24)
     }
 
-    for (const e of game.fallen) monster(ctx, atlas, e, game.time)
+    // Subtle glowing cyan arcane circle while Zirnitra's magic surge is active
+    if (game.magicSurgeTime > 0) {
+      ctx.save()
+      ctx.globalAlpha = 0.22 + 0.10 * Math.sin(game.time * 8)
+      ring(ctx, { x: 640, y: 345 }, 290, '#38e8ff', game.time * 1.6, 14, PERSPECTIVE_Y)
+      ring(ctx, { x: 640, y: 345 }, 215, '#ffffff', -game.time * 2.2, 18, PERSPECTIVE_Y)
+      ctx.restore()
+    }
+
+    const chickenMode = (game.chickenTime || 0) > 0
+    for (const e of game.fallen) monster(ctx, atlas, e, game.time, false)
     const actors = [
       ...game.enemies.map(e => ({ kind: 'enemy', footY: e.y + (e.boss ? 18 : 12), e })),
       ...game.units.map(u => ({ kind: 'hero', footY: u.y + 24, u }))
     ].sort((a, b) => a.footY - b.footY)
     for (const a of actors) {
-      if (a.kind === 'enemy') monster(ctx, atlas, a.e, game.time)
-      else hero(ctx, a.u, a.u.squad.members.length, game.time, game.byId)
+      if (a.kind === 'enemy') monster(ctx, atlas, a.e, game.time, chickenMode)
+      else hero(ctx, a.u, a.u.squad.members.length, game.time, game.byId, chickenMode)
     }
 
     for (const s of game.shots) {
@@ -1634,6 +2078,23 @@ export function renderer(board, image, atlas) {
       rect(ctx, bx - 1, by + bh - 3, 4, 4, ivory)
       rect(ctx, bx + bw - 3, by + bh - 3, 4, 4, ivory)
       ctx.restore()
+    }
+    if (game.magicSurgeTime > 0 && !game.tarotEvent) {
+      rect(ctx, 510, 82, 260, 26, ink)
+      ctx.strokeStyle = '#38e8ff'
+      ctx.lineWidth = 2
+      ctx.strokeRect(511, 83, 258, 24)
+      text(ctx, `✦ 마딜 최종뎀 ×1.75 (${game.magicSurgeTime.toFixed(1)}s)`, 640, 95, '#38e8ff', 12)
+    }
+    if (chickenMode) {
+      rect(ctx, 415, 102, 450, 32, ink)
+      ctx.strokeStyle = '#ffd452'
+      ctx.lineWidth = 2
+      ctx.strokeRect(416, 103, 448, 30)
+      text(ctx, `CHICKEN HAPPENING · ${game.chickenTime.toFixed(1)}s (적 이동 외 정지)`, 640, 118, '#ffe885', 14)
+    }
+    if (game.tarotEvent) {
+      drawTarotShortAnim(ctx, game.tarotEvent, game.time)
     }
     ctx.restore()
   }

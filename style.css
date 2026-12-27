@@ -1,4 +1,5 @@
 @import url('https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700;900&display=swap');
 
 :root {
   --bg: #08070e;
@@ -115,7 +116,9 @@ kbd {
 #stage[data-screen="title"] #bench-bar,
 #stage[data-screen="title"] #bench-popover,
 #stage[data-screen="title"] #recipe-tracker,
+#stage[data-screen="title"] #fortune-btn,
 #stage[data-screen="title"] #ult-cutin,
+#stage[data-screen="deploying"] #fortune-btn,
 #stage[data-screen="deploying"] #bench-bar,
 #stage[data-screen="deploying"] #bench-popover,
 #stage[data-screen="deploying"] #recipe-tracker,
@@ -1296,11 +1299,19 @@ kbd {
 .pick-head b.free { color: var(--gold); }
 #pick-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 6px;
 }
 #pick-grid[data-tier="1"] {
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
+}
+.pick-item.owned-cap {
+  border-color: #ff8ad4;
+  background: #221324;
+  opacity: 0.62;
+}
+.pick-item.owned-cap .p-tag {
+  color: #ff8ad4;
 }
 .awaken-hint {
   color: #ff9ec2;
@@ -1718,6 +1729,56 @@ kbd {
   text-shadow: 2px 2px 0 #08070e;
   white-space: nowrap;
 }
+.kanji-ult {
+  font-family: 'Gungsuh', 'Batang', 'Noto Serif KR', 'Nanum Myeongjo', serif;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #ffe57f;
+  text-shadow: 0 0 6px #d91c2b, 2px 2px 0 #08070e;
+}
+#ult-cutin.kanji-mode {
+  border-color: #ff3b3b;
+  border-left-color: #ffe066;
+  background: rgba(24, 6, 10, 0.94);
+}
+#ult-cutin.kanji-mode #ult-skill {
+  font-size: 20px;
+}
+#fortune-btn {
+  position: absolute;
+  top: 46px;
+  right: 268px;
+  z-index: 16;
+  height: 32px;
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(12, 18, 34, 0.92);
+  border: 2px solid #64f0d8;
+  color: #e6fff9;
+  font-size: 12px;
+  box-shadow: 3px 3px 0 rgba(8, 7, 14, 0.85);
+}
+#fortune-btn .f-icon {
+  color: #ffe885;
+}
+#fortune-btn b {
+  color: #64f0d8;
+  font-size: 11px;
+}
+#fortune-btn.ready {
+  border-color: #ffd85c;
+  background: #2b210e;
+  color: #fff6d4;
+  animation: tracker-pulse .65s steps(2) infinite alternate;
+}
+#fortune-btn.ready b {
+  color: #ffd85c;
+}
+#fortune-btn:disabled {
+  opacity: 0.72;
+}
 @keyframes cutin-slide {
   from { transform: translateX(-28px); opacity: 0.2; }
   to { transform: translateX(0); opacity: 1; }
@@ -1729,7 +1790,7 @@ kbd {
 #toast, #banner {
   position: absolute;
   left: 50%;
-  z-index: 50;
+  z-index: 25;
   transform: translateX(-50%);
   pointer-events: none;
   white-space: nowrap;

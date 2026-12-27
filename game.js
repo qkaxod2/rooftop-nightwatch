@@ -10,7 +10,7 @@ const titleItems = [...document.querySelectorAll('.title-item')]
 const tracks = { physical: 'phys', magic: 'magic', debuffer: 'debuff' }
 const keys = {
   Space: 'summon', KeyS: 'summon', KeyQ: 'lucky', KeyW: 'jackpot', KeyE: 'pick-toggle',
-  KeyH: 'hold', KeyG: 'hold-all', KeyV: 'select-all',
+  KeyH: 'hold', KeyG: 'hold-all', KeyV: 'select-all', KeyT: 'fortune-btn',
   KeyB: 'bench-expand', KeyR: 'recipes', KeyF: 'speed', KeyP: 'pause', KeyA: 'auto-merge', KeyZ: 'auto-awaken', KeyX: 'shake-toggle',
   Digit1: 'physical', Digit2: 'magic', Digit3: 'debuffer'
 }
@@ -82,8 +82,10 @@ function roleBadgesHtml(d, activeBonds = []) {
   if (d.isArmed) out += '<span class="role-tag armed">★무장</span>'
   if (d.heavyStun) out += '<span class="role-tag heavy">⚡강기절</span>'
   else if (d.isStunner) out += '<span class="role-tag stun">⚡기절</span>'
-  if (d.isDebuffer) out += `<span class="role-tag debuff">${d.id === 'monk_whip' ? '▼둔화' : d.id === 'niya_maid' ? '▼방깎' : '▼디버프'}</span>`
-  if (d.isBuffer) out += `<span class="role-tag buff">${d.id === 'whitewing_angel' ? '▲딜·가속' : d.id === 'makina_drone' ? '▲사거리·전맵' : d.id === 'jamiel_s' ? '▲쿨감·MP' : d.id === 'trie_cat' ? '▲공·치명' : d.id === 'freya_oracle' ? '▲스킬·딜' : '▲공속버프'}</span>`
+  if (d.isDebuffer) out += `<span class="role-tag debuff">${d.id === 'monk_whip' ? '▼둔화' : (d.id === 'niya_maid' || d.id === 'xiaoyang_dragon') ? '▼방깎' : d.id === 'samael_reaper' ? '▼딸피약화' : '▼디버프'}</span>`
+  if (d.isBuffer) out += `<span class="role-tag buff">${d.id === 'whitewing_angel' ? '▲딜·가속' : d.id === 'makina_drone' ? '▲사거리·전맵' : d.id === 'jamiel_s' ? '▲쿨감·MP' : d.id === 'trie_cat' ? '▲공·치명' : d.id === 'freya_oracle' ? '▲스킬·딜' : d.id === 'violetta_bar' ? '▲전맵공속' : d.id === 'ludia_fortune' ? '▲점괘·오라' : d.id === 'zirnitra_mage' ? '▲마딜1.75x' : '▲공속버프'}</span>`
+  if (d.uniqueCap) out += '<span class="role-tag immune">✦1기한정</span>'
+  if (d.id === 'rene_blade') out += '<span class="role-tag buff">✦전맵·가속</span>'
   if (d.stunImmune) out += '<span class="role-tag immune">🛡면역</span>'
   if (d.isHybrid) out += `<span class="role-tag hybrid">${d.globalRange ? '✦물마·전맵' : '✦물/마'}</span>`
   for (const b of activeBonds) out += `<span class="role-tag bond" title="${b.desc}">◆${b.name}</span>`
@@ -244,13 +246,15 @@ function drawPickShop() {
   for (const btn of grid.children) {
     const d = game.byId[btn.dataset.id]
     const ownedCount = game.countById(d.id)
-    const needArmed = neededArmed.has(d.id)
-    const needRecipe = !needArmed && missingForNear.has(d.id)
-    const cls = 'pick-item' + ((needArmed || needRecipe) ? ' needed' : ownedCount >= 2 ? ' pair' : '') + (!canAfford ? ' poor' : '')
+    const capped = Boolean(d.uniqueCap && ownedCount >= 1)
+    const needArmed = !capped && neededArmed.has(d.id)
+    const needRecipe = !capped && !needArmed && missingForNear.has(d.id)
+    const cls = 'pick-item' + (capped ? ' owned-cap' : (needArmed || needRecipe) ? ' needed' : ownedCount >= 2 ? ' pair' : '') + ((!canAfford && !capped) ? ' poor' : '')
     if (btn.className !== cls) btn.className = cls
-    const tag = needArmed ? '★무장!' : needRecipe ? '★조합!' : ownedCount >= 2 ? 'x2' : ownedCount === 1 ? 'x1' : (pickTab === 0 ? '1성' : '희귀')
+    const tag = capped ? '보유(1/1)' : needArmed ? '★무장!' : needRecipe ? '★조합!' : ownedCount >= 2 ? 'x2' : ownedCount === 1 ? 'x1' : (pickTab === 0 ? '1성' : '희귀')
     put(btn.querySelector('.p-tag'), tag)
-    if (btn.disabled !== !canAfford) btn.disabled = !canAfford
+    const shouldDisable = capped || !canAfford
+    if (btn.disabled !== shouldDisable) btn.disabled = shouldDisable
   }
 }
 function select(uid = 0) {
@@ -563,9 +567,9 @@ function updateUnitDock(craftable) {
   put('tier', ranks[d.rank] + (u.stars ? ' ★' + u.stars : ''))
   put('stack-badge', n === 3 ? 'x3' : n > 1 ? 'x' + n : '')
   if (d.noAttack) {
-    put('reach', '오라 ' + d.range.toFixed(1))
+    put('reach', d.id === 'violetta_bar' ? '전맵 오라' : '오라 ' + d.range.toFixed(1))
     put('atk', '-')
-    put('dps', '버퍼')
+    put('dps', d.id === 'violetta_bar' ? '공속 버퍼' : '버퍼')
   } else {
     const effR = game.effectiveRange(u)
     put('reach', d.globalRange ? '전체 맵' : ranges[d.rangeType] + ' ' + effR.toFixed(1) + (effR > d.range + 0.01 ? '+' : ''))
@@ -585,8 +589,8 @@ function updateUnitDock(craftable) {
   const highTier = d.rank >= 3
   const awakenOpt = highTier ? game.awakenOption(u, false) : null
   const canAwaken = Boolean(awakenOpt && game.gems >= (awakenOpt.gems || 0))
-  $('merge').disabled = highTier ? !canAwaken : n < 3
-  put($('merge').querySelector('.micro'), highTier ? (awakenOpt?.gems ? `각성 ${awakenOpt.gems}◆` : '각성') : '합성')
+  $('merge').disabled = d.noMerge ? true : (highTier ? !canAwaken : n < 3)
+  put($('merge').querySelector('.micro'), d.noMerge ? '1기한정' : highTier ? (awakenOpt?.gems ? `각성 ${awakenOpt.gems}◆` : '각성') : '합성')
   const armedMeta = d.rank === 4 ? ARMED_FUSIONS.find(f => f.id === d.id) : null
   $('merge').title = d.rank === 4
     ? `무장 각성 · 별당 공격력 +120% · 공속 +15% (${armedMeta?.awakenHint || '동일 무장'})`
@@ -623,7 +627,10 @@ function updateUnitDock(craftable) {
 }
 function triggerUltCutin(def, skillLabel) {
   const el = $('ult-cutin')
+  const isKanji = Boolean(def.meta?.kanjiFont)
   el.style.setProperty('--ult-color', def.meta?.color || '#f8c957')
+  el.classList.toggle('kanji-mode', isKanji)
+  $('ult-skill').classList.toggle('kanji-ult', isKanji)
   portrait($('ult-portrait'), def)
   put('ult-unit', '★ ' + def.name)
   put('ult-skill', skillLabel || def.meta?.title || '필살기')
@@ -632,7 +639,7 @@ function triggerUltCutin(def, skillLabel) {
   void el.offsetWidth
   el.style.animation = ''
   clearTimeout(ultTimer)
-  ultTimer = setTimeout(() => { el.hidden = true }, 900)
+  ultTimer = setTimeout(() => { el.hidden = true }, isKanji ? 1350 : 900)
 }
 
 function updateTracker() {
@@ -750,6 +757,18 @@ function refresh() {
   const allHeld = !!game.holdAll || (game.squads.length > 0 && game.squads.every(s => s.locked))
   $('hold-all').setAttribute('aria-pressed', String(allHeld))
   $('select-all').disabled = game.squads.length === 0
+  const hasLudia = screen === 'playing' && game.countById('ludia_fortune') > 0
+  const fBtn = $('fortune-btn')
+  if (fBtn) {
+    fBtn.hidden = !hasLudia
+    if (hasLudia) {
+      const charges = game.fortuneCharges || 0
+      const need = game.fortuneNeed()
+      fBtn.classList.toggle('ready', charges > 0)
+      fBtn.disabled = charges <= 0 || Boolean(game.tarotEvent) || (game.chickenTime || 0) > 0
+      put('fortune-count', charges > 0 ? `발동! (${charges})` : `${game.fortuneCasts || 0}/${need}`)
+    }
+  }
   updateTracker()
   drawBench()
   updateUnitDock(available)
@@ -819,7 +838,7 @@ function drawRoster() {
     card.innerHTML = `<canvas width="48" height="48"></canvas>
       <h3>${d.name}</h3>
       <div class="r-meta"><span>${ranks[d.rank]} · ${types[d.damageType]} · ${ranges[d.rangeType]}</span>${roleBadgesHtml(d)}</div>
-      <p><b class="r-skill">[${d.meta.title}]</b> ${d.description}</p>`
+      <p><b class="r-skill${d.meta.kanjiFont ? ' kanji-ult' : ''}">[${d.meta.title}]</b> ${d.description}</p>`
     portrait(card.querySelector('canvas'), d)
     grid.append(card)
   }
@@ -1227,6 +1246,13 @@ command('auto-awaken', () => {
 })
 command('shake-toggle', () => {
   toggleScreenShake()
+})
+command('fortune-btn', () => {
+  const ev = game.drawFortune()
+  if (ev) {
+    if (ev.kind === 'fail') sfx.tarotFail()
+    else sfx.tarotSuccess()
+  }
 })
 $('pick-tab-common').onclick = () => {
   if (pickTab === 0) return
@@ -1701,6 +1727,70 @@ async function init() {
       setPickOpen(true)
       drawPickShop()
       refresh()
+    }
+  }
+  window.__rtdBatch8QA = {
+    getGame() { return game },
+    triggerFortune(kind = 'success') {
+      const ev = game.drawFortune(kind)
+      if (ev) {
+        if (ev.kind === 'fail') sfx.tarotFail()
+        else sfx.tarotSuccess()
+      }
+      refresh()
+      return ev
+    },
+    seekTarot(age) {
+      if (!game.tarotEvent) return false
+      game.tarotEvent.age = age
+      if (game.tarotEvent.kind === 'fail' && !game.tarotEvent.triggered && age >= 1.25) {
+        game.tarotEvent.triggered = true
+        game.chickenTime = 3.0
+      }
+      gfx.paint(game, hover, drag, { x: 0, y: 0 }, highlightRecipeId, selectBox)
+      return true
+    },
+    setChicken(sec = 3.0) {
+      game.tarotEvent = null
+      game.chickenTime = sec
+      gfx.paint(game, hover, drag, { x: 0, y: 0 }, highlightRecipeId, selectBox)
+      return game.chickenTime
+    },
+    clearAllUnits() {
+      game.squads = []
+      game.bench = []
+      game.selectedUid = 0
+      game.selectedUids = new Set()
+      refresh()
+    },
+    placeAt(id, x, y, stars = 0) {
+      const def = game.byId[id]
+      if (!def) return null
+      const u = game.place(def, { x, y }, true)
+      if (u && stars) u.stars = stars
+      refresh()
+      return u?.squad?.uid || null
+    },
+    castSkill(id) {
+      const u = game.units.find(x => x.def.id === id)
+      if (!u) return false
+      if (!game.enemies.length) {
+        const e = game.spawn(false)
+        e.x = u.x + 60; e.y = u.y
+      }
+      u.target = game.enemies[0]
+      game.release(u, true)
+      refresh()
+      return true
+    },
+    paintNow() {
+      gfx.paint(game, hover, drag, { x: 0, y: 0 }, highlightRecipeId, selectBox)
+    },
+    openCodexBonds() {
+      openCodex('bonds')
+    },
+    openCodexRoster() {
+      openCodex('roster')
     }
   }
   requestAnimationFrame(frame)

@@ -1,6 +1,6 @@
 import { TILE_SIZE, PERSPECTIVE_Y, clampToDeck, memberOffset, roamSpawnPos, path, distance, worldDistance } from './arena.js'
 
-export const AURA_RADIUS = { suit_gunfu: 1.55, whitewing_angel: 1.95, makina_drone: 2.20, jamiel_s: 2.05, trie_cat: 2.05, freya_oracle: 2.15 }
+export const AURA_RADIUS = { suit_gunfu: 1.55, whitewing_angel: 1.95, makina_drone: 2.20, jamiel_s: 2.05, trie_cat: 2.05, freya_oracle: 2.15, ludia_fortune: 2.25, zirnitra_mage: 2.30 }
 export const ROAM_SPEED = { melee: 225, mid: 195, ranged: 165 }
 export const FINAL_WAVE = 60
 
@@ -55,7 +55,19 @@ export const BONDS = [
   { id: 'fox_tsundere', name: '여우의 츤데레', relation: '츤데레', members: [['gumiho_fire', 1], ['shun_wraith', 1]],
     desc: '슌 약화·기절 적에게 아마츠키 +32%·화상 +30%(보관 시 +18%) · 아마츠키 스킬 시 슌 MP +18·공속 +20%' },
   { id: 'old_comrades', name: '오랜 전우', relation: '오랜 동료', members: [['makina_drone', 1], ['poncho_recon', 1]],
-    desc: '마키나 공격력 +22%·사거리 오라 +0.30 · 헤카테 공속 +30%·치명 +18% (보관 상태 발동)' }
+    desc: '마키나 공격력 +22%·사거리 오라 +0.30 · 헤카테 공속 +30%·치명 +18% (보관 상태 발동)' },
+  { id: 'hound_and_beauty', name: '사냥개와 미녀 (자칭)', relation: '사냥개와 미녀', members: [['garm_claw', 1], ['violetta_bar', 1]],
+    desc: '비올레타 전맵 공속 오라 +18%→+26% · 가름 공격력 +24% & 광폭 지속 +1.5초 (보관 상태 발동)' },
+  { id: 'demon_mother_daughter', name: '심연의 악마 모녀', relation: '악마 모녀', members: [['lilith_queen', 1], ['lilim_clone', 1]],
+    desc: '릴리스 기절 적에게 릴림 +38%·치명 +15% · 릴림 자가복제 필요 스킬 15→12회 · 릴리스 MP 충전 +18%' },
+  { id: 'astral_party', name: '성좌의 방랑 파티', relation: '파티원들', members: [['ludia_fortune', 1], ['kairos_chrono', 1], ['necro_scythe', 1]],
+    desc: '루디아 점괘 충전 5→4회 · 파티 전원 공격력 +22% · 공속 +18% (보관 상태 발동)' },
+  { id: 'asgard_calamity', name: '아스가르드의 종말수', relation: '아스가르드의 재앙', members: [['rayon_wolf', 1], ['garm_claw', 1]],
+    desc: '레이온 공격력 +35% · 치명 +20% · 가름 공속 +25% · 공격력 +18% (보관 상태 발동)' },
+  { id: 'angels_of_death', name: '종언의 쌍익 사신', relation: '죽음의 천사들', members: [['samael_reaper', 1], ['blackwing_angel', 1]],
+    desc: '사마엘 저체력 약화 기준 45%→50%·받피증 +25% · 에리얼 처형 기준 35%→42%·공격력 +24%' },
+  { id: 'heavenly_emissaries', name: '천계의 삼대 대사자', relation: '하늘의 대사자들', members: [['samael_reaper', 1], ['blackwing_angel', 1], ['whitewing_angel', 1]],
+    desc: '사마엘·에리얼·가브리엘 전원 공격력 +25% · 스킬 피해 +22% · 가브리엘 MP 오라 +20%' }
 ]
 export const RECIPES = [
   ['cyansword_hero',  'batwing_demon',  'blonde_sword',   'pistol_girl'],   // 영웅1·일반2 (클레이 패밀리·파트너)
@@ -71,7 +83,11 @@ export const RECIPES = [
   ['shun_wraith',     'dopo_club',      'spiral_brawler', 'niya_maid'],     // 영웅1·희귀2 (망령군주·강기절·방깎)
   ['seoyeon_sniper',  'samuel_hybrid',  'ryang_glaive',   'pistol_girl'],   // 영웅2·일반1 (보스저격·단죄·청룡)
   ['kairos_chrono',   'maya_noble',     'trie_cat',       'dagger_rider'],  // 영웅1·희귀1·일반1 (시간조작·기사연합·고양이)
-  ['freya_oracle',    'rapier_flame',   'trie_cat',       'monk_whip']      // 영웅1·희귀1·일반1 (여명·화염·고양이)
+  ['freya_oracle',    'rapier_flame',   'trie_cat',       'monk_whip'],     // 영웅1·희귀1·일반1 (여명·화염·고양이)
+  ['ludia_fortune',   'rene_blade',     'trie_cat',       'pistol_girl'],   // 영웅1·희귀1·일반1 (점괘·전속전진·오티나)
+  ['lilith_queen',    'lilim_clone',    'rayon_wolf',     'batwing_demon'], // 영웅2·희귀1 (악마 모녀·늑대·C)
+  ['samael_reaper',   'elysia_draw',    'xiaoyang_dragon','dagger_rider'],  // 영웅1·희귀2 (사신·퀵드로우·샤오양)
+  ['zirnitra_mage',   'maya_noble',     'rene_blade',     'xiaoyang_dragon'] // 영웅2·희귀1 (대마도사·마야·르네·샤오양)
 ].map(([id, ...ingredients]) => ({id, ingredients}))
 
 // Skill text and the atlas keys for normal attacks and powered attacks.
@@ -123,7 +139,16 @@ const abilities = {
   maya_noble: ['스턴 완전 면역 · 대검 광역 기절 누킹.', 'violet_hex_slash'],
   kairos_chrono: ['물/마 통합 · 광역 둔화 · 본인 스킬 20회마다 타이머 1초 정지.', 'golden_slash'],
   trie_cat: ['공격 없음 · 주변 아군 공격력·치명·공속 버프 토템 · 스킬 야옹.', 'sniper_bullet'],
-  freya_oracle: ['황금창 광역 마법 타격 & 주변 아군 딜·스킬 증폭 오라.', 'golden_slash']
+  freya_oracle: ['황금창 광역 마법 타격 & 주변 아군 딜·스킬 증폭 오라.', 'golden_slash'],
+  rayon_wolf: ['근접 물리 순수딜러 · 스킬로 적을 강하게 밀쳐낸다.', 'crimson_slash'],
+  ludia_fortune: ['주변 아군 공+16%·MP+15% 오라 · 5회 시전마다 [점괘] 발동 (99% 대길 / 1% 닭 대참사!).', 'necro_skull_orb'],
+  rene_blade: ['맵 전체 물리 사격 · 스킬 발동 시 5초간 공속 +65% 고속 자버프.', 'sniper_bullet'],
+  lilith_queen: ['진홍 마법 광역 타격 · 스킬 발동 시 넓은 범위를 강하게 기절시킨다.', 'violet_hex_slash'],
+  lilim_clone: ['근접 물리 딜러 · 스킬 15회 발동마다 본인을 1기 자가복제 소환!', 'crimson_slash'],
+  violetta_bar: ['최대 1기 보유 · 합성/조합/스킬 없음 · 배치 시 범위 무관 전맵 아군 공속 +18% 오라!', 'sniper_bullet'],
+  samael_reaper: ['사신의 약화 · 체력 45% 미만 딸피 적에게 대폭 받피증(+115%↑) 및 처형 증폭.', 'necro_skull_orb', 'necro_skull_large'],
+  xiaoyang_dragon: ['물리·마법 복합 근접 딜러 · 평타/스킬 방깎 · 초절맹룡살격난타!', 'crimson_slash'],
+  zirnitra_mage: ['느린 MP 충전 대신 스킬 발동 시 6.5초간 전맵 마딜 최종뎀 1.75배 대폭 증폭!', 'fox_fireball', 'fox_fireball_large']
 }
 const volleys = {pistol_girl:3, poncho_recon:4, kunoichi:5, hairpin_needle:5, gumiho_fire:3, suit_gunfu:2, armed_wilson:5, makina_drone:3, samuel_hybrid:3, elysia_draw:6}
 
@@ -176,7 +201,16 @@ const SKILL_META = {
   maya_noble:      { style: 'maya_slam',         color: '#b870ff', core: '#ffe680', title: '이거나 먹으시와요' },
   kairos_chrono:   { style: 'ult_kairos',        color: '#ffae38', core: '#7cf2ff', title: '시간조작' },
   trie_cat:        { style: 'trie_meow',         color: '#7effb2', core: '#fff4b8', title: '야옹' },
-  freya_oracle:    { style: 'ult_freya',         color: '#ffd84d', core: '#8aff70', title: '여명의 성창' }
+  freya_oracle:    { style: 'ult_freya',         color: '#ffd84d', core: '#8aff70', title: '여명의 성창' },
+  rayon_wolf:      { style: 'wolf_knockback',    color: '#ff8b3d', core: '#fff2cc', title: '저리 꺼져!' },
+  ludia_fortune:   { style: 'ult_ludia',         color: '#64f0d8', core: '#ffe885', title: '아스트랄 포츈' },
+  rene_blade:      { style: 'rene_rush',         color: '#4de8ff', core: '#ffffff', title: '전속전진' },
+  lilith_queen:    { style: 'ult_lilith',        color: '#e0367c', core: '#ffd6eb', title: '건방지긴' },
+  lilim_clone:     { style: 'lilim_pop',         color: '#ff7ad9', core: '#fff0fa', title: '나도 끼어야지!' },
+  violetta_bar:    { style: 'violetta_aura',     color: '#ff8ad4', core: '#ffe6f7', title: '스페셜 라운지' },
+  samael_reaper:   { style: 'ult_samael',        color: '#52c4ff', core: '#e0f7ff', title: '위스퍼링 페일 라이더' },
+  xiaoyang_dragon: { style: 'dragon_flurry',     color: '#ff3b3b', core: '#ffe066', title: '超絶猛龍殺撃乱打', kanjiFont: true },
+  zirnitra_mage:   { style: 'ult_zirnitra',      color: '#38e8ff', core: '#ffffff', title: '가르치는건 익숙해' }
 }
 const pick = list => list[Math.floor(Math.random() * list.length)]
 const sumKills = list => list.reduce((n, u) => n + u.kills, 0)
@@ -192,27 +226,35 @@ export function prepare(data) {
       garm_claw:12.0, armed_soratetsu:2.75, armed_rin:4.60, armed_wilson:2.75,
       niya_maid:1.75, ryang_glaive:2.45, makina_drone:12.0, samuel_hybrid:2.35,
       shun_wraith:2.70, elysia_draw:3.40, seoyeon_sniper:4.20, armed_seoyeon:4.80,
-      jamiel_s:2.05, maya_noble:1.85, kairos_chrono:2.15, trie_cat:2.05, freya_oracle:2.85}[d.id]
+      jamiel_s:2.05, maya_noble:1.85, kairos_chrono:2.15, trie_cat:2.05, freya_oracle:2.85,
+      rayon_wolf:1.70, ludia_fortune:3.25, rene_blade:12.0, lilith_queen:2.65,
+      lilim_clone:1.95, violetta_bar:12.0, samael_reaper:3.35, xiaoyang_dragon:1.90, zirnitra_mage:3.10}[d.id]
       || {melee:1.65, mid:2.35, ranged:3.25}[d.rangeType]
     const [description, attack, skill = attack] = abilities[d.id]
-    const base = (d.id === 'jamiel_s' || d.id === 'trie_cat')
+    const base = (d.id === 'jamiel_s' || d.id === 'trie_cat' || d.id === 'violetta_bar')
       ? 0
       : (d.id === 'garm_claw' || d.id === 'makina_drone')
       ? Math.round(27 * 13.5 * delay)
+      : d.id === 'rene_blade'
+      ? Math.round(28 * 5.4 * delay)
       : Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
     const meta = SKILL_META[d.id] || { style: 'iaido_line', color: '#7cf2ff', core: '#ffffff', title: '스킬' }
-    const heavyStun = d.id === 'oni_brawler' || d.id === 'dopo_club' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu' || d.id === 'ryang_glaive' || d.id === 'shun_wraith'
-    const isStunner = (d.rangeType === 'melee' && d.id !== 'furcoat_boss') || d.id === 'redcoat_chain' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu' || d.id === 'armed_wilson' || d.id === 'ryang_glaive' || d.id === 'shun_wraith'
-    const isBuffer = ['suit_gunfu', 'whitewing_angel', 'makina_drone', 'jamiel_s', 'trie_cat', 'freya_oracle'].includes(d.id)
-    const isDebuffer = (d.damageType === 'debuffer' && !isBuffer) || ['monk_whip', 'blood_dress', 'niya_maid', 'shun_wraith', 'armed_seoyeon', 'kairos_chrono'].includes(d.id)
+    const heavyStun = d.id === 'oni_brawler' || d.id === 'dopo_club' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu' || d.id === 'ryang_glaive' || d.id === 'shun_wraith' || d.id === 'lilith_queen'
+    const isStunner = (d.rangeType === 'melee' && !['furcoat_boss', 'rayon_wolf', 'lilim_clone', 'xiaoyang_dragon'].includes(d.id)) || d.id === 'redcoat_chain' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu' || d.id === 'armed_wilson' || d.id === 'ryang_glaive' || d.id === 'shun_wraith' || d.id === 'lilith_queen'
+    const isBuffer = ['suit_gunfu', 'whitewing_angel', 'makina_drone', 'jamiel_s', 'trie_cat', 'freya_oracle', 'ludia_fortune', 'violetta_bar', 'zirnitra_mage'].includes(d.id)
+    const isDebuffer = (d.damageType === 'debuffer' && !isBuffer) || ['monk_whip', 'blood_dress', 'niya_maid', 'shun_wraith', 'armed_seoyeon', 'kairos_chrono', 'samael_reaper', 'xiaoyang_dragon'].includes(d.id)
     const stunImmune = d.id === 'furcoat_boss' || d.id === 'maya_noble'
-    const globalRange = d.id === 'garm_claw' || d.id === 'makina_drone'
-    const noAttack = d.id === 'jamiel_s' || d.id === 'trie_cat'
+    const globalRange = d.id === 'garm_claw' || d.id === 'makina_drone' || d.id === 'rene_blade' || d.id === 'violetta_bar'
+    const noAttack = d.id === 'jamiel_s' || d.id === 'trie_cat' || d.id === 'violetta_bar'
+    const noSkill = d.id === 'violetta_bar'
+    const uniqueCap = d.id === 'violetta_bar'
+    const noMerge = d.id === 'violetta_bar'
     const isHybrid = d.damageType === 'hybrid'
     const isArmed = rank === 4
     const baseMp = d.rangeType === 'melee' ? 21 : d.rangeType === 'mid' ? 19 : 18
     const mpBonus = d.id === 'necro_scythe' ? 2 : 0
-    return {...d, rank, range, delay, base, mpGain:baseMp + (i * 3 % 7) + mpBonus, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, noAttack, isHybrid, isArmed}
+    const mpGain = d.id === 'violetta_bar' ? 0 : d.id === 'zirnitra_mage' ? 7 : baseMp + (i * 3 % 7) + mpBonus
+    return {...d, rank, range, delay, base, mpGain, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, noAttack, noSkill, uniqueCap, noMerge, isHybrid, isArmed}
   })
 }
 
@@ -268,6 +310,14 @@ export class Match {
     this._echoCd = 0
     this._echoCount = 0
     this._hadiHits = 0
+    this.fortuneCasts = 0
+    this.fortuneCharges = 0
+    this.tarotEvent = null
+    this.chickenTime = 0
+    this.fortuneBuffTime = 0
+    this.fortuneAtkBonus = 0
+    this.fortuneSpdBonus = 0
+    this.magicSurgeTime = 0
     const starts = [
       ['blonde_sword', roamSpawnPos(0)],
       ['blonde_sword', roamSpawnPos(0)],
@@ -577,9 +627,82 @@ export class Match {
     if (this.selectedUid === s.uid) this.selectedUid = [...(this.selectedUids || [])][0] || 0
   }
 
+  fortuneNeed() {
+    return this.hasBond('astral_party') ? 4 : 5
+  }
+  drawFortune(forceKind = null) {
+    if (!forceKind && this.fortuneCharges <= 0) return null
+    if (this.tarotEvent || this.chickenTime > 0) {
+      this.notify('점괘 이벤트가 진행 중입니다!', '#ffe885')
+      return null
+    }
+    if (!forceKind) this.fortuneCharges--
+    const fail = forceKind ? (forceKind === 'fail') : (Math.random() < 0.01)
+    if (!fail) {
+      const outcomes = [
+        {
+          cardName: 'THE SUN',
+          subName: '태양 · 대길',
+          iconKind: 'sun',
+          rewardText: '+200G · +4◆ 획득!',
+          apply: () => { this.gold += 200; this.gems += 4 }
+        },
+        {
+          cardName: 'WHEEL OF FORTUNE',
+          subName: '운명의 수레바퀴 · 대길',
+          iconKind: 'wheel',
+          rewardText: '12초 전맵 공+45% · 공속+30%!',
+          apply: () => { this.fortuneBuffTime = 12.0; this.fortuneAtkBonus = 0.45; this.fortuneSpdBonus = 0.30 }
+        },
+        {
+          cardName: 'THE STAR',
+          subName: '별 · 대길',
+          iconKind: 'star',
+          rewardText: '전맵 아군 MP 100% 충전!',
+          apply: () => {
+            for (const u of this.units) if (!u.def.noSkill) u.mp = 100
+          }
+        },
+        {
+          cardName: 'THE EMPRESS',
+          subName: '여황제 · 대길',
+          iconKind: 'empress',
+          rewardText: '1성 선택권 +2장 · 희귀 선택권 +1장!',
+          apply: () => { this.tickets += 2; this.rareTickets += 1 }
+        },
+        {
+          cardName: 'TEMPERANCE',
+          subName: '절제 · 대길',
+          iconKind: 'temperance',
+          rewardText: '타이머 8초 정지 · +120G!',
+          apply: () => { this.timeFreeze += 8.0; this.gold += 120 }
+        }
+      ]
+      const chosen = pick(outcomes)
+      chosen.apply()
+      this.tarotEvent = {
+        kind: 'success', age: 0, dur: 2.1,
+        cardName: chosen.cardName, subName: chosen.subName,
+        rewardText: chosen.rewardText, iconKind: chosen.iconKind,
+        triggered: true
+      }
+      this.juice(30, 3.5)
+      this.notify('점괘 대길 · ' + chosen.rewardText, '#ffe885', true)
+      return this.tarotEvent
+    }
+    this.tarotEvent = {
+      kind: 'fail', age: 0, dur: 1.85,
+      cardName: 'THE FOOL', subName: 'REVERSED · 대실패!!',
+      rewardText: '점괘 대실패! 3초간 전원 닭 변신!!',
+      iconKind: 'chicken', triggered: false
+    }
+    this.notify('점괘 대실패(1%)!! 아군·적군 전원 닭 변신!', '#ff5c7a', true)
+    return this.tarotEvent
+  }
+
   // Find partial stack (prefer field first, then bench)
   partialSquad(def) {
-    if (def.rank >= 3) return null
+    if (def.rank >= 3 || def.noMerge) return null
     const field = this.squads.find(s => s.def.id === def.id && s.members.length < 3)
     if (field) return field
     return this.bench.find(s => s.def.id === def.id && s.members.length < 3) || null
@@ -589,8 +712,11 @@ export class Match {
   }
 
   place(def, posOrOpt = null, instant = false) {
+    if (def.uniqueCap && this.countById(def.id) >= 1) {
+      return this.allUnits().find(u => u.def.id === def.id) || null
+    }
     if (posOrOpt && typeof posOrOpt === 'object' && 'bench' in posOrOpt) {
-      if (def.rank < 3) {
+      if (def.rank < 3 && !def.noMerge) {
         const part = this.bench.find(s => s.def.id === def.id && s.members.length < 3)
         if (part) return this._makeActor(def, part, true)
       }
@@ -600,7 +726,7 @@ export class Match {
       return this._makeActor(def, s, true)
     }
     // Try stacking onto an existing partial field squad if matching spawn pos
-    if (def.rank < 3 && posOrOpt && typeof posOrOpt === 'object' && 'x' in posOrOpt) {
+    if (def.rank < 3 && !def.noMerge && posOrOpt && typeof posOrOpt === 'object' && 'x' in posOrOpt) {
       const match = this.squads.find(s => s.def.id === def.id && s.members.length < 3 && Math.hypot(s.x - posOrOpt.x, s.y - posOrOpt.y) < 10)
       if (match) return this._makeActor(def, match, instant)
     }
@@ -628,7 +754,7 @@ export class Match {
     s.vx = s.vy = 0; s.moving = false; s.holdTime = 0; s.hasGoal = false
     for (const u of s.members) { u.stun = 0; animate(u, 'idle') }
     let landed = s
-    if (s.def.rank < 3) {
+    if (s.def.rank < 3 && !s.def.noMerge) {
       const partials = this.bench.filter(q => q.def.id === s.def.id && q.members.length < 3)
       for (const dst of partials) {
         if (!s.members.length) break
@@ -690,7 +816,7 @@ export class Match {
           const opt = af?.awakenDonors?.find(d => d.id === s.def.id && s.members.length >= d.need)
           if (opt) return this.awakenFromSquad(dst.members[0], s, opt.need, opt.gems || 0)
         }
-        if (dst.def.id === s.def.id) {
+        if (dst.def.id === s.def.id && !s.def.noMerge) {
           if (s.def.rank >= 3) return this.awaken(dst.members[0], s.members[0])
           if (dst.members.length < 3) {
             const take = Math.min(s.members.length, 3 - dst.members.length)
@@ -758,7 +884,7 @@ export class Match {
           const opt = af?.awakenDonors?.find(d => d.id === s.def.id && s.members.length >= d.need)
           if (opt) return this.awakenFromSquad(dst.members[0], s, opt.need, opt.gems || 0)
         }
-        if (s.def.id === dst.def.id) {
+        if (s.def.id === dst.def.id && !s.def.noMerge) {
           if (s.def.rank >= 3) return this.awaken(dst.members[0], s.members[0])
           if (dst.members.length === 3) return this.merge(dst.uid)
           const take = Math.min(s.members.length, 3 - dst.members.length)
@@ -782,7 +908,8 @@ export class Match {
   }
 
   random(rank) {
-    const pool = this.data.filter(d => d.rank === rank)
+    const pool = this.data.filter(d => d.rank === rank && !(d.uniqueCap && this.countById(d.id) >= 1))
+    if (!pool.length) return pick(this.data.filter(d => d.rank === rank))
     if (Math.random() < 0.18) {
       const wanted = new Set()
       for (const s of this.allSquads()) {
@@ -805,8 +932,15 @@ export class Match {
     if (!squad || squad.onBench) return { atkMult: 1, spdAdd: 0, mpMult: 1, rangeAdd: 0, mpRegen: 0, critAdd: 0, skillMult: 1 }
     let waldoSpd = 0, gabAtk = 0, gabMp = 0, makRange = 0, jamMpRegen = 0, jamSpd = 0, jamMp = 0
     let trieAtk = 0, trieCrit = 0, trieSpd = 0, freyaAtk = 0, freyaSkill = 0
+    let ludiaAtk = 0, ludiaMp = 0, zirAtk = 0
     const hasOldComrades = this.hasBond('old_comrades')
     const hasCatMaster = this.hasBond('cat_and_master')
+    const hasHeavenly = this.hasBond('heavenly_emissaries')
+    const vioSpd = this.squads.some(q => q.def.id === 'violetta_bar' && q !== squad && q.members.length > 0)
+      ? (this.hasBond('hound_and_beauty') ? 0.26 : 0.18) : 0
+    const fortAtk = this.fortuneBuffTime > 0 ? this.fortuneAtkBonus : 0
+    const fortSpd = this.fortuneBuffTime > 0 ? this.fortuneSpdBonus : 0
+    const isMagUnit = squad.def.damageType === 'magic' || squad.def.damageType === 'hybrid'
     for (const bs of this.squads) {
       if (bs === squad || !bs.members.length) continue
       const lead = bs.members[0]
@@ -817,7 +951,7 @@ export class Match {
         if (val > waldoSpd) waldoSpd = val
       } else if (lead.def.id === 'whitewing_angel') {
         const atk = 0.24 + 0.08 * lead.stars + 0.015 * this.levels.debuffer + (lead.auraBoost > 0 ? 0.15 : 0)
-        const mp = 0.35 + 0.10 * lead.stars
+        const mp = 0.35 + 0.10 * lead.stars + (hasHeavenly ? 0.20 : 0)
         if (atk > gabAtk) gabAtk = atk
         if (mp > gabMp) gabMp = mp
       } else if (lead.def.id === 'makina_drone') {
@@ -844,12 +978,20 @@ export class Match {
         const fSkill = 0.16 + 0.06 * lead.stars + (lead.auraBoost > 0 ? 0.14 : 0)
         if (fAtk > freyaAtk) freyaAtk = fAtk
         if (fSkill > freyaSkill) freyaSkill = fSkill
+      } else if (lead.def.id === 'ludia_fortune') {
+        const lAtk = 0.16 + 0.05 * lead.stars + (lead.auraBoost > 0 ? 0.10 : 0)
+        const lMp = 0.15 + 0.05 * lead.stars
+        if (lAtk > ludiaAtk) ludiaAtk = lAtk
+        if (lMp > ludiaMp) ludiaMp = lMp
+      } else if (lead.def.id === 'zirnitra_mage' && isMagUnit) {
+        const zAtk = 0.15 + 0.05 * lead.stars + (lead.auraBoost > 0 ? 0.10 : 0)
+        if (zAtk > zirAtk) zirAtk = zAtk
       }
     }
     return {
-      atkMult: 1 + gabAtk + trieAtk + freyaAtk,
-      spdAdd: waldoSpd + jamSpd + trieSpd,
-      mpMult: 1 + gabMp + jamMp,
+      atkMult: 1 + gabAtk + trieAtk + freyaAtk + ludiaAtk + zirAtk + fortAtk,
+      spdAdd: waldoSpd + jamSpd + trieSpd + vioSpd + fortSpd,
+      mpMult: 1 + gabMp + jamMp + ludiaMp,
       rangeAdd: makRange,
       mpRegen: jamMpRegen,
       critAdd: trieCrit,
@@ -927,9 +1069,9 @@ export class Match {
     const s = u.squad
     const squadLen = s?.members.length || 1
     const buffs = this.buffsAt(s)
-    const selfAtk = u.selfBuff > 0 ? (id === 'garm_claw' ? 1.40 : 1.55) : 1
-    const selfSpd = u.selfBuff > 0 ? (id === 'garm_claw' ? 0.50 : 0.45) : 0
-    let bondAtk = 1, bondSpd = 0
+    const selfAtk = u.selfBuff > 0 ? (id === 'garm_claw' ? 1.40 : id === 'rene_blade' ? 1.25 : 1.55) : 1
+    const selfSpd = u.selfBuff > 0 ? (id === 'garm_claw' ? 0.50 : id === 'rene_blade' ? 0.65 : 0.45) : 0
+    let bondAtk = 1, bondSpd = 0, bondSkill = 1
     if (id === 'redcoat_chain' && this.hasBond('vampire_friends')) {
       const mField = this.units.some(x => x.def.id === 'furcoat_boss' && x.selfBuff > 0)
       const mBench = this.bench.some(q => q?.def.id === 'furcoat_boss')
@@ -965,6 +1107,24 @@ export class Match {
       if (id === 'makina_drone') bondAtk *= 1.22
       else if (id === 'poncho_recon') bondSpd += 0.30
     }
+    if (this.hasBond('hound_and_beauty') && id === 'garm_claw') {
+      bondAtk *= 1.24
+    }
+    if (this.hasBond('astral_party') && ['ludia_fortune', 'kairos_chrono', 'necro_scythe'].includes(id)) {
+      bondAtk *= 1.22
+      bondSpd += 0.18
+    }
+    if (this.hasBond('asgard_calamity')) {
+      if (id === 'rayon_wolf') bondAtk *= 1.35
+      else if (id === 'garm_claw') { bondAtk *= 1.18; bondSpd += 0.25 }
+    }
+    if (this.hasBond('angels_of_death') && id === 'blackwing_angel') {
+      bondAtk *= 1.24
+    }
+    if (this.hasBond('heavenly_emissaries') && ['samael_reaper', 'blackwing_angel', 'whitewing_angel'].includes(id)) {
+      bondAtk *= 1.25
+      bondSkill *= 1.22
+    }
     const baseMult = type === 'hybrid'
       ? 1 + 0.15 * (this.levels.physical + this.levels.magic)
       : 1 + (type === 'debuffer' ? .15 : .2) * this.levels[type]
@@ -972,7 +1132,7 @@ export class Match {
       ? (type === 'magic' ? (1 + 0.145 * this.levels.magic)
         : type === 'hybrid' ? (1 + 0.08 * (this.levels.physical + this.levels.magic))
         : type === 'physical' ? (1 + 0.102 * this.levels.physical)
-        : (1 + 0.12 * this.levels.debuffer)) * (1 + .25 * u.stars) * (buffs.skillMult || 1)
+        : (1 + 0.12 * this.levels.debuffer)) * (1 + .25 * u.stars) * (buffs.skillMult || 1) * bondSkill
       : 1
     const atk = Math.round(u.def.base * baseMult * skillAmp * (1 + 1.20 * u.stars) * buffs.atkMult * selfAtk * bondAtk)
     const interval = u.def.delay / (1 + .1 * this.levels.debuffer + .15 * u.stars + buffs.spdAdd + selfSpd + bondSpd)
@@ -1094,6 +1254,7 @@ export class Match {
     const s = this.allSquads().find(q => q.uid === uid)
     if (!s || !s.members.length) return
     const lead = s.members[0]
+    if (lead.def.noMerge) return
     if (lead.def.rank >= 3) {
       const opt = this.awakenOption(lead, false)
       if (!opt) return
@@ -1148,6 +1309,10 @@ export class Match {
   buyCommon(id) {
     const def = this.byId[id]
     if (!def || def.rank !== 0) return
+    if (def.uniqueCap && this.countById(def.id) >= 1) {
+      this.notify('비올레타는 최대 1기만 보유할 수 있습니다 (판매 후 재획득)', '#ff8ad4')
+      return null
+    }
     const useTicket = this.tickets > 0
     if (!useTicket && this.gold < PICK_COST) return this.notify('골드가 부족합니다 (' + PICK_COST + 'G 필요)')
     if (useTicket) this.tickets--
@@ -1220,7 +1385,7 @@ export class Match {
       }
       if (!did && this.autoMerge) {
         // NEVER auto-merge bench squads — bench preserves ingredients & synergies!
-        const fullSq = this.squads.find(s => s.members.length === 3 && s.def.rank < 3 && !this.isProtectedSquad(s))
+        const fullSq = this.squads.find(s => s.members.length === 3 && s.def.rank < 3 && !s.def.noMerge && !this.isProtectedSquad(s))
         if (fullSq) {
           this.merge(fullSq.uid)
           did = changed = true
@@ -1417,13 +1582,13 @@ export class Match {
     const extraSplash = skill && id === 'necro_scythe' ? 0.35
       : skill && id === 'makina_drone' ? 0.45
       : skill && id === 'shun_wraith' ? 0.40
-      : skill && (id === 'maya_noble' || id === 'freya_oracle') ? 0.30
+      : skill && (id === 'maya_noble' || id === 'freya_oracle' || id === 'lilith_queen') ? 0.30
       : skill && id === 'kairos_chrono' ? 0.25 : 0
     const starAoEMult = skill ? 1 + .15 * u.stars : 1
     const magBasicSplash = id === 'necro_scythe' ? .78 : id === 'blackwing_angel' ? .80
-      : ['shun_wraith', 'makina_drone', 'armed_seoyeon'].includes(id) ? .75
-      : ['gumiho_fire', 'rapier_flame', 'spiral_brawler', 'freya_oracle'].includes(id) ? .65
-      : ['seoyeon_sniper', 'samuel_hybrid', 'kairos_chrono'].includes(id) ? .55 : 0
+      : ['shun_wraith', 'makina_drone', 'armed_seoyeon', 'lilith_queen'].includes(id) ? .75
+      : ['gumiho_fire', 'rapier_flame', 'spiral_brawler', 'freya_oracle', 'zirnitra_mage', 'ludia_fortune'].includes(id) ? .65
+      : ['seoyeon_sniper', 'samuel_hybrid', 'kairos_chrono', 'samael_reaper'].includes(id) ? .55 : 0
     let radius = (skill ? (1.12 + Math.min(3.5, d.rank) * .31 + extraSplash) * starAoEMult
       : melee ? .92 : magBasicSplash ? magBasicSplash : id === 'armed_rin' ? .85 : id === 'garm_claw' && u.selfBuff > 0 ? .85 : pierce ? .45 : 0) * TILE_SIZE
     if (skill && id === 'hakama_iaido') radius *= 0.52
@@ -1543,6 +1708,36 @@ export class Match {
           e.curse = Math.max(e.curse, 4)
         }
       }
+      if (id === 'xiaoyang_dragon') {
+        if (skill) {
+          e.vuln = Math.min(1.45, e.vuln + .32 * (1 + .08 * this.levels.debuffer))
+          e.curse = Math.max(e.curse, 5.5)
+        } else {
+          e.vuln = Math.min(1.05, e.vuln + .12 * (1 + .06 * this.levels.debuffer))
+          e.curse = Math.max(e.curse, 4)
+        }
+      }
+      let samaelExecMult = 1.0
+      if (id === 'samael_reaper') {
+        const angelsBond = this.hasBond('angels_of_death')
+        if (skill) {
+          e.vuln = Math.min(1.85, e.vuln + .35)
+          e.curse = Math.max(e.curse, 5.5)
+        } else {
+          e.vuln = Math.min(1.50, e.vuln + .14)
+          e.curse = Math.max(e.curse, 4.5)
+        }
+        const lowThr = angelsBond ? 0.50 : 0.45
+        if (e.hp / e.max <= lowThr) {
+          e.vuln = Math.min(2.35, Math.max(e.vuln + (angelsBond ? 0.90 : 0.65), 1.15))
+          e.curse = Math.max(e.curse, 6.0)
+          samaelExecMult = skill ? 1.40 : 1.18
+          if (skill && e.hp > 0) this.effect('execute_mark', e, '#52c4ff', .55)
+        }
+      }
+      if (id === 'rayon_wolf' && !e.boss) {
+        e.d = Math.max(0, e.d - (skill ? 28 : 10))
+      }
       if (skill && id === 'monk_whip') {
         e.slow = Math.max(e.slow, .45)
         e.curse = 3
@@ -1557,9 +1752,10 @@ export class Match {
         e.stun = Math.max(e.stun, .35 * (e.boss ? .42 : 1))
         animate(e, 'stun')
       }
-      if ((heavy && (skill || (id !== 'spiral_brawler' && id !== 'armed_soratetsu' && id !== 'shun_wraith' && Math.random() < .19)))
-        || (skill && ((melee && id !== 'furcoat_boss') || id === 'redcoat_chain' || id === 'armed_wilson'))) {
+      if ((heavy && (skill || (id !== 'spiral_brawler' && id !== 'armed_soratetsu' && id !== 'shun_wraith' && id !== 'lilith_queen' && Math.random() < .19)))
+        || (skill && ((melee && !['furcoat_boss', 'rayon_wolf', 'lilim_clone', 'xiaoyang_dragon'].includes(id)) || id === 'redcoat_chain' || id === 'armed_wilson' || id === 'lilith_queen'))) {
         const dur = id === 'ryang_glaive' || id === 'shun_wraith' ? 1.35
+          : id === 'lilith_queen' ? 1.45
           : id === 'spiral_brawler' ? 1.20 : id === 'armed_soratetsu' ? 1.05 : heavy ? 1.45
           : id === 'maya_noble' ? .95
           : id === 'armed_wilson' ? .85 : id === 'scar_fighter' ? .70 : .66
@@ -1571,7 +1767,8 @@ export class Match {
         e.caster = u
         e.fireCd = .5
       }
-      const isExecute = skill && id === 'blackwing_angel' && e.hp < e.max * .35
+      const angelsThr = this.hasBond('angels_of_death') ? .42 : .35
+      const isExecute = skill && id === 'blackwing_angel' && e.hp < e.max * angelsThr
       const execute = isExecute ? 2.2 : (skill && id === 'blackwing_angel' && e.boss ? 1.2 : 1)
       if (isExecute && e.hp > 0) this.effect('execute_mark', e, '#f5476c', .58)
       const physCritBonus = (d.damageType === 'physical' || d.damageType === 'hybrid')
@@ -1587,7 +1784,9 @@ export class Match {
         : id === 'armed_rin' ? .28 : id === 'armed_wilson' ? .26 : id === 'ryang_glaive' ? .24 : id === 'sniper_elite' ? .20
         : (u.selfBuff > 0 ? .32 : .12)
       const maidCrit = maidBond && e.vuln > 0 ? 0.15 : 0
-      const critChance = Math.min(1.0, baseCrit + lineageCrit + maidCrit + knightCrit + comradeCrit + auraCrit + physCritBonus + magSkillCritBonus)
+      const asgardCrit = (id === 'rayon_wolf' && this.hasBond('asgard_calamity')) ? 0.20 : 0
+      const motherCrit = (id === 'lilim_clone' && e.stun > 0 && this.hasBond('demon_mother_daughter')) ? 0.15 : 0
+      const critChance = Math.min(1.0, baseCrit + lineageCrit + maidCrit + knightCrit + comradeCrit + asgardCrit + motherCrit + auraCrit + physCritBonus + magSkillCritBonus)
       const crit = Math.random() < critChance
       const necroCenter = (skill && id === 'necro_scythe' && e === target) ? 1.28 : 1.0
       const bossMult = e.boss ? (
@@ -1598,12 +1797,14 @@ export class Match {
         : id === 'ryang_glaive' && skill ? 1.75
         : 1.0
       ) : 1.0
-      const mayaNuke = (skill && id === 'maya_noble') ? 1.20 : 1.0
+      const mayaNuke = (skill && id === 'maya_noble') ? 1.20 : (skill && id === 'rayon_wolf') ? 1.28 : (skill && id === 'lilith_queen') ? 1.22 : 1.0
       const vampMult = vampBond ? ((e.vuln > 0 || e.stun > 0) ? 1.35 : (eleOnBench ? 1.20 : 1.0)) : 1.0
       const maidMult = maidBond ? (e.vuln > 0 ? 1.30 : (niyaOnBench ? 1.18 : 1.0)) : 1.0
       const chronoMult = (chronoBond && e.slow > 0) ? 1.28 : 1.0
       const foxMult = foxBond ? ((e.vuln > 0 || e.slow > 0 || e.stun > 0) ? 1.32 : (shunOnBench ? 1.18 : 1.0)) : 1.0
-      const hitDmg = power * (e === target || skill ? 1 : .62) * execute * bossMult * mayaNuke * vampMult * maidMult * chronoMult * foxMult * necroCenter
+      const motherMult = (id === 'lilim_clone' && e.stun > 0 && this.hasBond('demon_mother_daughter')) ? 1.38 : 1.0
+      const surgeMult = (this.magicSurgeTime > 0 && (d.damageType === 'magic' || d.damageType === 'hybrid')) ? 1.75 : 1.0
+      const hitDmg = power * (e === target || skill ? 1 : .62) * execute * bossMult * mayaNuke * vampMult * maidMult * chronoMult * foxMult * motherMult * samaelExecMult * surgeMult * necroCenter
       this.damage(u, e, hitDmg, crit, heavy || skill, skill)
       if (pactBond && (e.vuln > 0 || e.slow > 0) && e.hp > 0) {
         if (e === target) this.effect('blood_detonate', e, '#ff2f5e', .34, {core: '#ffe0f1'})
@@ -1659,15 +1860,19 @@ export class Match {
       u.mp = 0
       u.flash = .06
       const isHigh = d.rank >= 3
+      const showCutin = isHigh || d.id === 'xiaoyang_dragon'
       if (isHigh) {
         this.juice(d.rank === 4 ? 50 : 45, d.rank === 4 ? 6.5 : 5.5)
         this.effect('ult_dim', {x:0, y:0}, d.meta.color, d.rank === 4 ? .30 : .26)
+      }
+      if (showCutin) {
         this.onUlt(d, d.meta.title)
       }
-      this.effect('cast_sigil', {x:sq.x, y:sq.y}, d.meta.color, isHigh ? .68 : .40, {
+      this.effect('cast_sigil', {x:sq.x, y:sq.y}, d.meta.color, (isHigh || d.meta.kanjiFont) ? .76 : .40, {
         style: d.meta.style,
         rank: d.rank,
-        label: d.rank >= 2 ? d.meta.title : ''
+        label: (d.rank >= 2 || d.meta.kanjiFont) ? d.meta.title : '',
+        kanjiFont: !!d.meta.kanjiFont
       })
       if (d.id === 'cyansword_hero' && this.hasBond('blade_lineage')) {
         u.mp = 25
@@ -1702,6 +1907,36 @@ export class Match {
       }
       if (d.id === 'freya_oracle') {
         u.auraBoost = 4.5
+      }
+      if (d.id === 'ludia_fortune') {
+        u.auraBoost = 4.0
+        this.fortuneCasts = (this.fortuneCasts || 0) + 1
+        const need = this.fortuneNeed()
+        if (this.fortuneCasts >= need) {
+          this.fortuneCasts -= need
+          this.fortuneCharges = (this.fortuneCharges || 0) + 1
+          this.notify('루디아 점괘 발동 가능! [점괘] 버튼 클릭', '#64f0d8', true)
+        }
+      }
+      if (d.id === 'rene_blade') {
+        u.selfBuff = 5.0
+        this.effect('rene_rush', {x:sq.x, y:sq.y}, d.meta.color, .52, {core: d.meta.core})
+      }
+      if (d.id === 'lilim_clone') {
+        u.skillCasts = (u.skillCasts || 0) + 1
+        const need = this.hasBond('demon_mother_daughter') ? 12 : 15
+        if (u.skillCasts % need === 0 && this.countById('lilim_clone') < 12) {
+          const cp = clampToDeck(sq.x + (Math.random() * 56 - 28), sq.y + (Math.random() * 36 - 18), 28, 18)
+          this.place(this.byId.lilim_clone, cp, false)
+          this.effect('pillar', cp, '#ff7ad9', .64)
+          this.notify('릴림 자가복제! "나도 끼어야지!"', '#ff7ad9', true)
+        }
+      }
+      if (d.id === 'zirnitra_mage') {
+        u.auraBoost = 6.5
+        this.magicSurgeTime = Math.max(this.magicSurgeTime, 6.5)
+        this.effect('zirnitra_surge', {x:sq.x, y:sq.y}, '#38e8ff', 1.0, {core: '#ffffff'})
+        this.notify('지르니트라 마력 해방! 6.5초간 마딜 최종뎀 1.75배!', '#38e8ff', true)
       }
       // ---- Bidirectional Bond Triggers (Field + Bench, shared cooldown, zero recursion!) ----
       if (d.id === 'blonde_sword') {
@@ -1811,7 +2046,7 @@ export class Match {
         this.effect('vampire_awaken', {x:sq.x, y:sq.y}, d.meta.color, .55, {size: 120, core: d.meta.core})
         return this.impact(u, e, true, 0.72)
       } else if (d.id === 'garm_claw') {
-        u.selfBuff = 6.0
+        u.selfBuff = this.hasBond('hound_and_beauty') ? 7.5 : 6.0
         this.effect('vampire_awaken', {x:sq.x, y:sq.y}, d.meta.color, .60, {size: 132, core: d.meta.core})
         return this.impact(u, e, true, 1.0)
       } else if (d.id === 'blood_dress') {
@@ -1853,7 +2088,8 @@ export class Match {
       const arcaneMp = d.damageType === 'magic' ? Math.min(9, 0.35 * this.levels.magic)
         : d.damageType === 'hybrid' ? Math.min(4.5, 0.18 * this.levels.magic) : 0
       const freyaMpMult = (d.id === 'freya_oracle' && this.hasBond('cat_and_master')) ? 1.20 : 1.0
-      u.mp = Math.min(100, u.mp + (d.mpGain + 5 * u.stars + bonusMp + arcaneMp) * buffs.mpMult * freyaMpMult)
+      const lilithMpMult = (d.id === 'lilith_queen' && this.hasBond('demon_mother_daughter')) ? 1.18 : 1.0
+      u.mp = Math.min(100, u.mp + (d.mpGain + 5 * u.stars + bonusMp + arcaneMp) * buffs.mpMult * freyaMpMult * lilithMpMult)
     }
     if (key.endsWith('_slash')) return this.impact(u, e, skill)
     const count = skill ? (volleys[d.id] || 1) : (d.id === 'elysia_draw' ? 2 : 1)
@@ -1927,6 +2163,9 @@ export class Match {
       s.holdTime = Math.max(0, s.holdTime - dt)
       goalX = s.holdX; goalY = s.holdY
       wantMove = Math.hypot(goalX - s.x, goalY - s.y) > 4
+    } else if (s.def.id === 'violetta_bar') {
+      s.vx = s.vy = 0; s.moving = false
+      return
     } else if (s.def.isBuffer) {
       if ((s.aiCd -= dt) <= 0) {
         s.aiCd = 0.45
@@ -2035,7 +2274,7 @@ export class Match {
       animate(u, u.squad.moving ? 'walk' : 'idle')
     }
     if (u.def.noAttack) {
-      if (this.enemies.length > 0) {
+      if (!u.def.noSkill && this.enemies.length > 0) {
         const buffs = this.buffsAt(u.squad)
         u.mp = Math.min(100, u.mp + (18 + 2.0 * this.levels.debuffer) * buffs.mpMult * dt)
         if (u.mp >= 100) {
@@ -2047,6 +2286,7 @@ export class Match {
           return
         }
       }
+      if (u.def.noSkill) u.mp = 0
       const desired = u.squad.moving ? 'walk' : 'idle'
       if (u.state !== desired) animate(u, desired)
       return
@@ -2129,6 +2369,33 @@ export class Match {
   step(dt) {
     if (this.result) return
     this.time += dt
+    if (this.tarotEvent) {
+      this.tarotEvent.age += dt
+      if (this.tarotEvent.kind === 'fail' && !this.tarotEvent.triggered && this.tarotEvent.age >= 1.25) {
+        this.tarotEvent.triggered = true
+        this.chickenTime = 3.0
+        this.juice(35, 5)
+      }
+      if (this.tarotEvent.age >= this.tarotEvent.dur) {
+        this.tarotEvent = null
+      }
+    }
+    if (this.chickenTime > 0) {
+      this.chickenTime = Math.max(0, this.chickenTime - dt)
+      this.effects = this.effects.filter(f => (f.age += dt) < f.duration)
+      for (const e of this.enemies) {
+        if (e.hp <= 0) continue
+        e.age += dt
+        e.d += e.speed * dt * (1 - e.slow * (e.boss ? .5 : 1))
+        Object.assign(e, path(e.d))
+      }
+      for (const s of this.squads) {
+        for (const u of s.members) u.age += dt
+      }
+      return
+    }
+    this.fortuneBuffTime = Math.max(0, this.fortuneBuffTime - dt)
+    this.magicSurgeTime = Math.max(0, this.magicSurgeTime - dt)
     this._paradoxCd = Math.max(0, this._paradoxCd - dt)
     this._b2bCd = Math.max(0, this._b2bCd - dt)
     this._echoCd = Math.max(0, this._echoCd - dt)

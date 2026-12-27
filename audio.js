@@ -163,6 +163,23 @@ class RetroAudio {
     this.tone('sine', 520, 392, 0.42, 0.09, 0.03, 0.03)
     this.tone('triangle', 260, 196, 0.40, 0.09, 0.05, 0.04)
   }
+
+  tarotSuccess() {
+    this.tone('triangle', 523.25, 523.25, 0.16, 0.18, 0.00, 0.01)
+    this.tone('triangle', 659.25, 659.25, 0.16, 0.18, 0.08, 0.01)
+    this.tone('triangle', 783.99, 783.99, 0.18, 0.20, 0.16, 0.01)
+    this.tone('sine', 1046.50, 1046.50, 0.26, 0.22, 0.24, 0.01)
+    this.tone('sine', 1318.51, 1318.51, 0.42, 0.20, 0.34, 0.02)
+    this.noise(0.18, 3200, 0.06, 0.24, 0.02)
+  }
+
+  tarotFail() {
+    this.tone('sawtooth', 420, 180, 0.34, 0.18, 0.00, 0.01)
+    this.tone('square', 880, 540, 0.09, 0.16, 0.38, 0.005)
+    this.tone('square', 920, 600, 0.09, 0.16, 0.50, 0.005)
+    this.tone('triangle', 740, 960, 0.08, 0.14, 0.62, 0.005)
+    this.tone('square', 660, 420, 0.12, 0.16, 0.72, 0.005)
+  }
 }
 
 export const sfx = new RetroAudio()
