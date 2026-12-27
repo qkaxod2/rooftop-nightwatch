@@ -1587,7 +1587,7 @@ function fx(ctx, atlas, f) {
       ctx.globalAlpha = fade
       ring(ctx, {x, y: y + 10}, 30 + p * R, '#38e8ff', p * 4, 8, PERSPECTIVE_Y)
       ring(ctx, {x, y: y + 10}, 18 + p * R * 0.68, '#ffffff', -p * 6, 10, PERSPECTIVE_Y)
-      if (isGlobal) text(ctx, '✦ 마딜 최종뎀 ×1.75! ✦', x, y - 52 - p * 28, '#38e8ff', 18)
+      if (isGlobal) text(ctx, '✦ 마딜 ×1.50 · 물/마 ×1.25! ✦', x, y - 52 - p * 28, '#38e8ff', 18)
       ctx.restore()
       break
     }
@@ -2080,11 +2080,11 @@ export function renderer(board, image, atlas) {
       ctx.restore()
     }
     if (game.magicSurgeTime > 0 && !game.tarotEvent) {
-      rect(ctx, 510, 82, 260, 26, ink)
+      rect(ctx, 480, 82, 320, 26, ink)
       ctx.strokeStyle = '#38e8ff'
       ctx.lineWidth = 2
-      ctx.strokeRect(511, 83, 258, 24)
-      text(ctx, `✦ 마딜 최종뎀 ×1.75 (${game.magicSurgeTime.toFixed(1)}s)`, 640, 95, '#38e8ff', 12)
+      ctx.strokeRect(481, 83, 318, 24)
+      text(ctx, `✦ 마딜 ×1.50 · 물/마 ×1.25 (${game.magicSurgeTime.toFixed(1)}s)`, 640, 95, '#38e8ff', 12)
     }
     if (chickenMode) {
       rect(ctx, 415, 102, 450, 32, ink)

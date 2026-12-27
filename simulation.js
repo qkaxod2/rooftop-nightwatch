@@ -1,6 +1,6 @@
 import { TILE_SIZE, PERSPECTIVE_Y, clampToDeck, memberOffset, roamSpawnPos, path, distance, worldDistance } from './arena.js'
 
-export const AURA_RADIUS = { suit_gunfu: 1.55, whitewing_angel: 1.95, makina_drone: 2.20, jamiel_s: 2.05, trie_cat: 2.05, freya_oracle: 2.15, ludia_fortune: 2.25, zirnitra_mage: 2.30 }
+export const AURA_RADIUS = { suit_gunfu: 1.55, whitewing_angel: 1.95, makina_drone: 2.20, jamiel_s: 2.05, trie_cat: 2.05, freya_oracle: 2.15, ludia_fortune: 2.05, zirnitra_mage: 2.15 }
 export const ROAM_SPEED = { melee: 225, mid: 195, ranged: 165 }
 export const FINAL_WAVE = 60
 
@@ -61,7 +61,7 @@ export const BONDS = [
   { id: 'demon_mother_daughter', name: '심연의 악마 모녀', relation: '악마 모녀', members: [['lilith_queen', 1], ['lilim_clone', 1]],
     desc: '릴리스 기절 적에게 릴림 +38%·치명 +15% · 릴림 자가복제 필요 스킬 15→12회 · 릴리스 MP 충전 +18%' },
   { id: 'astral_party', name: '성좌의 방랑 파티', relation: '파티원들', members: [['ludia_fortune', 1], ['kairos_chrono', 1], ['necro_scythe', 1]],
-    desc: '루디아 점괘 충전 5→4회 · 파티 전원 공격력 +22% · 공속 +18% (보관 상태 발동)' },
+    desc: '루디아 점괘 충전 8→7회 · 파티 전원 공격력 +14% · 공속 +10% (보관 상태 발동)' },
   { id: 'asgard_calamity', name: '아스가르드의 종말수', relation: '아스가르드의 재앙', members: [['rayon_wolf', 1], ['garm_claw', 1]],
     desc: '레이온 공격력 +35% · 치명 +20% · 가름 공속 +25% · 공격력 +18% (보관 상태 발동)' },
   { id: 'angels_of_death', name: '종언의 쌍익 사신', relation: '죽음의 천사들', members: [['samael_reaper', 1], ['blackwing_angel', 1]],
@@ -141,14 +141,14 @@ const abilities = {
   trie_cat: ['공격 없음 · 주변 아군 공격력·치명·공속 버프 토템 · 스킬 야옹.', 'sniper_bullet'],
   freya_oracle: ['황금창 광역 마법 타격 & 주변 아군 딜·스킬 증폭 오라.', 'golden_slash'],
   rayon_wolf: ['근접 물리 순수딜러 · 스킬로 적을 강하게 밀쳐낸다.', 'crimson_slash'],
-  ludia_fortune: ['주변 아군 공+16%·MP+15% 오라 · 5회 시전마다 [점괘] 발동 (99% 대길 / 1% 닭 대참사!).', 'necro_skull_orb'],
+  ludia_fortune: ['주변 아군 공+10% 오라 · 8회 시전+24초마다 [점괘] 1회 충전 (99% 대길 / 1% 3초 닭 대참사!).', 'necro_skull_orb'],
   rene_blade: ['맵 전체 물리 사격 · 스킬 발동 시 5초간 공속 +65% 고속 자버프.', 'sniper_bullet'],
   lilith_queen: ['진홍 마법 광역 타격 · 스킬 발동 시 넓은 범위를 강하게 기절시킨다.', 'violet_hex_slash'],
   lilim_clone: ['근접 물리 딜러 · 스킬 15회 발동마다 본인을 1기 자가복제 소환!', 'crimson_slash'],
   violetta_bar: ['최대 1기 보유 · 합성/조합/스킬 없음 · 배치 시 범위 무관 전맵 아군 공속 +18% 오라!', 'sniper_bullet'],
   samael_reaper: ['사신의 약화 · 체력 45% 미만 딸피 적에게 대폭 받피증(+115%↑) 및 처형 증폭.', 'necro_skull_orb', 'necro_skull_large'],
   xiaoyang_dragon: ['물리·마법 복합 근접 딜러 · 평타/스킬 방깎 · 초절맹룡살격난타!', 'crimson_slash'],
-  zirnitra_mage: ['느린 MP 충전 대신 스킬 발동 시 6.5초간 전맵 마딜 최종뎀 1.75배 대폭 증폭!', 'fox_fireball', 'fox_fireball_large']
+  zirnitra_mage: ['고유 게이지 16초 고정 충전(외부 MP 무효) · 발동 시 4초간 전맵 마딜 ×1.50 · 물/마 ×1.25!', 'fox_fireball', 'fox_fireball_large']
 }
 const volleys = {pistol_girl:3, poncho_recon:4, kunoichi:5, hairpin_needle:5, gumiho_fire:3, suit_gunfu:2, armed_wilson:5, makina_drone:3, samuel_hybrid:3, elysia_draw:6}
 
@@ -237,6 +237,10 @@ export function prepare(data) {
       ? Math.round(27 * 13.5 * delay)
       : d.id === 'rene_blade'
       ? Math.round(28 * 5.4 * delay)
+      : d.id === 'ludia_fortune'
+      ? Math.round(power * delay * 0.60)
+      : d.id === 'zirnitra_mage'
+      ? Math.round(power * delay * 0.70)
       : Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
     const meta = SKILL_META[d.id] || { style: 'iaido_line', color: '#7cf2ff', core: '#ffffff', title: '스킬' }
     const heavyStun = d.id === 'oni_brawler' || d.id === 'dopo_club' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu' || d.id === 'ryang_glaive' || d.id === 'shun_wraith' || d.id === 'lilith_queen'
@@ -249,12 +253,13 @@ export function prepare(data) {
     const noSkill = d.id === 'violetta_bar'
     const uniqueCap = d.id === 'violetta_bar'
     const noMerge = d.id === 'violetta_bar'
+    const isolatedMp = d.id === 'zirnitra_mage'
     const isHybrid = d.damageType === 'hybrid'
     const isArmed = rank === 4
     const baseMp = d.rangeType === 'melee' ? 21 : d.rangeType === 'mid' ? 19 : 18
     const mpBonus = d.id === 'necro_scythe' ? 2 : 0
-    const mpGain = d.id === 'violetta_bar' ? 0 : d.id === 'zirnitra_mage' ? 7 : baseMp + (i * 3 % 7) + mpBonus
-    return {...d, rank, range, delay, base, mpGain, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, noAttack, noSkill, uniqueCap, noMerge, isHybrid, isArmed}
+    const mpGain = (d.id === 'violetta_bar' || d.id === 'zirnitra_mage') ? 0 : d.id === 'ludia_fortune' ? 16 : baseMp + (i * 3 % 7) + mpBonus
+    return {...d, rank, range, delay, base, mpGain, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, noAttack, noSkill, uniqueCap, noMerge, isolatedMp, isHybrid, isArmed}
   })
 }
 
@@ -312,12 +317,16 @@ export class Match {
     this._hadiHits = 0
     this.fortuneCasts = 0
     this.fortuneCharges = 0
+    this.fortuneCd = 0
+    this._ludiaPlaced = false
     this.tarotEvent = null
     this.chickenTime = 0
     this.fortuneBuffTime = 0
     this.fortuneAtkBonus = 0
     this.fortuneSpdBonus = 0
+    this.zirnitraMp = 0
     this.magicSurgeTime = 0
+    this.magicSurgeCooldown = 0
     const starts = [
       ['blonde_sword', roamSpawnPos(0)],
       ['blonde_sword', roamSpawnPos(0)],
@@ -627,16 +636,25 @@ export class Match {
     if (this.selectedUid === s.uid) this.selectedUid = [...(this.selectedUids || [])][0] || 0
   }
 
+  primaryLudia() {
+    const list = this.units.filter(u => u.def.id === 'ludia_fortune')
+    if (!list.length) return null
+    return list.sort((a, b) => (b.stars - a.stars) || (a.squad.uid - b.squad.uid))[0]
+  }
   fortuneNeed() {
-    return this.hasBond('astral_party') ? 4 : 5
+    return this.hasBond('astral_party') ? 7 : 8
   }
   drawFortune(forceKind = null) {
-    if (!forceKind && this.fortuneCharges <= 0) return null
+    if (!forceKind && (this.fortuneCharges <= 0 || !this.primaryLudia())) return null
     if (this.tarotEvent || this.chickenTime > 0) {
       this.notify('점괘 이벤트가 진행 중입니다!', '#ffe885')
       return null
     }
-    if (!forceKind) this.fortuneCharges--
+    if (!forceKind) {
+      this.fortuneCharges = 0
+      this.fortuneCasts = 0
+      this.fortuneCd = 24.0
+    }
     const fail = forceKind ? (forceKind === 'fail') : (Math.random() < 0.01)
     if (!fail) {
       const outcomes = [
@@ -644,41 +662,52 @@ export class Match {
           cardName: 'THE SUN',
           subName: '태양 · 대길',
           iconKind: 'sun',
-          rewardText: '+200G · +4◆ 획득!',
-          apply: () => { this.gold += 200; this.gems += 4 }
+          rewardText: '+75G · +1◆ 획득!',
+          apply: () => { this.gold += 75; this.gems += 1 }
         },
         {
           cardName: 'WHEEL OF FORTUNE',
           subName: '운명의 수레바퀴 · 대길',
           iconKind: 'wheel',
-          rewardText: '12초 전맵 공+45% · 공속+30%!',
-          apply: () => { this.fortuneBuffTime = 12.0; this.fortuneAtkBonus = 0.45; this.fortuneSpdBonus = 0.30 }
+          rewardText: '8초 전맵 공+20% · 공속+12%!',
+          apply: () => { this.fortuneBuffTime = 8.0; this.fortuneAtkBonus = 0.20; this.fortuneSpdBonus = 0.12 }
         },
         {
           cardName: 'THE STAR',
           subName: '별 · 대길',
           iconKind: 'star',
-          rewardText: '전맵 아군 MP 100% 충전!',
+          rewardText: '필드 아군 MP +30 충전!',
           apply: () => {
-            for (const u of this.units) if (!u.def.noSkill) u.mp = 100
+            for (const u of this.units) {
+              if (!u.def.noSkill && !u.def.isolatedMp && u.def.id !== 'ludia_fortune') {
+                u.mp = Math.min(100, u.mp + 30)
+              }
+            }
           }
         },
         {
           cardName: 'THE EMPRESS',
           subName: '여황제 · 대길',
           iconKind: 'empress',
-          rewardText: '1성 선택권 +2장 · 희귀 선택권 +1장!',
-          apply: () => { this.tickets += 2; this.rareTickets += 1 }
+          get rewardText() { return this._text },
+          _text: '1성 선택권 +1장 획득!',
+          apply() {
+            const bonusRare = Math.random() < 0.25
+            this._match.tickets += 1
+            if (bonusRare) this._match.rareTickets += 1
+            this._text = bonusRare ? '1성 선택권 +1장 · 희귀 선택권 +1장!' : '1성 선택권 +1장 획득!'
+          }
         },
         {
           cardName: 'TEMPERANCE',
           subName: '절제 · 대길',
           iconKind: 'temperance',
-          rewardText: '타이머 8초 정지 · +120G!',
-          apply: () => { this.timeFreeze += 8.0; this.gold += 120 }
+          rewardText: '타이머 0.8초 정지 · +35G!',
+          apply: () => { this.timeFreeze = Math.max(this.timeFreeze, 0.8); this.gold += 35 }
         }
       ]
       const chosen = pick(outcomes)
+      chosen._match = this
       chosen.apply()
       this.tarotEvent = {
         kind: 'success', age: 0, dur: 2.1,
@@ -715,33 +744,48 @@ export class Match {
     if (def.uniqueCap && this.countById(def.id) >= 1) {
       return this.allUnits().find(u => u.def.id === def.id) || null
     }
+    if (def.id === 'ludia_fortune' && !this._ludiaPlaced) {
+      this._ludiaPlaced = true
+      this.fortuneCd = 24.0
+      this.fortuneCasts = 0
+      this.fortuneCharges = 0
+    }
+    let actor = null
     if (posOrOpt && typeof posOrOpt === 'object' && 'bench' in posOrOpt) {
       if (def.rank < 3 && !def.noMerge) {
         const part = this.bench.find(s => s.def.id === def.id && s.members.length < 3)
-        if (part) return this._makeActor(def, part, true)
+        if (part) actor = this._makeActor(def, part, true)
       }
-      const s = this._makeSquad(def, 640, 340, true)
-      this.bench.push(s)
-      this.sortBench()
-      return this._makeActor(def, s, true)
-    }
-    // Try stacking onto an existing partial field squad if matching spawn pos
-    if (def.rank < 3 && !def.noMerge && posOrOpt && typeof posOrOpt === 'object' && 'x' in posOrOpt) {
+      if (!actor) {
+        const s = this._makeSquad(def, 640, 340, true)
+        this.bench.push(s)
+        this.sortBench()
+        actor = this._makeActor(def, s, true)
+      }
+    } else if (def.rank < 3 && !def.noMerge && posOrOpt && typeof posOrOpt === 'object' && 'x' in posOrOpt) {
       const match = this.squads.find(s => s.def.id === def.id && s.members.length < 3 && Math.hypot(s.x - posOrOpt.x, s.y - posOrOpt.y) < 10)
-      if (match) return this._makeActor(def, match, instant)
-    }
-    // Or place into first partial squad when no explicit spot requested
-    if (!posOrOpt) {
+      if (match) actor = this._makeActor(def, match, instant)
+      else {
+        const s = this._makeSquad(def, posOrOpt.x, posOrOpt.y, false)
+        this.squads.push(s)
+        actor = this._makeActor(def, s, instant)
+      }
+    } else if (!posOrOpt) {
       const part = this.partialSquad(def)
-      if (part) return this._makeActor(def, part, instant)
-      const p = this._pickSpawnPos()
-      const s = this._makeSquad(def, p.x, p.y, false)
+      if (part) actor = this._makeActor(def, part, instant)
+      else {
+        const p = this._pickSpawnPos()
+        const s = this._makeSquad(def, p.x, p.y, false)
+        this.squads.push(s)
+        actor = this._makeActor(def, s, instant)
+      }
+    } else {
+      const s = this._makeSquad(def, posOrOpt.x, posOrOpt.y, false)
       this.squads.push(s)
-      return this._makeActor(def, s, instant)
+      actor = this._makeActor(def, s, instant)
     }
-    const s = this._makeSquad(def, posOrOpt.x, posOrOpt.y, false)
-    this.squads.push(s)
-    return this._makeActor(def, s, instant)
+    if (actor && def.isolatedMp) actor.mp = this.zirnitraMp
+    return actor
   }
 
   // ---- Bench <-> Field Operations (Uncapped) ----
@@ -979,12 +1023,10 @@ export class Match {
         if (fAtk > freyaAtk) freyaAtk = fAtk
         if (fSkill > freyaSkill) freyaSkill = fSkill
       } else if (lead.def.id === 'ludia_fortune') {
-        const lAtk = 0.16 + 0.05 * lead.stars + (lead.auraBoost > 0 ? 0.10 : 0)
-        const lMp = 0.15 + 0.05 * lead.stars
+        const lAtk = 0.10 + 0.03 * lead.stars + (lead.auraBoost > 0 ? 0.06 : 0)
         if (lAtk > ludiaAtk) ludiaAtk = lAtk
-        if (lMp > ludiaMp) ludiaMp = lMp
       } else if (lead.def.id === 'zirnitra_mage' && isMagUnit) {
-        const zAtk = 0.15 + 0.05 * lead.stars + (lead.auraBoost > 0 ? 0.10 : 0)
+        const zAtk = 0.08 + 0.03 * lead.stars
         if (zAtk > zirAtk) zirAtk = zAtk
       }
     }
@@ -1111,8 +1153,8 @@ export class Match {
       bondAtk *= 1.24
     }
     if (this.hasBond('astral_party') && ['ludia_fortune', 'kairos_chrono', 'necro_scythe'].includes(id)) {
-      bondAtk *= 1.22
-      bondSpd += 0.18
+      bondAtk *= 1.14
+      bondSpd += 0.10
     }
     if (this.hasBond('asgard_calamity')) {
       if (id === 'rayon_wolf') bondAtk *= 1.35
@@ -1803,7 +1845,9 @@ export class Match {
       const chronoMult = (chronoBond && e.slow > 0) ? 1.28 : 1.0
       const foxMult = foxBond ? ((e.vuln > 0 || e.slow > 0 || e.stun > 0) ? 1.32 : (shunOnBench ? 1.18 : 1.0)) : 1.0
       const motherMult = (id === 'lilim_clone' && e.stun > 0 && this.hasBond('demon_mother_daughter')) ? 1.38 : 1.0
-      const surgeMult = (this.magicSurgeTime > 0 && (d.damageType === 'magic' || d.damageType === 'hybrid')) ? 1.75 : 1.0
+      const surgeMult = this.magicSurgeTime > 0
+        ? (d.damageType === 'hybrid' ? 1.25 : d.damageType === 'magic' ? 1.50 : 1.0)
+        : 1.0
       const hitDmg = power * (e === target || skill ? 1 : .62) * execute * bossMult * mayaNuke * vampMult * maidMult * chronoMult * foxMult * motherMult * samaelExecMult * surgeMult * necroCenter
       this.damage(u, e, hitDmg, crit, heavy || skill, skill)
       if (pactBond && (e.vuln > 0 || e.slow > 0) && e.hp > 0) {
@@ -1846,7 +1890,7 @@ export class Match {
       for (const asq of this.squads) {
         if (asq === sq || worldDistance(sq, asq) > rad) continue
         for (const ally of asq.members) {
-          if (!ally.def.noAttack && !(ally.selfBuff > 0)) {
+          if (!ally.def.noAttack && !ally.def.isolatedMp && !(ally.selfBuff > 0)) {
             ally.mp = Math.min(100, ally.mp + bonusMp)
           }
         }
@@ -1910,12 +1954,13 @@ export class Match {
       }
       if (d.id === 'ludia_fortune') {
         u.auraBoost = 4.0
-        this.fortuneCasts = (this.fortuneCasts || 0) + 1
-        const need = this.fortuneNeed()
-        if (this.fortuneCasts >= need) {
-          this.fortuneCasts -= need
-          this.fortuneCharges = (this.fortuneCharges || 0) + 1
-          this.notify('루디아 점괘 발동 가능! [점괘] 버튼 클릭', '#64f0d8', true)
+        if (u === this.primaryLudia() && this.fortuneCharges < 1) {
+          const need = this.fortuneNeed()
+          this.fortuneCasts = Math.min(need, (this.fortuneCasts || 0) + 1)
+          if (this.fortuneCasts >= need && this.fortuneCd <= 0) {
+            this.fortuneCharges = 1
+            this.notify('루디아 점괘 발동 가능! [점괘] 버튼 클릭', '#64f0d8', true)
+          }
         }
       }
       if (d.id === 'rene_blade') {
@@ -1933,10 +1978,14 @@ export class Match {
         }
       }
       if (d.id === 'zirnitra_mage') {
-        u.auraBoost = 6.5
-        this.magicSurgeTime = Math.max(this.magicSurgeTime, 6.5)
-        this.effect('zirnitra_surge', {x:sq.x, y:sq.y}, '#38e8ff', 1.0, {core: '#ffffff'})
-        this.notify('지르니트라 마력 해방! 6.5초간 마딜 최종뎀 1.75배!', '#38e8ff', true)
+        if (this.magicSurgeCooldown <= 0) {
+          this.zirnitraMp = 0
+          for (const z of this.units) if (z.def.id === 'zirnitra_mage') z.mp = 0
+          this.magicSurgeTime = 4.0
+          this.magicSurgeCooldown = 16.0
+          this.effect('zirnitra_surge', {x:sq.x, y:sq.y}, '#38e8ff', 1.0, {core: '#ffffff'})
+          this.notify('지르니트라 마력 해방! 4초간 마딜 ×1.50 · 물/마 ×1.25!', '#38e8ff', true)
+        }
       }
       // ---- Bidirectional Bond Triggers (Field + Bench, shared cooldown, zero recursion!) ----
       if (d.id === 'blonde_sword') {
@@ -2038,7 +2087,7 @@ export class Match {
         for (const asq of this.squads) {
           if (asq === sq || worldDistance(sq, asq) > rad) continue
           for (const ally of asq.members) {
-            if (!(ally.selfBuff > 0)) ally.mp = Math.min(100, ally.mp + 20)
+            if (!ally.def.noSkill && !ally.def.isolatedMp && !(ally.selfBuff > 0)) ally.mp = Math.min(100, ally.mp + 20)
           }
         }
       } else if (d.id === 'furcoat_boss') {
@@ -2078,7 +2127,7 @@ export class Match {
           return
         }
       }
-    } else if (!(u.selfBuff > 0)) {
+    } else if (!(u.selfBuff > 0) && !d.isolatedMp) {
       const buffs = this.buffsAt(sq)
       let bonusMp = 0
       if (d.id === 'redcoat_chain' && this.hasBond('vampire_friends')) {
@@ -2291,11 +2340,11 @@ export class Match {
       if (u.state !== desired) animate(u, desired)
       return
     }
-    if (this.enemies.length > 0 && !(u.selfBuff > 0)) {
+    if (this.enemies.length > 0 && !(u.selfBuff > 0) && !u.def.isolatedMp) {
       const buffs = this.buffsAt(u.squad)
       if (buffs.mpRegen > 0) u.mp = Math.min(100, u.mp + buffs.mpRegen * dt)
     }
-    const skill = u.mp >= 100
+    const skill = u.def.isolatedMp ? (this.zirnitraMp >= 100 && this.magicSurgeCooldown <= 0) : (u.mp >= 100)
     const target = this.find(u)
     if (!target) {
       const desired = u.squad.moving ? 'walk' : 'idle'
@@ -2394,8 +2443,24 @@ export class Match {
       }
       return
     }
-    this.fortuneBuffTime = Math.max(0, this.fortuneBuffTime - dt)
-    this.magicSurgeTime = Math.max(0, this.magicSurgeTime - dt)
+    const combatFlow = this.wave > 0 && !(this.timeFreeze > 0)
+    if (combatFlow) {
+      this.fortuneBuffTime = Math.max(0, this.fortuneBuffTime - dt)
+      this.magicSurgeTime = Math.max(0, this.magicSurgeTime - dt)
+      this.magicSurgeCooldown = Math.max(0, this.magicSurgeCooldown - dt)
+      const fieldZirs = this.units.filter(u => u.def.id === 'zirnitra_mage')
+      if (fieldZirs.length > 0) {
+        this.zirnitraMp = Math.min(100, this.zirnitraMp + 6.25 * dt)
+        for (const z of fieldZirs) z.mp = this.zirnitraMp
+      }
+      if (this.primaryLudia() && this.fortuneCharges < 1 && this.fortuneCd > 0) {
+        this.fortuneCd = Math.max(0, this.fortuneCd - dt)
+        if (this.fortuneCd <= 0 && this.fortuneCasts >= this.fortuneNeed()) {
+          this.fortuneCharges = 1
+          this.notify('루디아 점괘 발동 가능! [점괘] 버튼 클릭', '#64f0d8', true)
+        }
+      }
+    }
     this._paradoxCd = Math.max(0, this._paradoxCd - dt)
     this._b2bCd = Math.max(0, this._b2bCd - dt)
     this._echoCd = Math.max(0, this._echoCd - dt)

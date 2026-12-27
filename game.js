@@ -83,7 +83,7 @@ function roleBadgesHtml(d, activeBonds = []) {
   if (d.heavyStun) out += '<span class="role-tag heavy">⚡강기절</span>'
   else if (d.isStunner) out += '<span class="role-tag stun">⚡기절</span>'
   if (d.isDebuffer) out += `<span class="role-tag debuff">${d.id === 'monk_whip' ? '▼둔화' : (d.id === 'niya_maid' || d.id === 'xiaoyang_dragon') ? '▼방깎' : d.id === 'samael_reaper' ? '▼딸피약화' : '▼디버프'}</span>`
-  if (d.isBuffer) out += `<span class="role-tag buff">${d.id === 'whitewing_angel' ? '▲딜·가속' : d.id === 'makina_drone' ? '▲사거리·전맵' : d.id === 'jamiel_s' ? '▲쿨감·MP' : d.id === 'trie_cat' ? '▲공·치명' : d.id === 'freya_oracle' ? '▲스킬·딜' : d.id === 'violetta_bar' ? '▲전맵공속' : d.id === 'ludia_fortune' ? '▲점괘·오라' : d.id === 'zirnitra_mage' ? '▲마딜1.75x' : '▲공속버프'}</span>`
+  if (d.isBuffer) out += `<span class="role-tag buff">${d.id === 'whitewing_angel' ? '▲딜·가속' : d.id === 'makina_drone' ? '▲사거리·전맵' : d.id === 'jamiel_s' ? '▲쿨감·MP' : d.id === 'trie_cat' ? '▲공·치명' : d.id === 'freya_oracle' ? '▲스킬·딜' : d.id === 'violetta_bar' ? '▲전맵공속' : d.id === 'ludia_fortune' ? '▲점괘·오라' : d.id === 'zirnitra_mage' ? '▲마딜1.5x' : '▲공속버프'}</span>`
   if (d.uniqueCap) out += '<span class="role-tag immune">✦1기한정</span>'
   if (d.id === 'rene_blade') out += '<span class="role-tag buff">✦전맵·가속</span>'
   if (d.stunImmune) out += '<span class="role-tag immune">🛡면역</span>'
@@ -762,11 +762,19 @@ function refresh() {
   if (fBtn) {
     fBtn.hidden = !hasLudia
     if (hasLudia) {
+      const onField = Boolean(game.primaryLudia())
       const charges = game.fortuneCharges || 0
       const need = game.fortuneNeed()
-      fBtn.classList.toggle('ready', charges > 0)
-      fBtn.disabled = charges <= 0 || Boolean(game.tarotEvent) || (game.chickenTime || 0) > 0
-      put('fortune-count', charges > 0 ? `발동! (${charges})` : `${game.fortuneCasts || 0}/${need}`)
+      const cdSec = Math.ceil(game.fortuneCd || 0)
+      const casts = game.fortuneCasts || 0
+      fBtn.classList.toggle('ready', onField && charges > 0)
+      fBtn.disabled = !onField || charges <= 0 || Boolean(game.tarotEvent) || (game.chickenTime || 0) > 0
+      const label = !onField ? '배치필요'
+        : charges > 0 ? '발동!'
+        : (cdSec > 0 && casts >= need) ? `${cdSec}s`
+        : cdSec > 0 ? `${casts}/${need} · ${cdSec}s`
+        : `${casts}/${need}`
+      put('fortune-count', label)
     }
   }
   updateTracker()
