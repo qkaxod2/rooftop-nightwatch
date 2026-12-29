@@ -1800,17 +1800,14 @@ async function init() {
         return game.chickenTime
       },
       clearAllUnits() {
-        game.squads = []
-        game.bench = []
-        game.selectedUid = 0
-        game.selectedUids = new Set()
+        game.clearAllUnits()
         refresh()
       },
       placeAt(id, x, y, stars = 0) {
         const def = game.byId[id]
         if (!def) return null
         const u = game.place(def, { x, y }, true)
-        if (u && stars) u.stars = stars
+        if (u && stars) { u.stars = stars; game.invalidateBuffs() }
         refresh()
         return u?.squad?.uid || null
       },

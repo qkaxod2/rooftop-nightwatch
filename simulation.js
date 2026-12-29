@@ -3,6 +3,8 @@ import { TILE_SIZE, PERSPECTIVE_Y, clampToDeck, memberOffset, roamSpawnPos, path
 export const AURA_RADIUS = { suit_gunfu: 1.55, whitewing_angel: 1.95, makina_drone: 2.20, jamiel_s: 2.05, trie_cat: 2.05, freya_oracle: 2.15, ludia_fortune: 2.05, zirnitra_mage: 2.15 }
 export const ROAM_SPEED = { melee: 225, mid: 195, ranged: 165 }
 export const FINAL_WAVE = 60
+const EMPTY_ARRAY = Object.freeze([])
+const BASE_BUFFS = Object.freeze({ atkMult: 1, spdAdd: 0, mpMult: 1, rangeAdd: 0, mpRegen: 0, critAdd: 0, skillMult: 1 })
 
 export const ranks = ['일반', '희귀', '영웅', '전설', '무장']
 export const borders = ['#d2e3f1', '#62c5ff', '#d692ff', '#ffd452', '#ff3d7f']
@@ -326,6 +328,9 @@ export class Match {
     this.zirnitraMp = 0
     this.magicSurgeTime = 0
     this.magicSurgeCooldown = 0
+    this._rosterDirty = true
+    this._roster = null
+    this._buffCache = new Map()
     const starts = [
       ['blonde_sword', roamSpawnPos(0)],
       ['blonde_sword', roamSpawnPos(0)],
@@ -336,10 +341,80 @@ export class Match {
     for (const [id, pos] of starts) this.place(this.byId[id], pos, true)
   }
 
+  // ---- Roster/Bond/Buff Caches ----
+  markRosterDirty() {
+    this._rosterDirty = true
+    this._buffCache.clear()
+  }
+  invalidateBuffs() {
+    this._buffCache.clear()
+  }
+  clearAllUnits() {
+    this.squads = []
+    this.bench = []
+    this.selectedUid = 0
+    this.selectedUids = new Set()
+    this.markRosterDirty()
+  }
+  _syncRoster() {
+    if (!this._rosterDirty && this._roster) return this._roster
+    const allSquads = [...this.squads, ...this.bench]
+    const fieldUnits = []
+    const allUnits = []
+    const countById = new Map()
+    const fullSquadIds = new Set()
+    const fieldAuraSquads = []
+    let hasFieldVioletta = false
+    for (const s of this.squads) {
+      if (s.members.length > 0) {
+        if (s.def.id === 'violetta_bar') hasFieldVioletta = true
+        if (AURA_RADIUS[s.def.id]) fieldAuraSquads.push(s)
+        if (s.members.length === 3) fullSquadIds.add(s.def.id)
+        countById.set(s.def.id, (countById.get(s.def.id) || 0) + s.members.length)
+        for (const u of s.members) {
+          fieldUnits.push(u)
+          allUnits.push(u)
+        }
+      }
+    }
+    for (const s of this.bench) {
+      if (s.members.length > 0) {
+        if (s.members.length === 3) fullSquadIds.add(s.def.id)
+        countById.set(s.def.id, (countById.get(s.def.id) || 0) + s.members.length)
+        for (const u of s.members) allUnits.push(u)
+      }
+    }
+    const activeBonds = BONDS.filter(b =>
+      b.members.every(([id, need]) => need === 3 ? fullSquadIds.has(id) : (countById.get(id) || 0) >= need)
+    )
+    const activeBondIds = new Set(activeBonds.map(b => b.id))
+    const bondsBySquad = new Map()
+    for (const s of allSquads) {
+      if (!s.members.length) continue
+      const uid = s.def.id, n = s.members.length
+      const matched = activeBonds.filter(b => b.members.some(([id, need]) => id === uid && n >= need))
+      if (matched.length) bondsBySquad.set(s, matched)
+    }
+    this._roster = {
+      allSquads,
+      fieldUnits,
+      allUnits,
+      countById,
+      fullSquadIds,
+      fieldAuraSquads,
+      hasFieldVioletta,
+      activeBonds,
+      activeBondIds,
+      bondsBySquad
+    }
+    this._rosterDirty = false
+    return this._roster
+  }
+
   // ---- Accessors ----
-  get units() { return this.squads.flatMap(s => s.members) }
-  allSquads() { return [...this.squads, ...this.bench] }
-  allUnits() { return this.allSquads().flatMap(s => s.members) }
+  get units() { return this._syncRoster().fieldUnits }
+  allSquads() { return this._syncRoster().allSquads }
+  allUnits() { return this._syncRoster().allUnits }
   selectedSquad() {
     if (!this.selectedUid) return null
     return this.allSquads().find(s => s.uid === this.selectedUid) || null
@@ -604,6 +679,7 @@ export class Match {
     }
     squad.members.push(u)
     this.syncMembers(squad, instant)
+    this.markRosterDirty()
     return u
   }
   _makeSquad(def, x, y, onBench = false) {
@@ -633,6 +709,7 @@ export class Match {
     }
     this.selectedUids?.delete(s.uid)
     if (this.selectedUid === s.uid) this.selectedUid = [...(this.selectedUids || [])][0] || 0
+    this.markRosterDirty()
   }
 
   primaryLudia() {
@@ -707,6 +784,7 @@ export class Match {
       const chosen = pick(outcomes)
       chosen._match = this
       chosen.apply()
+      this.invalidateBuffs()
       this.tarotEvent = {
         kind: 'success', age: 0, dur: 2.55,
         cardName: chosen.cardName, subName: chosen.subName,
@@ -783,6 +861,7 @@ export class Match {
       actor = this._makeActor(def, s, instant)
     }
     if (actor && def.isolatedMp) actor.mp = this.zirnitraMp
+    this.markRosterDirty()
     return actor
   }
 
@@ -814,6 +893,7 @@ export class Match {
       landed = s
     }
     this.sortBench()
+    this.markRosterDirty()
     if (!silent) {
       this.selectedUid = landed.uid
       this.notify('보관 완료 · ' + landed.def.name, '#7cf2ff')
@@ -867,6 +947,7 @@ export class Match {
             dst.members.push(...moved)
             this.syncMembers(dst, false)
             if (!s.members.length) this._removeSquad(s)
+            this.markRosterDirty()
             this.selectedUid = dst.uid
             return dst
           }
@@ -883,6 +964,7 @@ export class Match {
     s.vx = s.vy = 0; s.moving = false
     this.squads.push(s)
     this.syncMembers(s, true)
+    this.markRosterDirty()
     if (!silent) {
       this.selectedUid = s.uid
       this.notify('출격 배치 · ' + s.def.name, '#69ffcc')
@@ -936,6 +1018,7 @@ export class Match {
           this.syncMembers(dst, false)
           if (!s.members.length) this._removeSquad(s)
           else this.syncMembers(s, false)
+          this.markRosterDirty()
           this.selectedUid = dst.uid
           return dst
         }
@@ -945,6 +1028,7 @@ export class Match {
     s.holdX = p.x; s.holdY = p.y
     s.holdTime = s.locked ? 0 : 2.6
     s.hasGoal = false
+    this.invalidateBuffs()
     this.setSelection([s.uid])
     return s
   }
@@ -971,19 +1055,22 @@ export class Match {
   }
 
   buffsAt(squad) {
-    if (!squad || squad.onBench) return { atkMult: 1, spdAdd: 0, mpMult: 1, rangeAdd: 0, mpRegen: 0, critAdd: 0, skillMult: 1 }
+    if (!squad || squad.onBench) return BASE_BUFFS
+    const cached = this._buffCache.get(squad)
+    if (cached) return cached
+    const r = this._syncRoster()
     let waldoSpd = 0, gabAtk = 0, gabMp = 0, makRange = 0, jamMpRegen = 0, jamSpd = 0, jamMp = 0
     let trieAtk = 0, trieCrit = 0, trieSpd = 0, freyaAtk = 0, freyaSkill = 0
     let ludiaAtk = 0, zirAtk = 0
-    const hasOldComrades = this.hasBond('old_comrades')
-    const hasCatMaster = this.hasBond('cat_and_master')
-    const hasHeavenly = this.hasBond('heavenly_emissaries')
-    const vioSpd = this.squads.some(q => q.def.id === 'violetta_bar' && q !== squad && q.members.length > 0)
-      ? (this.hasBond('hound_and_beauty') ? 0.26 : 0.18) : 0
+    const hasOldComrades = r.activeBondIds.has('old_comrades')
+    const hasCatMaster = r.activeBondIds.has('cat_and_master')
+    const hasHeavenly = r.activeBondIds.has('heavenly_emissaries')
+    const vioSpd = (r.hasFieldVioletta && squad.def.id !== 'violetta_bar')
+      ? (r.activeBondIds.has('hound_and_beauty') ? 0.26 : 0.18) : 0
     const fortAtk = this.fortuneBuffTime > 0 ? this.fortuneAtkBonus : 0
     const fortSpd = this.fortuneBuffTime > 0 ? this.fortuneSpdBonus : 0
     const isMagUnit = squad.def.damageType === 'magic' || squad.def.damageType === 'hybrid'
-    for (const bs of this.squads) {
+    for (const bs of r.fieldAuraSquads) {
       if (bs === squad || !bs.members.length) continue
       const lead = bs.members[0]
       const rad = AURA_RADIUS[lead.def.id]
@@ -1028,7 +1115,7 @@ export class Match {
         if (zAtk > zirAtk) zirAtk = zAtk
       }
     }
-    return {
+    const res = {
       atkMult: 1 + gabAtk + trieAtk + freyaAtk + ludiaAtk + zirAtk + fortAtk,
       spdAdd: waldoSpd + jamSpd + trieSpd + vioSpd + fortSpd,
       mpMult: 1 + gabMp + jamMp,
@@ -1037,6 +1124,8 @@ export class Match {
       critAdd: trieCrit,
       skillMult: 1 + freyaSkill
     }
+    this._buffCache.set(squad, res)
+    return res
   }
   effectiveRange(u) {
     if (!u || u.def.globalRange) return u?.def.range || 0
@@ -1048,20 +1137,19 @@ export class Match {
 
   // ---- Unified Bond Synergies & Protection (Field + Bench!) ----
   isBondMemberMet(id, need) {
-    if (need === 3) return this.allSquads().some(s => s.def.id === id && s.members.length === 3)
-    return this.countById(id) >= need
+    const r = this._syncRoster()
+    if (need === 3) return r.fullSquadIds.has(id)
+    return (r.countById.get(id) || 0) >= need
   }
   activeBonds() {
-    return BONDS.filter(b => b.members.every(([id, need]) => this.isBondMemberMet(id, need)))
+    return this._syncRoster().activeBonds
   }
   hasBond(bondId) {
-    const b = BONDS.find(x => x.id === bondId)
-    return !!b && b.members.every(([id, need]) => this.isBondMemberMet(id, need))
+    return this._syncRoster().activeBondIds.has(bondId)
   }
   bondsForSquad(s) {
-    if (!s || !s.members.length) return []
-    const uid = s.def.id, n = s.members.length
-    return this.activeBonds().filter(b => b.members.some(([id, need]) => id === uid && n >= need))
+    if (!s || !s.members.length) return EMPTY_ARRAY
+    return this._syncRoster().bondsBySquad.get(s) || EMPTY_ARRAY
   }
   partnerSquadsFor(s) {
     if (!s || !s.members.length) return []
@@ -1102,6 +1190,7 @@ export class Match {
     if (this.gold < amount) return this.notify('골드가 부족합니다')
     this.gold -= amount
     this.levels[track]++
+    this.invalidateBuffs()
     this.notify((track === 'debuffer' ? '전술' : types[track]) + ' 강화 Lv.' + this.levels[track], '#69ffcc')
   }
   stats(u, skill = false) {
@@ -1220,7 +1309,7 @@ export class Match {
     if (!u) return
     this.gold += this.refund(u)
     if (!s.members.length) this._removeSquad(s)
-    else this.syncMembers(s, false)
+    else { this.syncMembers(s, false); this.markRosterDirty() }
     this.notify('판매 완료  +' + this.refund(u) + 'G', '#ffd168')
   }
 
@@ -1279,6 +1368,7 @@ export class Match {
     }
     hero.kills += extraKills
     hero.stars += 1 + (donor?.stars || 0) + extraStars
+    this.markRosterDirty()
     const hs = hero.squad
     const label = '★' + hero.stars + (hero.def.rank === 4 ? ' 무장 각성' : ' 전설 각성')
     this.effect('ult_dim', {x:0, y:0}, hero.def.meta.color, .28)
@@ -1337,6 +1427,7 @@ export class Match {
     this.gems -= REROLL_COST
     u.def = nextDef
     s.def = nextDef
+    this.markRosterDirty()
     u.mp = 0; u.selfBuff = 0; u.auraBoost = 0; u.cd = 0.2; u.target = null; u.state = 'idle'; u.age = 0; u.flash = 0.12
     this.effect('ult_dim', {x:0, y:0}, nextDef.meta.color, .24)
     if (!s.onBench) this.effect('lightning', {x:s.x, y:s.y}, nextDef.meta.color, .82)
@@ -1438,7 +1529,7 @@ export class Match {
 
   // ---- Unified Armed Fusions & Legendary Recipes (Field + Bench!) ----
   countById(id) {
-    return this.allSquads().reduce((n, s) => n + (s.def.id === id ? s.members.length : 0), 0)
+    return this._syncRoster().countById.get(id) || 0
   }
   armedPartsFor(id) {
     const f = ARMED_FUSIONS.find(x => x.id === id)
@@ -1885,6 +1976,7 @@ export class Match {
       u.flash = .06
       const isTrie = d.id === 'trie_cat'
       u.auraBoost = isTrie ? 4.0 : 3.5
+      this.invalidateBuffs()
       this.effect('cast_sigil', {x:sq.x, y:sq.y}, d.meta.color, .48, {
         style: d.meta.style,
         rank: d.rank,
@@ -1957,9 +2049,11 @@ export class Match {
       }
       if (d.id === 'freya_oracle') {
         u.auraBoost = 4.5
+        this.invalidateBuffs()
       }
       if (d.id === 'ludia_fortune') {
         u.auraBoost = 4.0
+        this.invalidateBuffs()
       }
       if (d.id === 'rene_blade') {
         u.selfBuff = 5.0
@@ -2075,12 +2169,15 @@ export class Match {
       }
       if (d.id === 'suit_gunfu') {
         u.auraBoost = 3.0
+        this.invalidateBuffs()
         this.effect('merc_aura', {x:sq.x, y:sq.y}, d.meta.color, .55, {size: 118, core: d.meta.core})
       } else if (d.id === 'makina_drone') {
         u.auraBoost = 5.0
+        this.invalidateBuffs()
         this.effect('merc_aura', {x:sq.x, y:sq.y}, d.meta.color, .55, {size: AURA_RADIUS.makina_drone * TILE_SIZE, core: d.meta.core})
       } else if (d.id === 'whitewing_angel') {
         u.auraBoost = 4.0
+        this.invalidateBuffs()
         const rad = AURA_RADIUS.whitewing_angel * TILE_SIZE
         for (const asq of this.squads) {
           if (asq === sq || worldDistance(sq, asq) > rad) continue
@@ -2306,7 +2403,11 @@ export class Match {
     u.cd -= dt
     u.flash = Math.max(0, (u.flash || 0) - dt)
     u.selfBuff = Math.max(0, (u.selfBuff || 0) - dt)
-    u.auraBoost = Math.max(0, (u.auraBoost || 0) - dt)
+    const prevAura = u.auraBoost || 0
+    if (prevAura > 0) {
+      u.auraBoost = Math.max(0, prevAura - dt)
+      if (u.auraBoost === 0) this.invalidateBuffs()
+    }
     if (u.stun > 0) {
       u.stun = Math.max(0, u.stun - dt)
       if (!u.stun) animate(u, u.squad.moving ? 'walk' : 'idle')
@@ -2459,7 +2560,9 @@ export class Match {
     }
     const combatFlow = this.wave > 0 && !(this.timeFreeze > 0)
     if (combatFlow) {
+      const hadFortune = this.fortuneBuffTime > 0
       this.fortuneBuffTime = Math.max(0, this.fortuneBuffTime - dt)
+      if (hadFortune && this.fortuneBuffTime === 0) this.invalidateBuffs()
       this.magicSurgeTime = Math.max(0, this.magicSurgeTime - dt)
       this.magicSurgeCooldown = Math.max(0, this.magicSurgeCooldown - dt)
       const fieldZirs = this.units.filter(u => u.def.id === 'zirnitra_mage')
@@ -2468,6 +2571,7 @@ export class Match {
         for (const z of fieldZirs) z.mp = this.zirnitraMp
       }
     }
+    this.invalidateBuffs()
     this._paradoxCd = Math.max(0, this._paradoxCd - dt)
     this._b2bCd = Math.max(0, this._b2bCd - dt)
     this._echoCd = Math.max(0, this._echoCd - dt)
@@ -2499,6 +2603,7 @@ export class Match {
       }
     }
     for (const s of this.squads) this.updateSquadAI(s, dt)
+    this.invalidateBuffs()
     for (const s of this.squads) for (const u of s.members) this.tower(u, dt)
     this.shots = this.shots.filter(s => this.projectile(s, dt))
     for (const e of this.enemies) if (e.hp > 0) this.monster(e, dt)
