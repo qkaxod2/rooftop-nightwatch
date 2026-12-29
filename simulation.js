@@ -1,6 +1,7 @@
 import { TILE_SIZE, PERSPECTIVE_Y, clampToDeck, memberOffset, roamSpawnPos, path, distance, worldDistance } from './arena.js'
+import { UNIT_REGISTRY, AURA_RADIUS, SKILL_META } from './unitRegistry.js'
 
-export const AURA_RADIUS = { suit_gunfu: 1.55, whitewing_angel: 1.95, makina_drone: 2.20, jamiel_s: 2.05, trie_cat: 2.05, freya_oracle: 2.15, ludia_fortune: 2.05, zirnitra_mage: 2.15 }
+export { AURA_RADIUS }
 export const ROAM_SPEED = { melee: 225, mid: 195, ranged: 165 }
 export const FINAL_WAVE = 60
 const EMPTY_ARRAY = Object.freeze([])
@@ -92,176 +93,54 @@ export const RECIPES = [
   ['zirnitra_mage',   'maya_noble',     'rene_blade',     'xiaoyang_dragon'] // 영웅2·희귀1 (대마도사·마야·르네·샤오양)
 ].map(([id, ...ingredients]) => ({id, ingredients}))
 
-// Skill text and the atlas keys for normal attacks and powered attacks.
-const abilities = {
-  blonde_kunai: ['회전 단검으로 주변 적을 기절시킨다.', 'spinning_kunai'],
-  dagger_rider: ['단검을 던져 적 무리를 기절시킨다.', 'spinning_kunai_alt'],
-  cloak_rifle: ['폭발탄으로 주변 적에게 피해를 준다.', 'sniper_bullet'],
-  monk_whip: ['채찍에 맞은 적의 이동 속도가 45% 감소한다.', 'golden_slash'],
-  pistol_girl: ['폭발탄에 이어 두 발을 더 쏜다.', 'sniper_bullet'],
-  blonde_sword: ['회전 베기로 범위 안의 적을 기절시킨다.', 'golden_slash'],
-  oni_brawler: ['강한 주먹으로 주변 적을 오래 기절시킨다.', 'crimson_slash'],
-  kunoichi: ['다섯 개의 표창을 연속으로 던진다.', 'spinning_kunai_alt'],
-  katana_master: ['치명타 확률 34%. 발도로 적을 기절시킨다.', 'cyan_slash'],
-  hairpin_needle: ['관통하는 비녀에 이어 네 발을 더 쏜다.', 'hairpin_needle'],
-  spear_veteran: ['긴 창으로 일직선의 적을 관통한다.', 'golden_slash'],
-  poncho_recon: ['폭발탄에 이어 세 발을 더 쏜다.', 'sniper_bullet'],
-  sniper_elite: ['직선상의 적을 모두 꿰뚫는 저격탄을 쏜다.', 'sniper_bullet', 'sniper_pierce_beam'],
-  dopo_club: ['철쇄봉으로 주변 적을 오래 기절시킨다.', 'golden_slash'],
-  redcoat_chain: ['사슬로 적을 약화시키고 기절시킨다.', 'chain_hook'],
-  mint_butterfly: ['독나비가 적을 느리게 하고 받는 피해를 높인다.', 'curse_butterfly', 'hex_curse_mark'],
-  batwing_demon: ['마력의 검으로 주변 적을 기절시킨다.', 'violet_hex_slash'],
-  rapier_flame: ['화염을 터뜨려 3초간 화상을 입힌다.', 'hellfire_fireball'],
-  cyansword_hero: ['청광 참격으로 적 무리를 기절시킨다.', 'cyan_slash'],
-  wolf_rubysword: ['루비 폭풍으로 넓은 범위를 벤다.', 'crimson_slash'],
-  gumiho_fire: ['평타 소형 폭발 · 스킬 여우불 3발로 화상 폭격.', 'fox_fireball', 'fox_fireball_large'],
-  pink_flower: ['저주로 이동 속도를 낮추고 받는 피해를 높인다.', 'curse_butterfly', 'hex_curse_mark'],
-  necro_scythe: ['평타 폭발 · 스킬 중심부 1.28배 거대 해골 폭격.', 'necro_skull_orb', 'necro_skull_large'],
-  blackwing_angel: ['평타 참격 · 체력 35% 미만 처형 2.2배 · 보스 스킬 +20%.', 'violet_hex_slash'],
-  suit_gunfu: ['주변 반경 아군 공속 +10/16/24%. 스킬 시 3초 +15%.', 'sniper_bullet'],
-  scar_fighter: ['전방 직선 2.4타일을 관통하는 빛펀치로 기절시킨다.', 'golden_slash'],
-  spiral_brawler: ['낙뢰를 내려 주변 적을 오래 강기절시킨다.', 'cyan_slash'],
-  blood_dress: ['평타 혈흔(최대 3) → 스킬 시 범위 무관 일제 기폭+디버프.', 'crimson_slash'],
-  furcoat_boss: ['스턴 완전 면역(피격 시 MP+25). 스킬 시 6초 자버프.', 'crimson_slash'],
-  whitewing_angel: ['주변 반경 아군 딜+24%·MP+35%. 스킬 시 MP+20 충전.', 'golden_slash'],
-  hakama_iaido: ['치명 38%. 스킬 3연 발도 확정 치명 · 보스 피해 2배.', 'cyan_slash'],
-  garm_claw: ['물리·마법 강화 동시 적용 & 맵 전체 평타. 스킬 시 6초 광폭 자버프.', 'crimson_slash'],
-  armed_soratetsu: ['치명 45%. 스킬 3연 발도 확정 치명 · 보스 2.4배 · 강기절.', 'cyan_slash'],
-  armed_rin: ['평타 마탄 폭발. 스킬 직선 전열 관통 + 적중마다 연쇄 폭발.', 'sniper_bullet', 'sniper_pierce_beam'],
-  armed_wilson: ['평타 비표 2회 도탄. 스킬 5연 도탄 비표 폭풍 + 일제 기절.', 'spinning_kunai_alt'],
-  niya_maid: ['평타 방깎 +12% · 스킬 가사정리 광역 방깎 +30% 및 기절.', 'crimson_slash'],
-  ryang_glaive: ['청룡 언월도 강기절 · 스킬 보스 피해 1.75배 및 광역 강기절.', 'cyan_slash'],
-  makina_drone: ['맵 전체 물리 폭발 & 주변 아군 사거리 +0.55(+0.45) 오라 · 3연 드론 폭격.', 'sniper_bullet'],
-  samuel_hybrid: ['물리·마법 강화 동시 적용. 스킬 3연속 단죄 복합 폭격.', 'sniper_bullet'],
-  shun_wraith: ['망령군주 소환 · 평타 광역 약화 · 스킬 광역 강기절 및 대형 디버프.', 'necro_skull_orb', 'necro_skull_large'],
-  elysia_draw: ['평타 2연발 멀티 퀵드로우 · 스킬 6연속 고치명 난사.', 'sniper_bullet'],
-  seoyeon_sniper: ['보스 우선 마법 저격(평타 1.25배) · 스킬 직선 관통 & 보스 1.95배.', 'sniper_bullet', 'sniper_pierce_beam'],
-  armed_seoyeon: ['보스 저격(1.35배) · 스킬 전열 관통 2.35배 + 방깎·둔화.', 'sniper_bullet', 'sniper_pierce_beam'],
-  jamiel_s: ['공격 없음 · 주변 아군 상시 MP 충전·쿨감 오라 · 스킬 마탄공급(+18 MP).', 'sniper_bullet'],
-  maya_noble: ['스턴 완전 면역 · 대검 광역 기절 누킹.', 'violet_hex_slash'],
-  kairos_chrono: ['물/마 통합 · 광역 둔화 · 본인 스킬 20회마다 타이머 1초 정지.', 'golden_slash'],
-  trie_cat: ['공격 없음 · 주변 아군 공격력·치명·공속 버프 토템 · 스킬 야옹.', 'sniper_bullet'],
-  freya_oracle: ['황금창 광역 마법 타격 & 주변 아군 딜·스킬 증폭 오라.', 'golden_slash'],
-  rayon_wolf: ['근접 물리 순수딜러 · 스킬로 적을 강하게 밀쳐낸다.', 'crimson_slash'],
-  ludia_fortune: ['주변 아군 공+12% 오라 · 5스테이지마다 [점괘] 1회 충전 (루디아 직접 타로 뽑기 · 99% 대길 / 1% 당황 & 3초 닭 대참사!).', 'necro_skull_orb'],
-  rene_blade: ['맵 전체 물리 사격 · 스킬 발동 시 5초간 공속 +65% 고속 자버프.', 'sniper_bullet'],
-  lilith_queen: ['진홍 마법 광역 타격 · 스킬 발동 시 넓은 범위를 강하게 기절시킨다.', 'violet_hex_slash'],
-  lilim_clone: ['근접 물리 딜러 · 스킬 15회 발동마다 본인을 1기 자가복제 소환!', 'crimson_slash'],
-  violetta_bar: ['최대 1기 보유 · 합성/조합/스킬 없음 · 배치 시 범위 무관 전맵 아군 공속 +18% 오라!', 'sniper_bullet'],
-  samael_reaper: ['사신의 약화 · 체력 45% 미만 딸피 적에게 대폭 받피증(+115%↑) 및 처형 증폭.', 'necro_skull_orb', 'necro_skull_large'],
-  xiaoyang_dragon: ['물리·마법 복합 근접 딜러 · 평타/스킬 방깎 · 초절맹룡살격난타!', 'crimson_slash'],
-  zirnitra_mage: ['고유 게이지 16초 고정 충전(외부 MP 무효) · 발동 시 4초간 전맵 마딜 ×1.50 · 물/마 ×1.25!', 'fox_fireball', 'fox_fireball_large']
-}
-const volleys = {pistol_girl:3, poncho_recon:4, kunoichi:5, hairpin_needle:5, gumiho_fire:3, suit_gunfu:2, armed_wilson:5, makina_drone:3, samuel_hybrid:3, elysia_draw:6}
-
-// Distinct per-character VFX identity (color, core highlight, signature shape, title)
-const SKILL_META = {
-  blonde_kunai:    { style: 'x_slash',       color: '#f4ecd8', core: '#ffffff', title: '윌슨난무' },
-  dagger_rider:    { style: 'x_slash',       color: '#ff4d6d', core: '#ffd0da', title: '사냥꾼 사냥' },
-  cloak_rifle:     { style: 'muzzle_blast',  color: '#ff9b39', core: '#fff1b8', title: '마탄폭발' },
-  monk_whip:       { style: 'whip_arc',      color: '#ffd452', core: '#fff7cc', title: '낙인새기기' },
-  pistol_girl:     { style: 'muzzle_blast',  color: '#7cf2ff', core: '#ffffff', title: '착탄, 더블탭.' },
-  blonde_sword:    { style: 'iaido_line',    color: '#a8e6ff', core: '#ffffff', title: '회전일섬' },
-  oni_brawler:     { style: 'ground_slam',   color: '#ff9b39', core: '#fff0a8', title: '도깨비 주먹!!!' },
-  kunoichi:        { style: 'x_slash',       color: '#c98aff', core: '#f6e8ff', title: '오연비표' },
-  katana_master:   { style: 'iaido_line',    color: '#7cf2ff', core: '#ffffff', title: '아마츠치류-아침구름' },
-  hairpin_needle:  { style: 'rail_beam',     color: '#ffe07d', core: '#ffffff', title: '비침폭우' },
-  spear_veteran:   { style: 'iaido_line',    color: '#ffd452', core: '#fffbe0', title: '수리발톱' },
-  poncho_recon:    { style: 'muzzle_blast',  color: '#9ef0c8', core: '#ffffff', title: 'ALL CLEAR' },
-  sniper_elite:    { style: 'rail_beam',     color: '#7cf2ff', core: '#ffffff', title: '꿰뚫어줘, 자미엘.' },
-  dopo_club:       { style: 'ground_slam',   color: '#ffb833', core: '#fff5c2', title: '분쇄' },
-  redcoat_chain:   { style: 'chain_bind',    color: '#f5476c', core: '#ffd6e0', title: '혈쇄봉인' },
-  mint_butterfly:  { style: 'toxic_swarm',   color: '#5cf2b8', core: '#e6fff5', title: '화려하게 빛나는 나비처럼' },
-  batwing_demon:   { style: 'dark_cleave',   color: '#b474ff', core: '#f1e3ff', title: '파프닐 스탬프' },
-  rapier_flame:    { style: 'flame_vortex',  color: '#ff6438', core: '#fff0b3', title: '블루밍 플레어' },
-  cyansword_hero:  { style: 'ult_cyansword', color: '#42ecff', core: '#e8fcff', title: '섬멸해라, 발뭉' },
-  wolf_rubysword:  { style: 'ult_ruby',      color: '#ff2f5e', core: '#ffd6e2', title: '적마광참' },
-  gumiho_fire:     { style: 'ult_foxfire',   color: '#ff7b29', core: '#fff1ad', title: '구미 요화진' },
-  pink_flower:     { style: 'ult_lotus',     color: '#ff66b8', core: '#ffe0f1', title: '몽마의 화원' },
-  necro_scythe:    { style: 'ult_necro',     color: '#b870ff', core: '#f0dbff', title: '사령추락' },
-  blackwing_angel: { style: 'ult_reaper',    color: '#f5476c', core: '#ffe6ed', title: '고하나니 죽음이 도래하노라' },
-  suit_gunfu:      { style: 'merc_aura',     color: '#7cf2ff', core: '#e6ffff', title: '용병지휘' },
-  scar_fighter:    { style: 'shining_punch', color: '#ffe066', core: '#ffffff', title: '샤이닝 펀치' },
-  spiral_brawler:  { style: 'thunder_strike',color: '#8ad8ff', core: '#ffffff', title: '콜 아스트라페' },
-  blood_dress:     { style: 'blood_detonate',color: '#ff244c', core: '#ffd0da', title: '사랑해사랑해사랑해사랑해' },
-  furcoat_boss:    { style: 'vampire_awaken',color: '#ff3b77', core: '#ffe0eb', title: '진조재림' },
-  whitewing_angel: { style: 'ult_gabriel',   color: '#ffe994', core: '#ffffff', title: '하늘의 자비' },
-  hakama_iaido:    { style: 'ult_shino',     color: '#d8f4ff', core: '#ffffff', title: '생자필멸/청천' },
-  garm_claw:       { style: 'ult_garm',      color: '#ff1e42', core: '#ffd0da', title: '혈광 폭주' },
-  armed_soratetsu: { style: 'ult_armed_sora',   color: '#42f5ff', core: '#fff0fb', title: '淸天' },
-  armed_rin:       { style: 'ult_armed_rin',    color: '#ff9b39', core: '#7cf2ff', title: '종언마탄 · 자미엘', echoId: 'cloak_rifle' },
-  armed_wilson:    { style: 'ult_armed_wilson', color: '#d97aff', core: '#fff4d8', title: '천영비도 · 키라', echoId: 'kunoichi' },
-  niya_maid:       { style: 'x_slash',           color: '#ff6b9d', core: '#fff0f6', title: '가사정리' },
-  ryang_glaive:    { style: 'dragon_slam',       color: '#4de8ff', core: '#ffffff', title: '천룡추락' },
-  makina_drone:    { style: 'ult_makina',        color: '#3be8ff', core: '#e8ffff', title: '전술드론 전개' },
-  samuel_hybrid:   { style: 'dual_judge',        color: '#ff5277', core: '#8cf2ff', title: '죄를 세어라' },
-  shun_wraith:     { style: 'ult_shun',          color: '#a35cff', core: '#5effc2', title: '망령질주' },
-  elysia_draw:     { style: 'quickdraw_fan',     color: '#ffe26a', core: '#ffffff', title: 'DRAW.' },
-  seoyeon_sniper:  { style: 'ult_seoyeon',       color: '#8e7aff', core: '#e8e4ff', title: '영혼포착' },
-  armed_seoyeon:   { style: 'ult_armed_seoyeon', color: '#b870ff', core: '#7cf2ff', title: '마탄격발-자미엘', echoId: 'jamiel_s' },
-  jamiel_s:        { style: 'jamiel_pulse',      color: '#b870ff', core: '#7cf2ff', title: '마탄공급' },
-  maya_noble:      { style: 'maya_slam',         color: '#b870ff', core: '#ffe680', title: '이거나 먹으시와요' },
-  kairos_chrono:   { style: 'ult_kairos',        color: '#ffae38', core: '#7cf2ff', title: '시간조작' },
-  trie_cat:        { style: 'trie_meow',         color: '#7effb2', core: '#fff4b8', title: '야옹' },
-  freya_oracle:    { style: 'ult_freya',         color: '#ffd84d', core: '#8aff70', title: '여명의 성창' },
-  rayon_wolf:      { style: 'wolf_knockback',    color: '#ff8b3d', core: '#fff2cc', title: '저리 꺼져!' },
-  ludia_fortune:   { style: 'ult_ludia',         color: '#64f0d8', core: '#ffe885', title: '아스트랄 포츈' },
-  rene_blade:      { style: 'rene_rush',         color: '#4de8ff', core: '#ffffff', title: '전속전진' },
-  lilith_queen:    { style: 'ult_lilith',        color: '#e0367c', core: '#ffd6eb', title: '건방지긴' },
-  lilim_clone:     { style: 'lilim_pop',         color: '#ff7ad9', core: '#fff0fa', title: '나도 끼어야지!' },
-  violetta_bar:    { style: 'violetta_aura',     color: '#ff8ad4', core: '#ffe6f7', title: '스페셜 라운지' },
-  samael_reaper:   { style: 'ult_samael',        color: '#52c4ff', core: '#e0f7ff', title: '위스퍼링 페일 라이더' },
-  xiaoyang_dragon: { style: 'dragon_flurry',     color: '#ff3b3b', core: '#ffe066', title: '超絶猛龍殺撃乱打', kanjiFont: true },
-  zirnitra_mage:   { style: 'ult_zirnitra',      color: '#38e8ff', core: '#ffffff', title: '가르치는건 익숙해' }
-}
 const pick = list => list[Math.floor(Math.random() * list.length)]
 const sumKills = list => list.reduce((n, u) => n + u.kills, 0)
 
 export function prepare(data) {
   return data.map((d, i) => {
+    const spec = UNIT_REGISTRY[d.id]
+    const flags = spec.flags || {}
+    const combat = spec.combat || {}
+    const badges = spec.badges || {}
     const rank = ['common','rare','epic','legendary','armed'].indexOf(d.tier)
     const delay = [1.34,1.28,1.58,1.42,1.26,1.5][i % 6]
     const power = {melee:31, mid:29, ranged:27}[d.rangeType] * [1,2.35,5.4,13.5,22.5][rank]
-    const range = {sniper_elite:4.20, spear_veteran:2.55, gumiho_fire:3.55,
-      whitewing_angel:3.30, cyansword_hero:1.90, wolf_rubysword:2.55, hakama_iaido:2.55,
-      blood_dress:2.60, spiral_brawler:2.25, furcoat_boss:1.75, scar_fighter:1.75,
-      garm_claw:12.0, armed_soratetsu:2.75, armed_rin:4.60, armed_wilson:2.75,
-      niya_maid:1.75, ryang_glaive:2.45, makina_drone:12.0, samuel_hybrid:2.35,
-      shun_wraith:2.70, elysia_draw:3.40, seoyeon_sniper:4.20, armed_seoyeon:4.80,
-      jamiel_s:2.05, maya_noble:1.85, kairos_chrono:2.15, trie_cat:2.05, freya_oracle:2.85,
-      rayon_wolf:1.70, ludia_fortune:3.25, rene_blade:12.0, lilith_queen:2.65,
-      lilim_clone:1.95, violetta_bar:12.0, samael_reaper:3.35, xiaoyang_dragon:1.90, zirnitra_mage:3.10}[d.id]
-      || {melee:1.65, mid:2.35, ranged:3.25}[d.rangeType]
-    const [description, attack, skill = attack] = abilities[d.id]
-    const base = (d.id === 'jamiel_s' || d.id === 'trie_cat' || d.id === 'violetta_bar')
-      ? 0
-      : (d.id === 'garm_claw' || d.id === 'makina_drone')
-      ? Math.round(27 * 13.5 * delay)
-      : d.id === 'rene_blade'
-      ? Math.round(28 * 5.4 * delay)
-      : d.id === 'ludia_fortune'
-      ? Math.round(power * delay * 0.72)
-      : d.id === 'zirnitra_mage'
-      ? Math.round(power * delay * 0.70)
+    const range = spec.range ?? {melee:1.65, mid:2.35, ranged:3.25}[d.rangeType]
+    const description = spec.description
+    const attack = spec.attack
+    const skill = spec.skill || attack
+    const baseSpec = spec.baseSpec
+    const base = baseSpec?.kind === 'zero' ? 0
+      : baseSpec?.kind === 'fixed' ? Math.round(baseSpec.power * delay)
+      : baseSpec?.kind === 'mult' ? Math.round(power * delay * baseSpec.mult)
       : Math.round(power * delay * (d.damageType === 'debuffer' ? .78 : 1))
     const meta = SKILL_META[d.id] || { style: 'iaido_line', color: '#7cf2ff', core: '#ffffff', title: '스킬' }
-    const heavyStun = d.id === 'oni_brawler' || d.id === 'dopo_club' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu' || d.id === 'ryang_glaive' || d.id === 'shun_wraith' || d.id === 'lilith_queen'
-    const isStunner = (d.rangeType === 'melee' && !['furcoat_boss', 'rayon_wolf', 'lilim_clone', 'xiaoyang_dragon'].includes(d.id)) || d.id === 'redcoat_chain' || d.id === 'spiral_brawler' || d.id === 'armed_soratetsu' || d.id === 'armed_wilson' || d.id === 'ryang_glaive' || d.id === 'shun_wraith' || d.id === 'lilith_queen'
-    const isBuffer = ['suit_gunfu', 'whitewing_angel', 'makina_drone', 'jamiel_s', 'trie_cat', 'freya_oracle', 'ludia_fortune', 'violetta_bar', 'zirnitra_mage'].includes(d.id)
-    const isDebuffer = (d.damageType === 'debuffer' && !isBuffer) || ['monk_whip', 'blood_dress', 'niya_maid', 'shun_wraith', 'armed_seoyeon', 'kairos_chrono', 'samael_reaper', 'xiaoyang_dragon'].includes(d.id)
-    const stunImmune = d.id === 'furcoat_boss' || d.id === 'maya_noble'
-    const globalRange = d.id === 'garm_claw' || d.id === 'makina_drone' || d.id === 'rene_blade' || d.id === 'violetta_bar'
-    const noAttack = d.id === 'jamiel_s' || d.id === 'trie_cat' || d.id === 'violetta_bar'
-    const noSkill = d.id === 'violetta_bar'
-    const uniqueCap = d.id === 'violetta_bar'
-    const noMerge = d.id === 'violetta_bar'
-    const isolatedMp = d.id === 'zirnitra_mage'
+    const heavyStun = !!flags.heavyStun
+    const isStunner = !!flags.isStunner
+    const isBuffer = !!flags.isBuffer
+    const isDebuffer = !!flags.isDebuffer
+    const stunImmune = !!flags.stunImmune
+    const globalRange = !!flags.globalRange
+    const noAttack = !!flags.noAttack
+    const noSkill = !!flags.noSkill
+    const uniqueCap = !!flags.uniqueCap
+    const noMerge = !!flags.noMerge
+    const isolatedMp = !!flags.isolatedMp
     const isHybrid = d.damageType === 'hybrid'
     const isArmed = rank === 4
     const baseMp = d.rangeType === 'melee' ? 21 : d.rangeType === 'mid' ? 19 : 18
-    const mpBonus = d.id === 'necro_scythe' ? 2 : 0
-    const mpGain = (d.id === 'violetta_bar' || d.id === 'zirnitra_mage') ? 0 : d.id === 'ludia_fortune' ? 18 : baseMp + (i * 3 % 7) + mpBonus
-    return {...d, rank, range, delay, base, mpGain, description, attack, skill, meta, heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange, noAttack, noSkill, uniqueCap, noMerge, isolatedMp, isHybrid, isArmed}
+    const mpBonus = spec.mpBonus || 0
+    const mpGain = spec.mpGainOverride !== undefined ? spec.mpGainOverride : baseMp + (i * 3 % 7) + mpBonus
+    return {
+      ...d, rank, range, delay, base, mpGain, description, attack, skill, meta,
+      heavyStun, isStunner, isDebuffer, isBuffer, stunImmune, globalRange,
+      noAttack, noSkill, uniqueCap, noMerge, isolatedMp, isHybrid, isArmed,
+      volley: spec.volley || 1,
+      heavy: !!flags.heavy,
+      pierce: !!flags.pierce,
+      combat,
+      badges
+    }
   })
 }
 
@@ -1198,8 +1077,8 @@ export class Match {
     const s = u.squad
     const squadLen = s?.members.length || 1
     const buffs = this.buffsAt(s)
-    const selfAtk = u.selfBuff > 0 ? (id === 'garm_claw' ? 1.40 : id === 'rene_blade' ? 1.25 : 1.55) : 1
-    const selfSpd = u.selfBuff > 0 ? (id === 'garm_claw' ? 0.50 : id === 'rene_blade' ? 0.65 : 0.45) : 0
+    const selfAtk = u.selfBuff > 0 ? (u.def.combat?.selfBuffAtk ?? 1.55) : 1
+    const selfSpd = u.selfBuff > 0 ? (u.def.combat?.selfBuffSpd ?? 0.45) : 0
     let bondAtk = 1, bondSpd = 0, bondSkill = 1
     if (id === 'redcoat_chain' && this.hasBond('vampire_friends')) {
       const mField = this.units.some(x => x.def.id === 'furcoat_boss' && x.selfBuff > 0)
@@ -1682,14 +1561,11 @@ export class Match {
       ? Math.min(0.24, 0.012 * this.levels.physical) : 0
     const magSkillCritBonus = (skill && d.damageType === 'magic')
       ? Math.min(0.16, 0.008 * this.levels.magic) : 0
+    const cb = d.combat || {}
     const base = baseCrit !== null ? baseCrit
-      : id === 'armed_soratetsu' ? (skill ? 1.0 : .45)
-      : id === 'hakama_iaido' ? (skill ? 1.0 : .38)
-      : id === 'armed_seoyeon' ? (skill ? .38 : .28)
-      : id === 'garm_claw' ? (u.selfBuff > 0 ? .37 : .15)
-      : id === 'katana_master' ? .34
-      : id === 'elysia_draw' || id === 'seoyeon_sniper' ? (skill ? .30 : .22)
-      : id === 'armed_rin' ? .28 : id === 'armed_wilson' ? .26 : id === 'ryang_glaive' ? .24 : id === 'sniper_elite' ? .20
+      : skill && cb.skillBaseCrit !== undefined ? cb.skillBaseCrit
+      : u.selfBuff > 0 && cb.selfBuffCrit !== undefined ? cb.selfBuffCrit
+      : cb.baseCrit !== undefined ? cb.baseCrit
       : (u.selfBuff > 0 ? .32 : .12)
     const lineageCrit = id === 'cyansword_hero' && this.hasBond('blade_lineage') ? 0.15 : 0
     const maidCrit = id === 'maya_noble' && this.hasBond('master_maid') && e?.vuln > 0 ? 0.15 : 0
@@ -1751,24 +1627,16 @@ export class Match {
     }
   }
   impact(u, target, skill, scale = 1) {
-    const d = u.def, id = d.id
+    const d = u.def, id = d.id, cb = d.combat || {}
     const melee = d.rangeType === 'melee'
-    const heavy = id === 'oni_brawler' || id === 'dopo_club' || id === 'spiral_brawler' || id === 'armed_soratetsu' || id === 'ryang_glaive' || id === 'shun_wraith'
-    const pierce = ['sniper_elite', 'spear_veteran', 'hairpin_needle', 'scar_fighter', 'armed_rin', 'seoyeon_sniper', 'armed_seoyeon'].includes(id)
-    const extraSplash = skill && id === 'necro_scythe' ? 0.35
-      : skill && id === 'makina_drone' ? 0.45
-      : skill && id === 'shun_wraith' ? 0.40
-      : skill && (id === 'maya_noble' || id === 'freya_oracle' || id === 'lilith_queen') ? 0.30
-      : skill && id === 'kairos_chrono' ? 0.25 : 0
+    const heavy = d.heavy
+    const pierce = d.pierce
+    const extraSplash = skill ? (cb.extraSplash || 0) : 0
     const starAoEMult = skill ? 1 + .15 * u.stars : 1
-    const magBasicSplash = id === 'necro_scythe' ? .78 : id === 'blackwing_angel' ? .80
-      : ['shun_wraith', 'makina_drone', 'armed_seoyeon', 'lilith_queen'].includes(id) ? .75
-      : ['gumiho_fire', 'rapier_flame', 'spiral_brawler', 'freya_oracle', 'zirnitra_mage', 'ludia_fortune'].includes(id) ? .65
-      : ['seoyeon_sniper', 'samuel_hybrid', 'kairos_chrono', 'samael_reaper'].includes(id) ? .55 : 0
+    const magBasicSplash = cb.magBasicSplash || 0
     let radius = (skill ? (1.12 + Math.min(3.5, d.rank) * .31 + extraSplash) * starAoEMult
       : melee ? .92 : magBasicSplash ? magBasicSplash : id === 'armed_rin' ? .85 : id === 'garm_claw' && u.selfBuff > 0 ? .85 : pierce ? .45 : 0) * TILE_SIZE
-    if (skill && id === 'hakama_iaido') radius *= 0.52
-    if (skill && id === 'armed_soratetsu') radius *= 0.78
+    if (skill && cb.skillRadiusMult) radius *= cb.skillRadiusMult
     const power = this.stats(u, skill).atk * scale * (skill ? 2.35 + .35 * Math.min(4, d.rank) : 1)
     const angle = Math.atan2(target.y - u.y, target.x - u.x)
     const fxKey = skill ? d.skill : d.attack
@@ -1797,8 +1665,7 @@ export class Match {
     const effR = this.effectiveRange(u)
     const pierceRange = id === 'scar_fighter' ? 2.55 : id === 'armed_seoyeon' ? effR + 1.5
       : id === 'armed_rin' || id === 'seoyeon_sniper' ? effR + 1.2 : effR + 0.8
-    const pierceWidth = id === 'armed_seoyeon' ? 52 : id === 'armed_rin' ? 48
-      : id === 'seoyeon_sniper' ? 44 : id === 'scar_fighter' ? 42 : 38
+    const pierceWidth = cb.pierceWidth || 38
     const vampBond = id === 'furcoat_boss' && this.hasBond('vampire_friends')
     const eleOnBench = vampBond && !this.squads.some(q => q.def.id === 'redcoat_chain') && this.bench.some(q => q?.def.id === 'redcoat_chain')
     const pactBond = id === 'wolf_rubysword' && this.hasBond('blood_thorn_pact')
@@ -1926,11 +1793,7 @@ export class Match {
       }
       if ((heavy && (skill || (id !== 'spiral_brawler' && id !== 'armed_soratetsu' && id !== 'shun_wraith' && id !== 'lilith_queen' && Math.random() < .19)))
         || (skill && ((melee && !['furcoat_boss', 'rayon_wolf', 'lilim_clone', 'xiaoyang_dragon'].includes(id)) || id === 'redcoat_chain' || id === 'armed_wilson' || id === 'lilith_queen'))) {
-        const dur = id === 'ryang_glaive' || id === 'shun_wraith' ? 1.35
-          : id === 'lilith_queen' ? 1.45
-          : id === 'spiral_brawler' ? 1.20 : id === 'armed_soratetsu' ? 1.05 : heavy ? 1.45
-          : id === 'maya_noble' ? .95
-          : id === 'armed_wilson' ? .85 : id === 'scar_fighter' ? .70 : .66
+        const dur = cb.stunDur ?? (heavy ? 1.45 : .66)
         e.stun = Math.max(e.stun, dur * (e.boss ? .42 : 1))
         animate(e, 'stun')
       }
@@ -1944,15 +1807,8 @@ export class Match {
       const execute = isExecute ? 2.2 : (skill && id === 'blackwing_angel' && e.boss ? 1.2 : 1)
       if (isExecute && e.hp > 0) this.effect('execute_mark', e, '#f5476c', .58)
       const necroCenter = (skill && id === 'necro_scythe' && e === target) ? 1.28 : 1.0
-      const bossMult = e.boss ? (
-        id === 'armed_soratetsu' && skill ? 2.4
-        : id === 'armed_seoyeon' ? (skill ? 2.35 : 1.35)
-        : id === 'hakama_iaido' && skill ? 2.0
-        : id === 'seoyeon_sniper' ? (skill ? 1.95 : 1.25)
-        : id === 'ryang_glaive' && skill ? 1.75
-        : 1.0
-      ) : 1.0
-      const mayaNuke = (skill && id === 'maya_noble') ? 1.20 : (skill && id === 'rayon_wolf') ? 1.28 : (skill && id === 'lilith_queen') ? 1.22 : 1.0
+      const bossMult = e.boss ? (skill ? (cb.bossMultSkill ?? 1.0) : (cb.bossMultBasic ?? 1.0)) : 1.0
+      const mayaNuke = skill ? (cb.skillNukeMult ?? 1.0) : 1.0
       const vampMult = vampBond ? ((e.vuln > 0 || e.stun > 0) ? 1.35 : (eleOnBench ? 1.20 : 1.0)) : 1.0
       const maidMult = maidBond ? (e.vuln > 0 ? 1.30 : (niyaOnBench ? 1.18 : 1.0)) : 1.0
       const chronoMult = (chronoBond && e.slow > 0) ? 1.28 : 1.0
@@ -2249,7 +2105,7 @@ export class Match {
       u.mp = Math.min(100, u.mp + (d.mpGain + 5 * u.stars + bonusMp + arcaneMp) * buffs.mpMult * freyaMpMult * lilithMpMult)
     }
     if (key.endsWith('_slash')) return this.impact(u, e, skill)
-    const count = skill ? (volleys[d.id] || 1) : (d.id === 'elysia_draw' ? 2 : 1)
+    const count = skill ? (d.volley || 1) : (d.id === 'elysia_draw' ? 2 : 1)
     const effR = this.effectiveRange(u)
     const targets = this.enemies.filter(a => a.hp > 0 && (d.globalRange || worldDistance(sq, a) <= effR * TILE_SIZE))
     const bounces = d.id === 'armed_wilson' ? 2 : 0

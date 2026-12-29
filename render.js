@@ -1,6 +1,9 @@
 import { STAGE_W, STAGE_H, bakeWorld, ambient, depthScale, path, clampToDeck, PERIMETER, TILE_SIZE, PERSPECTIVE_Y } from './arena.js'
 import { stamp } from './icons.js'
-import { borders, RECIPES, ARMED_FUSIONS, AURA_RADIUS } from './simulation.js'
+import { borders, RECIPES, ARMED_FUSIONS } from './simulation.js'
+import { AURA_RADIUS, UNIT_SCALE, PORTRAIT_CROPS } from './unitRegistry.js'
+
+export { UNIT_SCALE }
 
 const ink = '#08070e'
 const ivory = '#f4ecd8'
@@ -10,13 +13,16 @@ const round = Math.round
 const tau = Math.PI * 2
 const outline = [[-2,0],[2,0],[0,-2],[0,2]]
 
-const whiteScratch = document.createElement('canvas')
-whiteScratch.width = 128
-whiteScratch.height = 128
-const whiteCtx = whiteScratch.getContext('2d')
-whiteCtx.imageSmoothingEnabled = false
+let whiteScratch = null
+let whiteCtx = null
 function whiteFrame(img, sx, sy, sw, sh) {
-  if (whiteScratch.width < sw || whiteScratch.height < sh) {
+  if (!whiteScratch) {
+    whiteScratch = document.createElement('canvas')
+    whiteScratch.width = Math.max(128, sw)
+    whiteScratch.height = Math.max(128, sh)
+    whiteCtx = whiteScratch.getContext('2d')
+    whiteCtx.imageSmoothingEnabled = false
+  } else if (whiteScratch.width < sw || whiteScratch.height < sh) {
     whiteScratch.width = Math.max(whiteScratch.width, sw)
     whiteScratch.height = Math.max(whiteScratch.height, sh)
     whiteCtx.imageSmoothingEnabled = false
@@ -42,86 +48,6 @@ export async function loadAtlas(d) {
   d.image = await loadImage(d.atlasUrl)
 }
 
-const portraitCrops = {
-  necro_scythe: [542, 290, 64],
-  blackwing_angel: [150, 406, 84],
-  whitewing_angel: [40, 44, 48],
-  armed_soratetsu: [36, 22, 54]
-}
-// Per-unit canonical height multipliers (normalized against each sprite's true head-to-foot pixel height)
-// T1 Tall Male (~74.5px): 리베르, 윌슨, 무장 윌슨, 량, 울란누르
-// T2 Male Avg (~71.0px): 가름, 강림도령, 라비, 렌야, 사무엘, 소라테츠, 무장 소라테츠, 슌, 왈도, 제우스
-// T3 Tall Female (~66.5px): 김빛, 니야, 린, 무장 린, 바르테스, 시노, 에리얼, 에피스티나, 키라, 히바나
-// T4 Female Avg (~60.5px): C, 가브리엘, 마키나, 미르칼라, 엘리리프, 엘리시아, 오티나, 유서연, 무장 유서연, 조피아, 코코, 클레이, 플레어, 하늬, 하디, 헤카테
-// T5 Boy (~54.5px): 자미엘
-// T6 Smallest (~51.0px): 아마츠키, 자미엘S
-export const UNIT_SCALE = {
-  // T1: 장신 남성 (남성 평균보다 아주 조금 더 큼)
-  cyansword_hero: 1.11,
-  blonde_kunai: 1.05,
-  armed_wilson: 1.05,
-  ryang_glaive: 1.26,
-  spear_veteran: 0.97,
-  // T2: 남성 평균 (175~180cm 평준화)
-  garm_claw: 1.06,
-  dopo_club: 1.06,
-  dagger_rider: 0.99,
-  monk_whip: 1.00,
-  samuel_hybrid: 1.00,
-  katana_master: 1.01,
-  armed_soratetsu: 1.08,
-  shun_wraith: 0.99,
-  suit_gunfu: 1.06,
-  spiral_brawler: 1.04,
-  // T3: 장신 여성 (남성 평균보다 조금 작음)
-  scar_fighter: 0.98,
-  niya_maid: 0.92,
-  sniper_elite: 0.92,
-  armed_rin: 0.92,
-  pink_flower: 0.90,
-  hakama_iaido: 0.98,
-  blackwing_angel: 1.04,
-  necro_scythe: 0.98,
-  kunoichi: 0.92,
-  hairpin_needle: 0.92,
-  // T4: 여성 평균 (남성보다 확실히 작게 통일)
-  batwing_demon: 0.88,
-  whitewing_angel: 1.16,
-  makina_drone: 0.93,
-  furcoat_boss: 0.90,
-  redcoat_chain: 0.84,
-  elysia_draw: 0.89,
-  pistol_girl: 0.86,
-  seoyeon_sniper: 0.84,
-  armed_seoyeon: 0.79,
-  blood_dress: 0.89,
-  mint_butterfly: 0.84,
-  blonde_sword: 0.84,
-  rapier_flame: 0.84,
-  oni_brawler: 0.85,
-  wolf_rubysword: 0.90,
-  poncho_recon: 0.84,
-  // T5: 소년 (작게)
-  cloak_rifle: 0.81,
-  // T6: 소녀 / 최소 (여성 평균보다 확실히 작게)
-  gumiho_fire: 0.84,
-  jamiel_s: 0.74,
-  // Batch 7
-  maya_noble: 1.10,    // T4 여성 평균 (60.5px)
-  kairos_chrono: 1.04, // T2 남성 평균 (71.0px)
-  trie_cat: 0.81,      // T5 작은 남자아이 (54.5px)
-  freya_oracle: 1.19,  // T3 장신 여성 (66.5px)
-  // Batch 8
-  rayon_wolf: 0.88,
-  ludia_fortune: 0.78,
-  rene_blade: 0.80,
-  lilith_queen: 0.84,
-  lilim_clone: 0.74,
-  violetta_bar: 0.82,
-  samael_reaper: 0.92,
-  xiaoyang_dragon: 0.80,
-  zirnitra_mage: 0.85
-}
 export function portrait(canvas, d) {
   const ctx = canvas.getContext('2d')
   ctx.imageSmoothingEnabled = false
@@ -130,7 +56,7 @@ export function portrait(canvas, d) {
   if (!d) return
   ctx.fillStyle = '#1e253a'
   ctx.fillRect(0, 0, canvas.width, Math.floor(canvas.height * 0.48))
-  const [sx, sy, size] = portraitCrops[d.id] || [38, 29, 52]
+  const [sx, sy, size] = PORTRAIT_CROPS[d.id] || [38, 29, 52]
   ctx.drawImage(d.image, sx, sy, size, size, 0, 0, canvas.width, canvas.height)
 }
 
