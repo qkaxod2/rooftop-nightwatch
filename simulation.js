@@ -1672,6 +1672,43 @@ export class Match {
     if (this.enemies.length > 60) this.result = '몬스터 한도 초과'
     return e
   }
+  magicSurgeMult(def) {
+    if (!(this.magicSurgeTime > 0) || !def) return 1.0
+    return def.damageType === 'hybrid' ? 1.25 : def.damageType === 'magic' ? 1.50 : 1.0
+  }
+  calcCritChance(u, e, { skill = false, baseCrit = null } = {}) {
+    const d = u.def, id = d.id
+    const physCritBonus = (d.damageType === 'physical' || d.damageType === 'hybrid')
+      ? Math.min(0.24, 0.012 * this.levels.physical) : 0
+    const magSkillCritBonus = (skill && d.damageType === 'magic')
+      ? Math.min(0.16, 0.008 * this.levels.magic) : 0
+    const base = baseCrit !== null ? baseCrit
+      : id === 'armed_soratetsu' ? (skill ? 1.0 : .45)
+      : id === 'hakama_iaido' ? (skill ? 1.0 : .38)
+      : id === 'armed_seoyeon' ? (skill ? .38 : .28)
+      : id === 'garm_claw' ? (u.selfBuff > 0 ? .37 : .15)
+      : id === 'katana_master' ? .34
+      : id === 'elysia_draw' || id === 'seoyeon_sniper' ? (skill ? .30 : .22)
+      : id === 'armed_rin' ? .28 : id === 'armed_wilson' ? .26 : id === 'ryang_glaive' ? .24 : id === 'sniper_elite' ? .20
+      : (u.selfBuff > 0 ? .32 : .12)
+    const lineageCrit = id === 'cyansword_hero' && this.hasBond('blade_lineage') ? 0.15 : 0
+    const maidCrit = id === 'maya_noble' && this.hasBond('master_maid') && e?.vuln > 0 ? 0.15 : 0
+    const knightCrit = (this.hasBond('knight_order') && ((id === 'blonde_sword' && u.squad?.members.length === 3) || id === 'cyansword_hero' || id === 'rapier_flame' || id === 'maya_noble')) ? 0.12 : 0
+    const comradeCrit = (id === 'poncho_recon' && this.hasBond('old_comrades')) ? 0.18 : 0
+    const asgardCrit = (id === 'rayon_wolf' && this.hasBond('asgard_calamity')) ? 0.20 : 0
+    const motherCrit = (id === 'lilim_clone' && e?.stun > 0 && this.hasBond('demon_mother_daughter')) ? 0.15 : 0
+    const auraCrit = this.buffsAt(u.squad).critAdd || 0
+    return Math.min(1.0, base + lineageCrit + maidCrit + knightCrit + comradeCrit + asgardCrit + motherCrit + auraCrit + physCritBonus + magSkillCritBonus)
+  }
+  resolveHitDamage({ source, target, amount, kind = 'basic', canCrit = false, baseCrit = null, heavy = false }) {
+    if (!source || !target || target.hp <= 0) return 0
+    const surge = kind === 'derived' ? 1.0 : this.magicSurgeMult(source.def)
+    const finalAmt = amount * surge
+    const isSkill = kind === 'skill' || kind === 'dot'
+    const crit = canCrit ? (Math.random() < this.calcCritChance(source, target, { skill: kind === 'skill', baseCrit })) : false
+    this.damage(source, target, finalAmt, crit, heavy, isSkill)
+    return finalAmt
+  }
   damage(u, e, amount, crit = false, heavy = false, isSkill = false) {
     if (e.hp <= 0) return
     const isPhys = u.def.damageType === 'physical' || u.def.damageType === 'hybrid'
@@ -1775,15 +1812,11 @@ export class Match {
         target.curse = Math.max(target.curse, 3.0)
       }
     }
-    const lineageCrit = id === 'cyansword_hero' && this.hasBond('blade_lineage') ? 0.15 : 0
     const maidBond = id === 'maya_noble' && this.hasBond('master_maid')
     const niyaOnBench = maidBond && !this.squads.some(q => q.def.id === 'niya_maid') && this.bench.some(q => q?.def.id === 'niya_maid')
     const chronoBond = id === 'necro_scythe' && this.hasBond('chrono_reaper')
     const foxBond = id === 'gumiho_fire' && this.hasBond('fox_tsundere')
     const shunOnBench = foxBond && !this.squads.some(q => q.def.id === 'shun_wraith') && this.bench.some(q => q?.def.id === 'shun_wraith')
-    const knightCrit = (this.hasBond('knight_order') && ((id === 'blonde_sword' && u.squad?.members.length === 3) || id === 'cyansword_hero' || id === 'rapier_flame' || id === 'maya_noble')) ? 0.12 : 0
-    const comradeCrit = (id === 'poncho_recon' && this.hasBond('old_comrades')) ? 0.18 : 0
-    const auraCrit = this.buffsAt(u.squad).critAdd || 0
     const echoC = id === 'pistol_girl' && this.hasBond('echo_partner') ? this.allUnits().find(x => x.def.id === 'batwing_demon') : null
     for (const e of this.enemies) {
       if (e.hp <= 0) continue
@@ -1910,23 +1943,6 @@ export class Match {
       const isExecute = skill && id === 'blackwing_angel' && e.hp < e.max * angelsThr
       const execute = isExecute ? 2.2 : (skill && id === 'blackwing_angel' && e.boss ? 1.2 : 1)
       if (isExecute && e.hp > 0) this.effect('execute_mark', e, '#f5476c', .58)
-      const physCritBonus = (d.damageType === 'physical' || d.damageType === 'hybrid')
-        ? Math.min(0.24, 0.012 * this.levels.physical) : 0
-      const magSkillCritBonus = (skill && d.damageType === 'magic')
-        ? Math.min(0.16, 0.008 * this.levels.magic) : 0
-      const baseCrit = id === 'armed_soratetsu' ? (skill ? 1.0 : .45)
-        : id === 'hakama_iaido' ? (skill ? 1.0 : .38)
-        : id === 'armed_seoyeon' ? (skill ? .38 : .28)
-        : id === 'garm_claw' ? (u.selfBuff > 0 ? .37 : .15)
-        : id === 'katana_master' ? .34
-        : id === 'elysia_draw' || id === 'seoyeon_sniper' ? (skill ? .30 : .22)
-        : id === 'armed_rin' ? .28 : id === 'armed_wilson' ? .26 : id === 'ryang_glaive' ? .24 : id === 'sniper_elite' ? .20
-        : (u.selfBuff > 0 ? .32 : .12)
-      const maidCrit = maidBond && e.vuln > 0 ? 0.15 : 0
-      const asgardCrit = (id === 'rayon_wolf' && this.hasBond('asgard_calamity')) ? 0.20 : 0
-      const motherCrit = (id === 'lilim_clone' && e.stun > 0 && this.hasBond('demon_mother_daughter')) ? 0.15 : 0
-      const critChance = Math.min(1.0, baseCrit + lineageCrit + maidCrit + knightCrit + comradeCrit + asgardCrit + motherCrit + auraCrit + physCritBonus + magSkillCritBonus)
-      const crit = Math.random() < critChance
       const necroCenter = (skill && id === 'necro_scythe' && e === target) ? 1.28 : 1.0
       const bossMult = e.boss ? (
         id === 'armed_soratetsu' && skill ? 2.4
@@ -1942,17 +1958,14 @@ export class Match {
       const chronoMult = (chronoBond && e.slow > 0) ? 1.28 : 1.0
       const foxMult = foxBond ? ((e.vuln > 0 || e.slow > 0 || e.stun > 0) ? 1.32 : (shunOnBench ? 1.18 : 1.0)) : 1.0
       const motherMult = (id === 'lilim_clone' && e.stun > 0 && this.hasBond('demon_mother_daughter')) ? 1.38 : 1.0
-      const surgeMult = this.magicSurgeTime > 0
-        ? (d.damageType === 'hybrid' ? 1.25 : d.damageType === 'magic' ? 1.50 : 1.0)
-        : 1.0
-      const hitDmg = power * (e === target || skill ? 1 : .62) * execute * bossMult * mayaNuke * vampMult * maidMult * chronoMult * foxMult * motherMult * samaelExecMult * surgeMult * necroCenter
-      this.damage(u, e, hitDmg, crit, heavy || skill, skill)
+      const hitDmg = power * (e === target || skill ? 1 : .62) * execute * bossMult * mayaNuke * vampMult * maidMult * chronoMult * foxMult * motherMult * samaelExecMult * necroCenter
+      const appliedDmg = this.resolveHitDamage({ source: u, target: e, amount: hitDmg, kind: skill ? 'skill' : 'basic', canCrit: true, heavy: heavy || skill })
       if (pactBond && (e.vuln > 0 || e.slow > 0) && e.hp > 0) {
         if (e === target) this.effect('blood_detonate', e, '#ff2f5e', .34, {core: '#ffe0f1'})
-        this.damage(u, e, hitDmg * 0.25, false, false)
+        this.resolveHitDamage({ source: u, target: e, amount: appliedDmg * 0.25, kind: 'derived', canCrit: false, heavy: false })
       }
       if (echoC && e.hp > 0 && e === target) {
-        this.damage(echoC, e, this.stats(echoC, false).atk * 0.35, false, false)
+        this.resolveHitDamage({ source: echoC, target: e, amount: this.stats(echoC, false).atk * 0.35, kind: 'proc', canCrit: false, heavy: false })
       }
     }
   }
@@ -2088,7 +2101,7 @@ export class Match {
             this.effect('dark_cleave', e, '#b474ff', .48, {core: '#f1e3ff'})
             const cDmg = this.stats(cUnit, true).atk * 1.80
             for (const foe of this.enemies) {
-              if (foe.hp > 0 && worldDistance(e, foe) <= 1.25 * TILE_SIZE) this.damage(cUnit, foe, cDmg, false, true)
+              if (foe.hp > 0 && worldDistance(e, foe) <= 1.25 * TILE_SIZE) this.resolveHitDamage({ source: cUnit, target: foe, amount: cDmg, kind: 'proc', canCrit: false, heavy: true })
             }
           }
         }
@@ -2100,7 +2113,7 @@ export class Match {
             this.effect('muzzle_blast', e, '#7cf2ff', .38, {core: '#ffffff'})
             const oDmg = this.stats(otina, true).atk * 1.40
             for (const foe of this.enemies) {
-              if (foe.hp > 0 && worldDistance(e, foe) <= 1.05 * TILE_SIZE) this.damage(otina, foe, oDmg, false, true)
+              if (foe.hp > 0 && worldDistance(e, foe) <= 1.05 * TILE_SIZE) this.resolveHitDamage({ source: otina, target: foe, amount: oDmg, kind: 'proc', canCrit: false, heavy: true })
             }
           }
         }
@@ -2117,7 +2130,7 @@ export class Match {
               if (foe.hp > 0 && worldDistance(e, foe) <= 1.15 * TILE_SIZE) {
                 foe.stun = Math.max(foe.stun, .45 * (foe.boss ? .42 : 1))
                 animate(foe, 'stun')
-                this.damage(clay, foe, kDmg, false, true)
+                this.resolveHitDamage({ source: clay, target: foe, amount: kDmg, kind: 'proc', canCrit: false, heavy: true })
               }
             }
           }
@@ -2130,7 +2143,7 @@ export class Match {
             this.effect('muzzle_blast', e, '#7cf2ff', .38, {core: '#b474ff'})
             const oDmg = this.stats(otina, true).atk * 1.40
             for (const foe of this.enemies) {
-              if (foe.hp > 0 && worldDistance(e, foe) <= 1.05 * TILE_SIZE) this.damage(otina, foe, oDmg, false, true)
+              if (foe.hp > 0 && worldDistance(e, foe) <= 1.05 * TILE_SIZE) this.resolveHitDamage({ source: otina, target: foe, amount: oDmg, kind: 'proc', canCrit: false, heavy: true })
             }
           }
         }
@@ -2146,7 +2159,7 @@ export class Match {
               if (foe.hp > 0 && worldDistance(e, foe) <= 1.15 * TILE_SIZE) {
                 foe.stun = Math.max(foe.stun, .45 * (foe.boss ? .42 : 1))
                 animate(foe, 'stun')
-                this.damage(clay, foe, kDmg, false, true)
+                this.resolveHitDamage({ source: clay, target: foe, amount: kDmg, kind: 'proc', canCrit: false, heavy: true })
               }
             }
           }
@@ -2161,7 +2174,7 @@ export class Match {
               this.effect('dark_cleave', e, '#b474ff', .50, {core: '#7cf2ff'})
               const cDmg = this.stats(cUnit, true).atk * 2.0
               for (const foe of this.enemies) {
-                if (foe.hp > 0 && worldDistance(e, foe) <= 1.35 * TILE_SIZE) this.damage(cUnit, foe, cDmg, false, true)
+                if (foe.hp > 0 && worldDistance(e, foe) <= 1.35 * TILE_SIZE) this.resolveHitDamage({ source: cUnit, target: foe, amount: cDmg, kind: 'proc', canCrit: false, heavy: true })
               }
             }
           }
@@ -2207,7 +2220,7 @@ export class Match {
             m.curse = 4
             m.bloodMark = 0
             m.bloodMarkTime = 0
-            this.damage(u, m, dmg, Math.random() < .18, true)
+            this.resolveHitDamage({ source: u, target: m, amount: dmg, kind: 'skill', canCrit: true, baseCrit: 0.18, heavy: true })
             for (const other of this.enemies) {
               if (other === m || other.hp <= 0 || splashed.has(other)) continue
               if (worldDistance(m, other) <= 0.85 * TILE_SIZE) {
@@ -2215,7 +2228,7 @@ export class Match {
                 other.slow = Math.max(other.slow, .35)
                 other.vuln = Math.min(1.5, other.vuln + .28)
                 other.curse = 4
-                this.damage(u, other, dmg * 0.5, false, false)
+                this.resolveHitDamage({ source: u, target: other, amount: dmg * 0.5, kind: 'skill', canCrit: false, heavy: false })
               }
             }
           }
@@ -2471,7 +2484,7 @@ export class Match {
       if ((e.fireCd -= dt) <= 0) {
         e.fireCd = .5
         const burnMult = (e.caster?.def.id === 'gumiho_fire' && this.hasBond('fox_tsundere')) ? 1.30 : 1.0
-        this.damage(e.caster, e, this.stats(e.caster, true).atk * .30 * burnMult)
+        this.resolveHitDamage({ source: e.caster, target: e, amount: this.stats(e.caster, true).atk * .30 * burnMult, kind: 'dot', canCrit: false, heavy: false })
       }
       if (e.hp <= 0) return
     }
