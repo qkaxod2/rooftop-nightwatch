@@ -8,7 +8,28 @@ const crimson = '#f5476c'
 const cyan = '#7cf2ff'
 const round = Math.round
 const tau = Math.PI * 2
-const outline = [[-2,0],[2,0],[0,-2],[0,2],[0,2]]
+const outline = [[-2,0],[2,0],[0,-2],[0,2]]
+
+const whiteScratch = document.createElement('canvas')
+whiteScratch.width = 128
+whiteScratch.height = 128
+const whiteCtx = whiteScratch.getContext('2d')
+whiteCtx.imageSmoothingEnabled = false
+function whiteFrame(img, sx, sy, sw, sh) {
+  if (whiteScratch.width < sw || whiteScratch.height < sh) {
+    whiteScratch.width = Math.max(whiteScratch.width, sw)
+    whiteScratch.height = Math.max(whiteScratch.height, sh)
+    whiteCtx.imageSmoothingEnabled = false
+  }
+  whiteCtx.globalCompositeOperation = 'source-over'
+  whiteCtx.clearRect(0, 0, sw, sh)
+  whiteCtx.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh)
+  whiteCtx.globalCompositeOperation = 'source-in'
+  whiteCtx.fillStyle = '#ffffff'
+  whiteCtx.fillRect(0, 0, sw, sh)
+  whiteCtx.globalCompositeOperation = 'source-over'
+  return whiteScratch
+}
 
 export async function loadImage(url) {
   const img = new Image()
@@ -19,15 +40,6 @@ export async function loadImage(url) {
 
 export async function loadAtlas(d) {
   d.image = await loadImage(d.atlasUrl)
-  d.white = document.createElement('canvas')
-  d.white.width = d.image.width
-  d.white.height = d.image.height
-  const c = d.white.getContext('2d')
-  c.imageSmoothingEnabled = false
-  c.drawImage(d.image, 0, 0)
-  c.globalCompositeOperation = 'source-in'
-  c.fillStyle = '#ffffff'
-  c.fillRect(0, 0, d.white.width, d.white.height)
 }
 
 const portraitCrops = {
@@ -142,11 +154,15 @@ function sprite(ctx, a, x, y, scale) {
   const age = a.state === 'attack' || a.state === 'skill' ? a.age / (a.cycle || 1) : a.age
   const frame = Math.floor(age * state.fps)
   const n = state.loop ? frame % state.frame_count : Math.min(frame, state.frame_count - 1)
+  const sx = n * d.frameWidth, sy = state.row * d.frameHeight
+  const src = a.flash > 0 ? whiteFrame(d.image, sx, sy, d.frameWidth, d.frameHeight) : d.image
+  const srcX = a.flash > 0 ? 0 : sx
+  const srcY = a.flash > 0 ? 0 : sy
   ctx.save()
   ctx.translate(round(x), round(y))
   ctx.scale(a.face, 1)
-  ctx.drawImage(a.flash > 0 ? d.white : d.image,
-    n * d.frameWidth, state.row * d.frameHeight, d.frameWidth, d.frameHeight,
+  ctx.drawImage(src,
+    srcX, srcY, d.frameWidth, d.frameHeight,
     -round(d.pivot.x * scale), -round(d.pivot.y * scale), round(d.frameWidth * scale), round(d.frameHeight * scale))
   ctx.restore()
 }
@@ -198,9 +214,6 @@ function ring(ctx, pos, radius, color, phase = 0, step = 15, height = PERSPECTIV
   }
 }
 
-export function mergeHit() {
-  return -1
-}
 function badge(ctx, x, y, w, h, label, color, bg, border = color) {
   rect(ctx, x - w/2, y - h/2, w, h, ink)
   rect(ctx, x - w/2 + 2, y - h/2 + 2, w - 4, h - 4, bg)
@@ -319,12 +332,16 @@ function echoSprite(ctx, echoDef, u, x, y, scale, time) {
   const n = state.loop ? frame % state.frame_count : Math.min(frame, state.frame_count - 1)
   const ox = x - u.face * (acting ? 8 : 15) * scale
   const oy = y - (acting ? 3 : 6 + Math.sin(time * 4) * 2) * scale
+  const sx = n * echoDef.frameWidth, sy = state.row * echoDef.frameHeight
+  const src = acting ? whiteFrame(echoDef.image, sx, sy, echoDef.frameWidth, echoDef.frameHeight) : echoDef.image
+  const srcX = acting ? 0 : sx
+  const srcY = acting ? 0 : sy
   ctx.save()
   ctx.translate(round(ox), round(oy))
   ctx.scale(u.face, 1)
   ctx.globalAlpha = acting ? 0.62 : 0.30 + 0.08 * Math.sin(time * 5)
-  ctx.drawImage(acting ? echoDef.white : echoDef.image,
-    n * echoDef.frameWidth, state.row * echoDef.frameHeight, echoDef.frameWidth, echoDef.frameHeight,
+  ctx.drawImage(src,
+    srcX, srcY, echoDef.frameWidth, echoDef.frameHeight,
     -round(echoDef.pivot.x * scale), -round(echoDef.pivot.y * scale),
     round(echoDef.frameWidth * scale), round(echoDef.frameHeight * scale))
   ctx.restore()

@@ -973,6 +973,7 @@ function initMatch() {
   lastVaultSig = ''
   cancelDrag()
   juice.stopMs = juice.shakePx = juice.lastCritStopAt = 0
+  simAccum = 0
   defeatAge = 0
   defeatActive = false
   defeatIsEndless = false
@@ -994,6 +995,7 @@ function startDeploy() {
   closeCodex()
   initMatch()
   deployAge = 0
+  simAccum = 0
   setScreen('deploying')
 }
 
@@ -1007,6 +1009,7 @@ function returnToTitle() {
   sfx.back()
   if (modal.open) modal.close()
   initMatch()
+  simAccum = 0
   setScreen('title')
 }
 
@@ -1056,6 +1059,7 @@ function startDefeatSequence() {
   if (defeatIsEndless) sfx.endlessEnd()
   else sfx.defeatBreach()
   setScreen('defeating')
+  simAccum = 0
   refresh()
 }
 
@@ -1119,7 +1123,7 @@ function help(fromScreen = 'paused') {
     <p><b>자율 이동 · 무제한 보관함 · 일괄보관</b><br>출격 분대와 보관함 모두 인원 제한이 없습니다. 하단 보관함은 등급별·캐릭터별로 자동 정리되며, [일괄보관]과 [펼치기(B)]로 등급별 대량 보관/출격이 가능합니다. 보관함 유닛도 조합식·무장 합체·인연 시너지가 100% 유지되며 자동 합성에서 보호됩니다.</p>
     <p><b>다중 선택 · 그룹 이동 · 위치 홀드</b><br>빈 바닥을 드래그해 박스 선택하거나 <b>전체선택(V / Ctrl+A)</b>·<b>Shift+클릭</b>으로 여러 팀을 묶어 <b>우클릭</b> 또는 <b>드래그</b>로 한 번에 이동하세요. <b>홀드(H)</b>는 선택 유닛 위치 고정, <b>전체홀드(G)</b>는 전장 전체 고정입니다.</p>
     <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>선택 구매(E): 1성(50G) · 2성 희귀(150G) · 보스 처치 시 무료 선택권 지급</p>
-    <p>Space 소환　V 전체선택　H 홀드　G 전체홀드　X 흔들림<br>Q/W 도박　E 선택구매　B 보관함　R 도감　F 속도　P 정지</p>`,
+    <p>Space/S 소환　V 전체선택　H 홀드　G 전체홀드　X 흔들림<br>Q/W 도박　E 선택구매　B 보관함　R 도감　F 속도　P 정지</p>`,
     [[backLabel, backAction]], fromScreen)
 }
 
@@ -1137,6 +1141,7 @@ function toggleScreenShake() {
 
 function pause() {
   if (screen !== 'playing' && screen !== 'paused') return
+  simAccum = 0
   show('일시 정지', 'WAVE ' + (game.wave || 1) + ' · 처치 ' + game.kills, [
     ['타이틀로', returnToTitle],
     ['흔들림: ' + (screenShake ? 'ON' : 'OFF'), () => { toggleScreenShake(); pause() }],
@@ -1583,16 +1588,18 @@ window.addEventListener('pointerup', e => {
   refresh()
 })
 
-let last = 0, lastHud = 0
+let last = 0, lastHud = 0, simAccum = 0
 function frame(now) {
   const rawDtMs = now - (last || now)
   last = now
   if (!document.hidden) {
     const dtSec = Math.min(rawDtMs, 100) / 1000
     if (screen === 'title') {
+      simAccum = 0
       titleTime += dtSec
       gfx.paintTitle(titleTime, heroById, houndDef)
     } else if (screen === 'deploying') {
+      simAccum = 0
       titleTime += dtSec
       deployAge += dtSec
       const progress = Math.min(1, deployAge / DEPLOY_DUR)
@@ -1603,6 +1610,7 @@ function frame(now) {
       }
     } else if (screen === 'playing' && !modal.open) {
       if (game.tarotEvent) {
+        simAccum = 0
         juice.stopMs = Math.max(0, juice.stopMs - rawDtMs)
         juice.shakeAge += rawDtMs / 1000
         game.stepTarotCutin(dtSec)
@@ -1610,11 +1618,16 @@ function frame(now) {
         const activeMs = Math.max(0, rawDtMs - juice.stopMs)
         juice.stopMs = Math.max(0, juice.stopMs - rawDtMs)
         juice.shakeAge += rawDtMs / 1000
-        let elapsed = Math.min(activeMs, 100) * speed / 1000
-        while (elapsed > 0 && !juice.stopMs && !game.result) {
-          const dt = Math.min(1 / 60, elapsed)
-          game.step(dt)
-          elapsed -= dt
+        if (!juice.stopMs) {
+          simAccum = Math.min(simAccum + Math.min(activeMs, 100) * speed / 1000, (1 / 60) * 10)
+          let steps = 0
+          while (simAccum > 1e-6 && !juice.stopMs && !game.result && steps < 10) {
+            const dt = Math.min(1 / 60, simAccum)
+            game.step(dt)
+            simAccum -= dt
+            steps++
+          }
+          if (simAccum < 1e-6) simAccum = 0
         }
       }
       gfx.paint(game, hover, drag, shakeOffset(), highlightRecipeId, selectBox)
@@ -1654,159 +1667,181 @@ async function manifest(path) {
   return res.json()
 }
 async function init() {
+  const loadingOverlay = $('loading-overlay')
+  const loadingBar = $('loading-bar')
+  const loadingText = $('loading-text')
+  let loaded = 0
+  let total = 70
+  const tickLoad = () => {
+    loaded++
+    const pct = Math.min(100, Math.round((loaded / total) * 100))
+    if (loadingBar) loadingBar.style.width = pct + '%'
+    if (loadingText) loadingText.textContent = `ASSETS ${String(loaded).padStart(2, '0')}/${String(total).padStart(2, '0')}`
+  }
+  const track = p => p.then(v => { tickLoad(); return v })
   const [heroes, enemies, atlas, world, tarotSuccImg, tarotFailImg] = await Promise.all([
-    manifest('units'), manifest('monsters'), manifest('vfx'), loadImage('assets/world/battlefield.png'),
-    loadImage('assets/vfx/ludia_tarot_success.png'), loadImage('assets/vfx/ludia_tarot_fail.png'),
+    track(manifest('units')), track(manifest('monsters')), track(manifest('vfx')),
+    track(loadImage('assets/world/battlefield.png')),
+    track(loadImage('assets/vfx/ludia_tarot_success.png')),
+    track(loadImage('assets/vfx/ludia_tarot_fail.png')),
     Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))])
   ])
   data = prepare(heroes)
   monsters = prepareMonsters(enemies)
   heroById = Object.fromEntries(data.map(d => [d.id, d]))
   houndDef = monsters.find(m => m.id === 'goblin_raider')
-  await Promise.all([...data, ...monsters].map(loadAtlas))
-  atlas.image = await loadImage(atlas.atlasUrl)
+  total = 7 + data.length + monsters.length
+  await Promise.all([
+    ...[...data, ...monsters].map(d => track(loadAtlas(d))),
+    track(loadImage(atlas.atlasUrl)).then(img => { atlas.image = img })
+  ])
   icons(atlas)
   gfx = renderer(board, world, atlas, { success: tarotSuccImg, fail: tarotFailImg })
   updateSoundUI()
   updateShakeUI()
   initMatch()
   setScreen('title')
+  if (loadingOverlay) loadingOverlay.hidden = true
   stage.inert = false
-  window.__rtdDefeatQA = {
-    trigger(reason = '몬스터 한도 초과', endless = false, waveOverride = null) {
-      if (screen !== 'playing') return
-      if (endless) {
-        game.endless = true
-        if (waveOverride != null) game.wave = waveOverride
+  const isLocalQA = location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+  if (isLocalQA) {
+    window.__rtdDefeatQA = {
+      trigger(reason = '몬스터 한도 초과', endless = false, waveOverride = null) {
+        if (screen !== 'playing') return
+        if (endless) {
+          game.endless = true
+          if (waveOverride != null) game.wave = waveOverride
+        }
+        game.result = reason
+        startDefeatSequence()
+      },
+      seek(sec) {
+        if (!defeatActive) return
+        defeatAge = sec
+        gfx.paintDefeat(game, defeatAge, defeatReason, defeatIsEndless, screenShake)
+        if (sec >= DEFEAT_TOTAL && screen === 'defeating') finish()
+      },
+      getScreen() {
+        return screen
       }
-      game.result = reason
-      startDefeatSequence()
-    },
-    seek(sec) {
-      if (!defeatActive) return
-      defeatAge = sec
-      gfx.paintDefeat(game, defeatAge, defeatReason, defeatIsEndless, screenShake)
-      if (sec >= DEFEAT_TOTAL && screen === 'defeating') finish()
-    },
-    getScreen() {
-      return screen
     }
-  }
-  window.__rtdFeatureQA = {
-    getGame() { return game },
-    getShake() { return screenShake },
-    setAutoAwaken(on) {
-      autoAwaken = Boolean(on)
-      try { localStorage.setItem(AUTO_AWAKEN_KEY, autoAwaken ? '1' : '0') } catch {}
-      updateAutoUI()
-      if (autoAwaken) runAutoSweep()
-    },
-    triggerJuiceTest() {
-      triggerJuice(40, 8, false)
-      return shakeOffset()
-    },
-    spawnUnit(id, count = 1, bench = false) {
-      const def = game.byId[id]
-      let last = null
-      for (let i = 0; i < count; i++) last = game.place(def, bench ? { bench: true } : null)
-      runAutoSweep()
-      refresh()
-      return last?.squad?.uid || 0
-    },
-    getUnits() {
-      return game.allUnits().map(u => ({ id: u.def.id, name: u.def.name, rank: u.def.rank, stars: u.stars, uid: u.squad.uid }))
-    },
-    awakenSelected(uid) {
-      select(uid)
-      const res = game.merge(uid)
-      refresh()
-      return Boolean(res)
-    },
-    grantBossClear(wave = 20) {
-      game.wave = wave
-      const t = game.spawn(true)
-      game.damage(game.units[0], t, t.hp + 999999, false, false, false)
-      refresh()
-      return { tickets: game.tickets, rareTickets: game.rareTickets }
-    },
-    openCodexBonds() {
-      openCodex('bonds')
-    },
-    openPickTab(tab) {
-      pickTab = tab
-      setPickOpen(true)
-      drawPickShop()
-      refresh()
+    window.__rtdFeatureQA = {
+      getGame() { return game },
+      getShake() { return screenShake },
+      setAutoAwaken(on) {
+        autoAwaken = Boolean(on)
+        try { localStorage.setItem(AUTO_AWAKEN_KEY, autoAwaken ? '1' : '0') } catch {}
+        updateAutoUI()
+        if (autoAwaken) runAutoSweep()
+      },
+      triggerJuiceTest() {
+        triggerJuice(40, 8, false)
+        return shakeOffset()
+      },
+      spawnUnit(id, count = 1, bench = false) {
+        const def = game.byId[id]
+        let last = null
+        for (let i = 0; i < count; i++) last = game.place(def, bench ? { bench: true } : null)
+        runAutoSweep()
+        refresh()
+        return last?.squad?.uid || 0
+      },
+      getUnits() {
+        return game.allUnits().map(u => ({ id: u.def.id, name: u.def.name, rank: u.def.rank, stars: u.stars, uid: u.squad.uid }))
+      },
+      awakenSelected(uid) {
+        select(uid)
+        const res = game.merge(uid)
+        refresh()
+        return Boolean(res)
+      },
+      grantBossClear(wave = 20) {
+        game.wave = wave
+        const t = game.spawn(true)
+        game.damage(game.units[0], t, t.hp + 999999, false, false, false)
+        refresh()
+        return { tickets: game.tickets, rareTickets: game.rareTickets }
+      },
+      openCodexBonds() {
+        openCodex('bonds')
+      },
+      openPickTab(tab) {
+        pickTab = tab
+        setPickOpen(true)
+        drawPickShop()
+        refresh()
+      }
     }
-  }
-  window.__rtdBatch8QA = {
-    getGame() { return game },
-    triggerFortune(kind = 'success') {
-      const ev = game.drawFortune(kind)
-      if (ev) {
-        if (ev.kind === 'fail') sfx.tarotFail()
-        else sfx.tarotSuccess()
+    window.__rtdBatch8QA = {
+      getGame() { return game },
+      triggerFortune(kind = 'success') {
+        const ev = game.drawFortune(kind)
+        if (ev) {
+          if (ev.kind === 'fail') sfx.tarotFail()
+          else sfx.tarotSuccess()
+        }
+        refresh()
+        return ev
+      },
+      seekTarot(age) {
+        if (!game.tarotEvent) return false
+        game.tarotEvent.age = age
+        if (game.tarotEvent.kind === 'fail' && !game.tarotEvent.triggered && age >= 1.95) {
+          game.tarotEvent.triggered = true
+          game.chickenTime = 3.0
+        }
+        gfx.paint(game, hover, drag, { x: 0, y: 0 }, highlightRecipeId, selectBox)
+        return true
+      },
+      setChicken(sec = 3.0) {
+        game.tarotEvent = null
+        game.chickenTime = sec
+        gfx.paint(game, hover, drag, { x: 0, y: 0 }, highlightRecipeId, selectBox)
+        return game.chickenTime
+      },
+      clearAllUnits() {
+        game.squads = []
+        game.bench = []
+        game.selectedUid = 0
+        game.selectedUids = new Set()
+        refresh()
+      },
+      placeAt(id, x, y, stars = 0) {
+        const def = game.byId[id]
+        if (!def) return null
+        const u = game.place(def, { x, y }, true)
+        if (u && stars) u.stars = stars
+        refresh()
+        return u?.squad?.uid || null
+      },
+      castSkill(id) {
+        const u = game.units.find(x => x.def.id === id)
+        if (!u) return false
+        if (!game.enemies.length) {
+          const e = game.spawn(false)
+          e.x = u.x + 60; e.y = u.y
+        }
+        u.target = game.enemies[0]
+        game.release(u, true)
+        refresh()
+        return true
+      },
+      paintNow() {
+        gfx.paint(game, hover, drag, { x: 0, y: 0 }, highlightRecipeId, selectBox)
+      },
+      openCodexBonds() {
+        openCodex('bonds')
+      },
+      openCodexRoster() {
+        openCodex('roster')
       }
-      refresh()
-      return ev
-    },
-    seekTarot(age) {
-      if (!game.tarotEvent) return false
-      game.tarotEvent.age = age
-      if (game.tarotEvent.kind === 'fail' && !game.tarotEvent.triggered && age >= 1.95) {
-        game.tarotEvent.triggered = true
-        game.chickenTime = 3.0
-      }
-      gfx.paint(game, hover, drag, { x: 0, y: 0 }, highlightRecipeId, selectBox)
-      return true
-    },
-    setChicken(sec = 3.0) {
-      game.tarotEvent = null
-      game.chickenTime = sec
-      gfx.paint(game, hover, drag, { x: 0, y: 0 }, highlightRecipeId, selectBox)
-      return game.chickenTime
-    },
-    clearAllUnits() {
-      game.squads = []
-      game.bench = []
-      game.selectedUid = 0
-      game.selectedUids = new Set()
-      refresh()
-    },
-    placeAt(id, x, y, stars = 0) {
-      const def = game.byId[id]
-      if (!def) return null
-      const u = game.place(def, { x, y }, true)
-      if (u && stars) u.stars = stars
-      refresh()
-      return u?.squad?.uid || null
-    },
-    castSkill(id) {
-      const u = game.units.find(x => x.def.id === id)
-      if (!u) return false
-      if (!game.enemies.length) {
-        const e = game.spawn(false)
-        e.x = u.x + 60; e.y = u.y
-      }
-      u.target = game.enemies[0]
-      game.release(u, true)
-      refresh()
-      return true
-    },
-    paintNow() {
-      gfx.paint(game, hover, drag, { x: 0, y: 0 }, highlightRecipeId, selectBox)
-    },
-    openCodexBonds() {
-      openCodex('bonds')
-    },
-    openCodexRoster() {
-      openCodex('roster')
     }
   }
   requestAnimationFrame(frame)
 }
 init().catch(error => {
   console.error(error)
+  if ($('loading-text')) $('loading-text').textContent = 'LOAD FAILED'
   put('toast', '에셋 로드 실패 · HTTP 서버에서 실행하세요')
   $('toast').hidden = false
 })

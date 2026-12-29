@@ -974,7 +974,7 @@ export class Match {
     if (!squad || squad.onBench) return { atkMult: 1, spdAdd: 0, mpMult: 1, rangeAdd: 0, mpRegen: 0, critAdd: 0, skillMult: 1 }
     let waldoSpd = 0, gabAtk = 0, gabMp = 0, makRange = 0, jamMpRegen = 0, jamSpd = 0, jamMp = 0
     let trieAtk = 0, trieCrit = 0, trieSpd = 0, freyaAtk = 0, freyaSkill = 0
-    let ludiaAtk = 0, ludiaMp = 0, zirAtk = 0
+    let ludiaAtk = 0, zirAtk = 0
     const hasOldComrades = this.hasBond('old_comrades')
     const hasCatMaster = this.hasBond('cat_and_master')
     const hasHeavenly = this.hasBond('heavenly_emissaries')
@@ -1031,7 +1031,7 @@ export class Match {
     return {
       atkMult: 1 + gabAtk + trieAtk + freyaAtk + ludiaAtk + zirAtk + fortAtk,
       spdAdd: waldoSpd + jamSpd + trieSpd + vioSpd + fortSpd,
-      mpMult: 1 + gabMp + jamMp + ludiaMp,
+      mpMult: 1 + gabMp + jamMp,
       rangeAdd: makRange,
       mpRegen: jamMpRegen,
       critAdd: trieCrit,
@@ -2436,9 +2436,19 @@ export class Match {
     if (this.chickenTime > 0) {
       this.chickenTime = Math.max(0, this.chickenTime - dt)
       this.effects = this.effects.filter(f => (f.age += dt) < f.duration)
-      for (const e of this.enemies) {
-        if (e.hp <= 0) continue
+      for (const e of [...this.fallen, ...this.enemies]) {
         e.age += dt
+        e.flash = Math.max(0, e.flash - dt)
+        if (e.joltTime > 0) {
+          const decay = Math.max(0, 1 - dt / e.joltTime) ** 2
+          e.joltX *= decay
+          e.joltY *= decay
+          e.joltTime -= dt
+        }
+      }
+      this.fallen = this.fallen.filter(e => e.age < .95)
+      for (const e of this.enemies) {
+        if (e.hp <= 0 || e.stun > 0) continue
         e.d += e.speed * dt * (1 - e.slow * (e.boss ? .5 : 1))
         Object.assign(e, path(e.d))
       }

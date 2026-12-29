@@ -18,50 +18,14 @@ export function deckPoint(colF, rowF) {
   return { x: xL + (xR - xL) * (colF / GRID_COLS), y }
 }
 
-export function tileQuad(index) {
-  const c = index % GRID_COLS
-  const r = Math.floor(index / GRID_COLS)
-  return [
-    deckPoint(c, r),
-    deckPoint(c + 1, r),
-    deckPoint(c + 1, r + 1),
-    deckPoint(c, r + 1)
-  ]
-}
-
 export function slot(index) {
   const c = index % GRID_COLS
   const r = Math.floor(index / GRID_COLS)
   return deckPoint(c + 0.5, r + 0.5)
 }
 
-export function tileAt(x, y) {
-  if (y < DECK_Y_TOP || y >= DECK_Y_BOT) return -1
-  const t = (y - DECK_Y_TOP) / (DECK_Y_BOT - DECK_Y_TOP)
-  const xL = DECK_XL_TOP + (DECK_XL_BOT - DECK_XL_TOP) * t
-  const xR = DECK_XR_TOP + (DECK_XR_BOT - DECK_XR_TOP) * t
-  if (x < xL || x >= xR) return -1
-  const c = Math.floor(((x - xL) / (xR - xL)) * GRID_COLS)
-  const r = Math.floor(t * GRID_ROWS)
-  return c >= 0 && c < GRID_COLS && r >= 0 && r < GRID_ROWS ? r * GRID_COLS + c : -1
-}
-
 export function depthScale(y) {
   return 0.90 + 0.16 * Math.max(0, Math.min(1, (y - 170) / 380))
-}
-
-const formations = [
-  [],
-  [[0, 4]],
-  [[-22, 4], [22, 0]],
-  [[0, -10], [-24, 9], [24, 9]]
-]
-export function formationSlot(index, slotIdx, count) {
-  const { x, y } = slot(index)
-  const r = Math.floor(index / GRID_COLS)
-  const rowWidthFactor = 0.94 + r * 0.045
-  const [dx, dy] = formations[count][slotIdx]
-  return { x: x + dx * rowWidthFactor, y: y + dy }
 }
 
 const squadOffsets = [
@@ -84,12 +48,6 @@ export function clampToDeck(x, y, padX = 28, padY = 18) {
   const { xL, xR } = deckBoundsAt(cy)
   const cx = Math.max(xL + padX, Math.min(xR - padX, x))
   return { x: cx, y: cy }
-}
-
-export function inDeck(x, y, margin = 12) {
-  if (y < DECK_Y_TOP - margin || y > DECK_Y_BOT + margin) return false
-  const { xL, xR } = deckBoundsAt(y)
-  return x >= xL - margin && x <= xR + margin
 }
 
 export function memberOffset(slotIdx, count, y) {
