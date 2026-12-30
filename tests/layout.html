@@ -36,6 +36,11 @@ setInterval(()=>{
     if(box.left < -1||box.right > frame.clientWidth+1||box.top < -1||box.bottom > frame.clientHeight+1)
       names.push(el.id)
   }
+  const dock=doc.querySelector("#unit-dock")
+  const primary=doc.querySelector(".dock-primary")
+  if(dock?.offsetWidth && primary?.offsetWidth && frame.clientWidth<=900 &&
+     dock.getBoundingClientRect().bottom > primary.getBoundingClientRect().top + 1)
+    names.push("unit-dock")
   out.textContent=frame.width+' × '+frame.height+' · '+stage.dataset.screen+' · '+(names.length?'영역 벗어남 '+names.join(', '):'주요 영역 정상')
 },500)
 </script>

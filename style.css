@@ -2466,6 +2466,7 @@ dialog#modal.endless-modal #options button:last-child {
   .hud-controls .auto-btn i, .dock-primary i { display: none; }
   .dock-primary button { min-width: 0; flex-wrap: wrap; align-content: center; }
   .dock-primary .btn-main { font-size: 12px; }
+  #bottom-dock { grid-auto-rows: max-content; align-content: start; }
   #unit-dock { flex-wrap: wrap; }
   .unit-meta { min-width: 90px; }
   .unit-actions { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; }
@@ -2499,7 +2500,9 @@ dialog#modal.endless-modal #options button:last-child {
 
 @media (orientation:portrait) and (max-width:420px) {
   .hud-controls { overflow-x: auto; }
-  .hud-controls .auto-btn { min-width: 47px; }
+  .hud-controls { gap: 2px; }
+  .hud-controls .auto-btn { min-width: 44px; padding: 0; }
+  #speed, #pause { width: 33px; }
   #bench-bar { gap: 3px; }
   #bench-filters { flex: 1 1 100%; justify-content: space-between; }
   .bf-tab { flex: 1; padding: 0 3px; }
