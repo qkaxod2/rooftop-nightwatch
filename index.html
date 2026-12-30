@@ -18,8 +18,8 @@
   <meta name="twitter:description" content="비 내리는 옥상, 끝없이 몰려오는 그림자. 32비트 픽셀 랜덤 타워 디펜스.">
   <meta name="twitter:image" content="https://qkaxod2.github.io/rooftop-nightwatch/assets/world/og-image.png">
   <link rel="icon" type="image/png" href="assets/world/favicon.png">
-  <link rel="stylesheet" href="style.css?v=554fd78">
-  <script type="module" src="game.js?v=ba23993"></script>
+  <link rel="stylesheet" href="style.css?v=meter1">
+  <script type="module" src="game.js?v=meter1"></script>
 </head>
 <body>
   <main id="stage" data-screen="title" inert>
@@ -29,7 +29,10 @@
         <span class="f-label">점괘</span>
         <b id="fortune-count">0/5</b>
       </button>
-      <button id="tactic-log" hidden aria-haspopup="dialog"></button>
+      <div id="battle-logs">
+        <button id="damage-log" aria-haspopup="dialog" title="유닛별 피해량 (D)">딜량표</button>
+        <button id="tactic-log" hidden aria-haspopup="dialog"></button>
+      </div>
       <div id="wave-notice"></div>
       <canvas id="board" width="1280" height="720" aria-label="비 내리는 옥상 자율 방어 전장"></canvas>
     </div>
@@ -343,6 +346,21 @@
       <span id="tactic-info"></span>
       <button id="tactic-action"></button>
     </div>
+  </dialog>
+  <dialog id="damage-panel" class="night-panel" aria-labelledby="damage-title">
+    <header><h2 id="damage-title">유닛별 딜량표</h2><button id="damage-close" autofocus>닫기</button></header>
+    <div class="damage-controls">
+      <select id="damage-range" aria-label="집계 범위"></select>
+      <button id="damage-freeze">전투 정지</button>
+    </div>
+    <div id="damage-summary"></div>
+    <div id="damage-scroll">
+      <table aria-label="유닛별 실피해 순위">
+        <thead><tr><th>유닛</th><th>피해량</th><th>지분</th><th>보스 피해</th></tr></thead>
+        <tbody id="damage-rows"></tbody>
+      </table>
+    </div>
+    <p>같은 영웅은 합산 · 남은 체력을 초과한 피해 제외</p>
   </dialog>
   <dialog id="modal" class="panel" aria-labelledby="heading">
     <h2 id="heading"></h2>

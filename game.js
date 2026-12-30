@@ -1,7 +1,7 @@
-import { CONTRACTS, risk, readArchive, saveArchive, recordResult } from './campaign.js'
+import { CONTRACTS, risk, readArchive, saveArchive, recordResult } from './campaign.js?v=meter1'
 import { TACTICS, DRAFT_COST, DRAFT_WAVES, ENHANCEMENTS } from './tactics.js'
 import { STAGE_W, STAGE_H } from './arena.js'
-import { Match, FINAL_WAVE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
+import { Match, FINAL_WAVE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js?v=meter1'
 import { icons } from './icons.js'
 import { loadImage, loadAtlas, encounterSkins, renderer, portrait } from './render.js?v=ba23993'
 import { sfx } from './audio.js'
@@ -12,7 +12,7 @@ const titleItems = [...document.querySelectorAll('.title-item')]
 const tracks = { physical: 'phys', magic: 'magic', debuffer: 'debuff' }
 const keys = {
   Space: 'summon', KeyS: 'summon', KeyQ: 'lucky', KeyW: 'jackpot', KeyE: 'pick-toggle',
-  KeyH: 'hold', KeyG: 'hold-all', KeyV: 'select-all', KeyT: 'fortune-btn',
+  KeyD: 'damage-log', KeyH: 'hold', KeyG: 'hold-all', KeyV: 'select-all', KeyT: 'fortune-btn',
   KeyB: 'bench-expand', KeyR: 'recipes', KeyF: 'speed', KeyP: 'pause', KeyA: 'auto-merge', KeyZ: 'auto-awaken', KeyX: 'shake-toggle',
   Digit1: 'physical', Digit2: 'magic', Digit3: 'debuffer'
 }
@@ -988,6 +988,71 @@ function entryNode(parent, tag, text, cls = '') {
   return node
 }
 
+const damagePanel = $('damage-panel')
+const damageRange = $('damage-range')
+let damageFrozen = false, lastDamageUpdate = 0, listedWave = 0
+const damageNumber = new Intl.NumberFormat('ko-KR')
+function formatDamage(n) {
+  if (n < 1000000) return damageNumber.format(n)
+  for (const [scale, label] of [[1e12,'조'],[1e8,'억'],[1e4,'만']]) {
+    if (n >= scale) return Number((n / scale).toFixed(2)) + label
+  }
+}
+function addDamageButton(parent, snapshot = null) {
+  const [top] = snapshot || game.damageRanking()
+  const name = top && game.byId[top.id]?.name
+  const btn = entryNode(parent, 'button', name
+    ? '딜 MVP　' + name + ' · ' + formatDamage(top.total) + '　› 딜량표' : '딜량표 보기', 'damage-result')
+  btn.onclick = () => openDamage(snapshot)
+}
+function openDamage(snapshot = null) {
+  damageFrozen = false
+  listedWave = 0
+  damageRange.replaceChildren()
+  entryNode(damageRange,'option','전체 누적').value = 'all'
+  if (!snapshot) entryNode(damageRange,'option','현재 웨이브').value = 'now'
+  damageRange.hidden = !!snapshot
+  $('damage-freeze').hidden = screen !== 'playing'
+  drawDamage(snapshot)
+  damagePanel.showModal()
+  $('damage-scroll').scrollTop = 0
+}
+function drawDamage(snapshot = null) {
+  const live = screen === 'playing'
+  if (!snapshot) {
+    while (listedWave < game.wave) {
+      listedWave++
+      entryNode(damageRange,'option','WAVE ' + listedWave).value = listedWave
+    }
+    damageRange.options[1].textContent = '현재 웨이브 · ' + (game.wave || 1)
+  }
+  const scope = damageRange.value
+  const rows = snapshot || game.damageRanking(scope === 'all' ? null : scope === 'now' ? game.wave : Number(scope))
+  const total = rows.reduce((n, r) => n + r.total, 0)
+  put('damage-freeze', damageFrozen ? '전투 재개' : '전투 정지')
+  const label = live ? (damageFrozen ? '일시 정지' : game.wave ? '실시간' : '출격 대기') : snapshot ? '작전 기록' : '작전 통계'
+  put('damage-summary', label + '　·　총 피해 ' + damageNumber.format(total))
+  const body = $('damage-rows')
+  body.replaceChildren()
+  if (!rows.length) entryNode(entryNode(body,'tr',''),'td','아직 기록된 피해가 없습니다.','damage-empty').colSpan = 4
+  rows.forEach(({id, total:n, boss}, i) => {
+    const tr = entryNode(body,'tr','')
+    const name = entryNode(tr,'th', (i+1) + '　' + (game.byId[id]?.name || id))
+    name.scope = 'row'
+    name.style.setProperty('--share', 100 * n / rows[0].total + '%')
+    entryNode(tr,'td',formatDamage(n)).title = damageNumber.format(n)
+    entryNode(tr,'td',(100 * n / total).toFixed(1) + '%')
+    entryNode(tr,'td',boss ? formatDamage(boss) : '—').title = damageNumber.format(boss)
+  })
+}
+damageRange.onchange = () => drawDamage()
+$('damage-freeze').onclick = () => {
+  damageFrozen = !damageFrozen
+  simAccum = 0
+  drawDamage()
+}
+$('damage-close').onclick = () => damagePanel.close()
+
 function showArchive() {
   const box = $('archive-body')
   box.replaceChildren()
@@ -1003,6 +1068,7 @@ function showArchive() {
   function snapshot(item, label) {
     const block = entryNode(box, 'details', '')
     entryNode(block, 'summary', label + '　W' + item.wave + ' · 위험 ' + item.score + ' · ' + timeLabel(item.seconds))
+    if (item.damage?.length) addDamageButton(block, item.damage)
     entryNode(block,'p','처치 ' + item.kills + '　계약 ' + names(CONTRACTS, item.contracts))
     entryNode(block,'p','지령　' + item.perks.map(id => (TACTICS.find(c=>c.id===id)?.name || id) + (item.enhanced.includes(id) ? '⁺' : '')).join(' · '))
     entryNode(block,'p','인연　' + names(BONDS, item.bonds))
@@ -1133,6 +1199,7 @@ function show(title, html, options, targetScreen = screen) {
   if (targetScreen !== screen) setScreen(targetScreen)
   put('heading', title)
   $('message').innerHTML = html
+  if (targetScreen === 'result' || title === '일시 정지') addDamageButton($('message'))
   $('options').replaceChildren()
   for (const [label, action, closeFirst = true] of options) {
     const btn = document.createElement('button')
@@ -1241,7 +1308,7 @@ function help(fromScreen = 'paused') {
     <p><b>자율 이동 · 무제한 보관함 · 일괄보관</b><br>출격 분대와 보관함 모두 인원 제한이 없습니다. 하단 보관함은 등급별·캐릭터별로 자동 정리되며, [일괄보관]과 [펼치기(B)]로 등급별 대량 보관/출격이 가능합니다. 보관함 유닛도 조합식·무장 합체·인연 시너지가 100% 유지되며 자동 합성에서 보호됩니다.</p>
     <p><b>다중 선택 · 그룹 이동 · 위치 홀드</b><br>빈 바닥을 드래그해 박스 선택하거나 <b>전체선택(V / Ctrl+A)</b>·<b>Shift+클릭</b>으로 여러 팀을 묶어 <b>우클릭</b> 또는 <b>드래그</b>로 한 번에 이동하세요. <b>홀드(H)</b>는 선택 유닛 위치 고정, <b>전체홀드(G)</b>는 전장 전체 고정입니다.</p>
     <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>선택 구매(E): 1성(50G) · 2성 희귀(150G) · 보스 처치 시 무료 선택권 지급</p>
-    <p>Space/S 소환　V 전체선택　H 홀드　G 전체홀드　X 흔들림<br>Q/W 도박　E 선택구매　B 보관함　R 도감　F 속도　P 정지</p>`,
+    <p>Space/S 소환　V 전체선택　H 홀드　G 전체홀드　X 흔들림<br>Q/W 도박　E 선택구매　B 보관함　R 도감　F 속도　P 정지　D 딜량표</p>`,
     [[backLabel, backAction]], fromScreen)
 }
 
@@ -1431,6 +1498,7 @@ function drawTacticsDialog() {
     refresh()
   }
 }
+command('damage-log', () => openDamage())
 command('tactic-log', openTactics)
 
 command('start', () => {
@@ -1589,6 +1657,10 @@ for (const [id, gems] of [['lucky', 2], ['jackpot', 5]]) {
 }
 
 document.addEventListener('keydown', e => {
+  if (damagePanel.open) {
+    if (e.code === 'KeyD' && !e.repeat && !e.ctrlKey && !e.metaKey) damagePanel.close()
+    return
+  }
   if (!game || tacticDialog.open || archiveDialog.open || contractDialog.open) return
   if (e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyA' && screen === 'playing' && !modal.open && drawer.hidden) {
     e.preventDefault()
@@ -1813,7 +1885,7 @@ function frame(now) {
         setScreen('playing')
         refresh()
       }
-    } else if (screen === 'playing' && !modal.open && !tacticDialog.open) {
+    } else if (screen === 'playing' && !modal.open && !tacticDialog.open && !(damagePanel.open && damageFrozen)) {
       if (game.tarotEvent) {
         simAccum = 0
         juice.stopMs = Math.max(0, juice.stopMs - rawDtMs)
@@ -1836,6 +1908,13 @@ function frame(now) {
         }
       }
       gfx.paint(game, hover, drag, shakeOffset(), highlightRecipeId, selectBox)
+      if (damagePanel.open) {
+        if (game.draft || game.result) damagePanel.close()
+        else if (now - lastDamageUpdate >= 250) {
+          drawDamage()
+          lastDamageUpdate = now
+        }
+      }
       if (game.draft) openTactics()
       if (now - lastHud > 75 || game.result || game.draft) {
         refresh()

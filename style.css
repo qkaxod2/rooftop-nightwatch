@@ -2330,8 +2330,9 @@ dialog#modal.endless-modal #options button:last-child {
 }
 
 /* Tactical orders */
-#stage:not([data-screen="playing"]) #tactic-log { display: none; }
-#tactic-log {
+#stage:not([data-screen="playing"]) #battle-logs { display: none; }
+#battle-logs {
+  display: flex; gap: 5px;
   position: absolute;
   left: 12px;
   top: 46px;
@@ -2393,7 +2394,8 @@ dialog#modal.endless-modal #options button:last-child {
 .tactic-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 18px; }
 #tactic-action { min-height: 42px; color: var(--cyan); border-color: currentColor; }
 @media (max-width: 900px), (max-height: 550px) and (pointer: coarse) {
-  #tactic-log { top: 30px; left: 4px; padding: 0 6px; font-size: 11px; }
+  #battle-logs { top: auto; bottom: 4px; left: 4px; height: 32px; }
+  #battle-logs button { padding: 0 6px; font-size: 11px; }
 }
 @media (max-width: 640px), (max-height: 480px) {
   #tactic-title { font-size: 19px; margin-bottom: 10px; }
@@ -2459,7 +2461,6 @@ dialog#modal.endless-modal #options button:last-child {
 }
 @media (max-width:900px), (max-height:550px) and (pointer:coarse) {
   #wave-notice { font-size: clamp(10px,2.85vw,12px); max-width: 100%; white-space: pre-line; }
-  #tactic-log { top: auto; bottom: 4px; min-height: 32px; }
   #fortune-btn { inset: auto 5px 4px auto; }
   #top-hud .hud-controls { grid-column: 1 / -1; }
   .hud-controls .auto-btn { min-width: 0; padding: 0 2px; gap: 1px; }
@@ -2514,4 +2515,44 @@ dialog#modal.endless-modal #options button:last-child {
   #bench-slots { height: 36px; }
   #recipe-tracker { max-height: 48px; overflow-y: auto; }
   .title-sub, .title-footer { display: none; }
+}
+
+/* Damage report */
+#battle-logs button { color: var(--cyan); border-color: currentColor; }
+#battle-logs #tactic-log { color: var(--gold); }
+.damage-result {
+  margin-top: 10px; width: 100%; min-height: 42px; padding: 6px;
+  color: var(--gold); border-color: #796637; white-space: normal;
+}
+#damage-panel[open] {
+  display: flex; flex-direction: column; gap: 12px;
+  width: min(650px,96vw); max-width: 96vw; max-height: 94svh;
+  font-variant-numeric: tabular-nums;
+}
+#damage-panel h2 { margin: 0; }
+#damage-panel p { font-size: 12px; margin: 0; }
+.damage-controls { display: flex; gap: 8px; }
+.damage-controls:has(select[hidden]) { display: none; }
+#damage-range {
+  flex: 1; min-width: 0; min-height: 40px; background: var(--slate);
+  padding: 0 6px; color: var(--ivory); border: 1px solid #58637c; font: inherit;
+}
+#damage-summary { color: var(--cyan); font-size: 14px; }
+#damage-scroll { overflow: auto; min-height: 75px; overscroll-behavior: contain; }
+#damage-panel table { border-spacing: 0; width: 100%; font-size: 14px; text-align: right; }
+#damage-panel :is(td,th) { padding: 10px 6px; border-bottom: 1px solid #2e354b; white-space: nowrap; }
+#damage-panel thead th { position: sticky; top: 0; background: var(--slate); color: #b3c0dc; }
+#damage-panel th:first-child { text-align: left; }
+#damage-panel tbody th {
+  background: linear-gradient(to right,#235064 var(--share),transparent 0) bottom left / 100% 3px no-repeat;
+  white-space: normal; overflow-wrap: anywhere;
+}
+#damage-panel td:nth-child(3) { color: var(--cyan); }
+#damage-panel tbody tr:first-child th { color: var(--gold); }
+#damage-panel .damage-empty { text-align: center; color: #c1cbe1; }
+@media (max-width:540px), (max-height:500px) {
+  #damage-panel[open] { padding: 10px; gap: 7px; }
+  #damage-panel table, #damage-panel p { font-size: clamp(10px,3vw,13px); }
+  #damage-panel :is(td,th) { padding: 9px 2px; }
+  #damage-panel button, #damage-range, #damage-summary { font-size: 12px; }
 }

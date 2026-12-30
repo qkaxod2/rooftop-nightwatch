@@ -37,6 +37,7 @@ export function recordResult(records, match) {
   const win = match.result === 'victory'
   const entry = {
     wave:match.wave, win, endless:match.endless, score:risk(match.contracts),
+    damage:match.damageRanking(),
     seconds:Math.ceil(match.combatSeconds), kills:match.kills,
     contracts:[...match.contracts], perks:[...match.perks], enhanced:[...match.enhanced],
     bonds:match.activeBonds().map(b => b.id),

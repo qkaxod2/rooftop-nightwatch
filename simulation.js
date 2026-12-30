@@ -214,6 +214,8 @@ export class Match {
     this.rareTickets = 0
     this.summonBase = 20
     this.levels = {physical:0, magic:0, debuffer:0}
+    this.damageTotals = new Map()
+    this.waveDamage = new Map()
     this.time = this.wave = this.remaining = this.kills = 0
     this.timeFreeze = 0
     this.boss = null
@@ -1751,10 +1753,27 @@ export class Match {
     const finalAmt = amount * surge
     const isSkill = kind === 'skill' || kind === 'dot'
     const crit = canCrit ? (Math.random() < this.calcCritChance(source, target, { skill: kind === 'skill', baseCrit })) : false
-    this.damage(source, target, finalAmt, crit, heavy, isSkill)
+    this.damage(source, target, finalAmt, crit, heavy, isSkill, kind === 'dot' ? target.burnCredit : source.def.id)
     return finalAmt
   }
-  damage(u, e, amount, crit = false, heavy = false, isSkill = false) {
+  damageRanking(wave = null) {
+    const ledger = wave == null ? this.damageTotals : this.waveDamage.get(wave)
+    if (!ledger) return []
+    // Detach snapshots so an endless run cannot change the wave 60 record.
+    return Array.from(ledger.values(), row => ({...row})).sort((a, b) => b.total - a.total)
+  }
+  creditDamage(id, amount, boss) {
+    if (!id || !(amount > 0)) return
+    let wave = this.waveDamage.get(this.wave)
+    if (!wave) this.waveDamage.set(this.wave, wave = new Map())
+    for (const ledger of [this.damageTotals, wave]) {
+      let row = ledger.get(id)
+      if (!row) ledger.set(id, row = {id, total:0, boss:0})
+      row.total += amount
+      if (boss) row.boss += amount
+    }
+  }
+  damage(u, e, amount, crit = false, heavy = false, isSkill = false, creditId = u.def.id) {
     if (e.hp <= 0) return
     const isPhys = u.def.damageType === 'physical' || u.def.damageType === 'hybrid'
     const isMagSkill = isSkill && u.def.damageType === 'magic'
@@ -1772,6 +1791,8 @@ export class Match {
     const before = e.hp
     e.hp -= Math.round(amount * (1 - resist) * (1 + e.vuln) * (crit ? critMult : 1))
     if (e.boss) checkPhase(this, e)
+    // Count actual HP lost after phase gates, excluding overkill and despawns.
+    this.creditDamage(creditId, before - Math.max(0, e.hp), e.boss)
     const n = before - e.hp
     e.flash = .065
     const force = (crit || heavy ? 7 : 4) / (distance(e, u) || 1)
@@ -2014,6 +2035,7 @@ export class Match {
       if (skill && ['gumiho_fire','rapier_flame'].includes(id)) {
         e.burn = 3
         e.caster = u
+        e.burnCredit = u.def.id
         e.fireCd = .5
       }
       const angelsThr = this.hasBond('angels_of_death') ? .42 : .35
