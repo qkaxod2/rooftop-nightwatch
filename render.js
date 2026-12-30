@@ -75,8 +75,8 @@ function text(ctx, str, x, y, color, size = 14) {
   ctx.fillStyle = color
   ctx.fillText(str, x, y)
 }
-function sprite(ctx, a, x, y, scale) {
-  const d = a.skin || a.def, state = d.states[a.state]
+function sprite(ctx, a, x, y, scale, d = a.def) {
+  const state = d.states[a.state]
   const age = a.state === 'attack' || a.state === 'skill' ? a.age / (a.cycle || 1) : a.age
   const frame = Math.floor(age * state.fps)
   const n = state.loop ? frame % state.frame_count : Math.min(frame, state.frame_count - 1)
@@ -642,7 +642,31 @@ function shard(ctx, x, y, radius, color) {
   }
 }
 
-function encounterSprite(ctx, e, x, y, ds, time) {
+// Each block of three rows contains four walk, stun and dissolve frames.
+export function encounterSkins(image) {
+  const keys = ['iron', 'shade', 'brood', 'beast', 'eclipse', 'smuggler', 'elite', 'larva']
+  return Object.fromEntries(keys.map((key, index) => {
+    const row = index * 3
+    return [key, {
+      image, frameWidth:64, frameHeight:64, pivot:{x:32, y:59},
+      states:{
+        walk:{row, frame_count:4, fps:key === 'smuggler' ? 11 : 8, loop:true},
+        stun:{row:row + 1, frame_count:4, fps:7, loop:true},
+        death:{row:row + 2, frame_count:4, fps:6, loop:false}
+      }
+    }]
+  }))
+}
+
+export function encounterKey(e) {
+  if (e.boss) return e.profile.kind
+  if (e.minion === 'echo') return 'shade'
+  if (e.minion === 'larva') return 'larva'
+  if (e.smuggler) return 'smuggler'
+  if (e.elite) return 'elite'
+}
+
+function encounterSprite(ctx, e, x, y, ds, time, skins) {
   const kind = e.profile?.kind
   const accent = e.profile?.color
   const bob = round(Math.sin(time * 5) * 4)
@@ -666,9 +690,11 @@ function encounterSprite(ctx, e, x, y, ds, time) {
       rect(ctx, p.x - 8, p.y - 8 + i * 5, 16, 3, accent || '#ffd452')
     }
   }
-  const scale = e.boss ? (e.skin ? 1.5 : 1.18) : e.fragment || e.minion === 'larva' ? .52
-    : e.minion === 'echo' ? 1.15 : e.elite ? .98 : .84
-  sprite(ctx, e, x, y, scale * ds)
+  const skin = skins[encounterKey(e)]
+  const scale = e.boss ? (skin ? kind === 'eclipse' ? 1.85 : 2 : 1.18)
+    : e.minion === 'echo' ? 1.65 : e.minion === 'larva' ? 1.1
+    : e.smuggler ? 1.4 : e.elite ? 1.15 : e.fragment ? .52 : .84
+  sprite(ctx, e, x, y, scale * ds, skin)
   if (e.hp <= 0) return
   if (kind === 'iron' && !e.broken) {
     for (const side of [-1, 1]) {
@@ -699,7 +725,7 @@ function monster(ctx, atlas, e, time, chickenMode = false) {
   if (e.hp <= 0 && e.age > .65) ctx.globalAlpha = Math.max(.2, round((.95 - e.age) / .3 * 4) / 4)
   if (e.boss && e.hp > 0) ring(ctx, {x, y}, 54 + pulse * 3, pulse ? ivory : e.profile.color, time * 3, 7, 0.34)
   shadow(ctx, x, y, (e.boss ? 86 : e.fragment ? 26 : 42) * ds)
-  encounterSprite(ctx, e, x, y, ds, time)
+  encounterSprite(ctx, e, x, y, ds, time, atlas.encounters)
   ctx.restore()
   if (e.hp <= 0) return
   const w = e.boss ? 94 : e.fragment ? 24 : 38

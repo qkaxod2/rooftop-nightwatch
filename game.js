@@ -3,7 +3,7 @@ import { TACTICS, DRAFT_COST, DRAFT_WAVES, ENHANCEMENTS } from './tactics.js'
 import { STAGE_W, STAGE_H } from './arena.js'
 import { Match, FINAL_WAVE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
 import { icons } from './icons.js'
-import { loadImage, loadAtlas, renderer, portrait } from './render.js'
+import { loadImage, loadAtlas, encounterSkins, renderer, portrait } from './render.js?v=ba23993'
 import { sfx } from './audio.js'
 
 const $ = id => document.getElementById(id)
@@ -1877,7 +1877,7 @@ async function init() {
   const loadingBar = $('loading-bar')
   const loadingText = $('loading-text')
   let loaded = 0
-  let total = 70
+  let total = 71
   const tickLoad = () => {
     loaded++
     const pct = Math.min(100, Math.round((loaded / total) * 100))
@@ -1896,9 +1896,10 @@ async function init() {
   monsters = prepareMonsters(enemies)
   heroById = Object.fromEntries(data.map(d => [d.id, d]))
   houndDef = monsters.find(m => m.id === 'goblin_raider')
-  total = 7 + data.length + monsters.length
+  total = 8 + data.length + monsters.length
   await Promise.all([
     ...[...data, ...monsters].map(d => track(loadAtlas(d))),
+    track(loadImage('assets/monsters/encounters.png')).then(img => { atlas.encounters = encounterSkins(img) }),
     track(loadImage(atlas.atlasUrl)).then(img => { atlas.image = img })
   ])
   icons(atlas)

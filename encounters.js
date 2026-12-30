@@ -1,10 +1,10 @@
 // Order is shared by the wave forecast and the actual spawn.
 const rotation = [
   {kind:'lord', name:'적월 균열군주', hint:'포효 산개', color:'#ff6689'},
-  {kind:'iron', skin:'skeleton_soldier', name:'흑철 중갑집행관', hint:'방깎 + 저주', color:'#8adaff'},
-  {kind:'shade', skin:'necro_wraith', name:'환영 야습자', hint:'표식·화상', color:'#d19aff'},
-  {kind:'brood', skin:'void_slime', name:'공허 모체', hint:'광역·기절', color:'#88f3b3'},
-  {kind:'beast', skin:'orc_brute', name:'심연 폭주수', hint:'둔화·강기절', color:'#ffac58'}
+  {kind:'iron', name:'흑철 중갑집행관', hint:'방깎 + 저주', color:'#8adaff'},
+  {kind:'shade', name:'환영 야습자', hint:'표식·화상', color:'#d19aff'},
+  {kind:'brood', name:'공허 모체', hint:'광역·기절', color:'#88f3b3'},
+  {kind:'beast', name:'심연 폭주수', hint:'둔화·강기절', color:'#ffac58'}
 ]
 const finalBoss = {kind:'eclipse', name:'종언의 적월성주', hint:'산개·수호석 파괴', color:'#ff375f'}
 
@@ -54,7 +54,6 @@ function summon(game, boss, kind, offsets, hpFraction, speed) {
     add.owner = boss
     if (kind === 'echo') {
       add.life = 7
-      add.skin = boss.skin
     }
     if (kind === 'larva') add.fuse = 4
     // No new target during an ongoing AoE or the monster update loop.

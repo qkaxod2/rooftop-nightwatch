@@ -1706,10 +1706,7 @@ export class Match {
     const baseTilesPerSec = 1.23 + Math.min(.22, w * .015)
     const speed = boss ? 118 : smuggler ? 285 : baseTilesPerSec * TILE_SIZE * def.speedMult * (kind === 'rush' ? 1.3 : 1)
     const e = this.makeEnemy(def, boss, 0, speed, hp)
-    if (boss) {
-      initBoss(e, w, profile)
-      e.skin = this.monsters.find(d => d.id === e.profile.skin)
-    }
+    if (boss) initBoss(e, w, profile)
     if (smuggler) {
       e.smuggler = true
       e.def = {...def, name:'균열 밀수꾼'}
