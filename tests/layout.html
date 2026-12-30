@@ -14,7 +14,7 @@ output{display:block;padding:8px 0;color:#8de6e9}
 <button data-size="844x390">가로 844</button>
 <button data-size="1280x720">PC</button>
 <output>화면 준비 중</output>
-<iframe title="게임 화면" width="390" height="844" src="../"></iframe>
+<iframe title="게임 화면" width="390" height="844" src="../index.html?v=554fd78"></iframe>
 <script type="module">
 const frame=document.querySelector('iframe')
 for(const button of document.querySelectorAll('button')) {
@@ -38,7 +38,7 @@ setInterval(()=>{
   }
   const dock=doc.querySelector("#unit-dock")
   const primary=doc.querySelector(".dock-primary")
-  if(dock?.offsetWidth && primary?.offsetWidth && frame.clientWidth<=900 &&
+  if(stage.dataset.screen==="playing" && dock?.offsetWidth && primary?.offsetWidth && frame.clientWidth<=900 &&
      dock.getBoundingClientRect().bottom > primary.getBoundingClientRect().top + 1)
     names.push("unit-dock")
   out.textContent=frame.width+' × '+frame.height+' · '+stage.dataset.screen+' · '+(names.length?'영역 벗어남 '+names.join(', '):'주요 영역 정상')
