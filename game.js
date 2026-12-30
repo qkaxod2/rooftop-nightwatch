@@ -1,5 +1,7 @@
+import { CONTRACTS, risk, readArchive, saveArchive, recordResult } from './campaign.js'
+import { TACTICS, DRAFT_COST, DRAFT_WAVES, ENHANCEMENTS } from './tactics.js'
 import { STAGE_W, STAGE_H } from './arena.js'
-import { Match, FINAL_WAVE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, PICK_COST, RARE_PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
+import { Match, FINAL_WAVE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
 import { icons } from './icons.js'
 import { loadImage, loadAtlas, renderer, portrait } from './render.js'
 import { sfx } from './audio.js'
@@ -210,8 +212,8 @@ function drawPickShop() {
           if (!runAutoSweep()) select(u.squad.uid)
           else if (!game.selectedSquad()) select(game.squads[0]?.uid || 0)
           const stillCan = pickTab === 0
-            ? (game.tickets > 0 || game.gold >= PICK_COST)
-            : (game.rareTickets > 0 || game.gold >= RARE_PICK_COST)
+            ? (game.tickets > 0 || game.gold >= game.pickCost(0))
+            : (game.rareTickets > 0 || game.gold >= game.pickCost(1))
           if (!stillCan && game.tickets === 0 && game.rareTickets === 0) setPickOpen(false)
           else drawPickShop()
           refresh()
@@ -221,7 +223,7 @@ function drawPickShop() {
     }
   }
   const tixCount = pickTab === 0 ? game.tickets : game.rareTickets
-  const cost = pickTab === 0 ? PICK_COST : RARE_PICK_COST
+  const cost = pickTab === 0 ? game.pickCost(0) : game.pickCost(1)
   const hasTicket = tixCount > 0
   const status = $('pick-status')
   put(status, hasTicket ? `${pickTab === 0 ? '1성' : '희귀'} 선택권 ${tixCount}장 (무료!)` : `${cost}G`)
@@ -592,10 +594,11 @@ function updateUnitDock(craftable) {
   const highTier = d.rank >= 3
   const awakenOpt = highTier ? game.awakenOption(u, false) : null
   const canAwaken = Boolean(awakenOpt && game.gems >= (awakenOpt.gems || 0))
-  $('merge').disabled = d.noMerge ? true : (highTier ? !canAwaken : n < 3)
-  put($('merge').querySelector('.micro'), d.noMerge ? '1기한정' : highTier ? (awakenOpt?.gems ? `각성 ${awakenOpt.gems}◆` : '각성') : '합성')
+  const militia = game.militiaActive(sq)
+  $('merge').disabled = militia || d.noMerge || (highTier ? !canAwaken : n < 3)
+  put($('merge').querySelector('.micro'), militia ? '결사대' : d.noMerge ? '1기한정' : highTier ? (awakenOpt?.gems ? `각성 ${awakenOpt.gems}◆` : '각성') : '합성')
   const armedMeta = d.rank === 4 ? ARMED_FUSIONS.find(f => f.id === d.id) : null
-  $('merge').title = d.rank === 4
+  $('merge').title = militia ? '말단 결사대 · 보관함에서 합성 가능' : d.rank === 4
     ? `무장 각성 · 별당 공격력 +120% · 공속 +15% (${armedMeta?.awakenHint || '동일 무장'})`
     : highTier
       ? '동일 전설 유닛으로 각성 · 별당 공격력 +120% · 공속 +15% · 스킬 강화'
@@ -702,7 +705,12 @@ function updateTracker() {
 }
 
 function refresh() {
-  const count = game.enemies.length
+  const count = game.threat
+  const notice = $('wave-notice')
+  put(notice, game.warning)
+  notice.classList.toggle('overflow', game.overLimit > 0)
+  $('tactic-log').hidden = !game.perks.size && !game.contracts.size
+  put('tactic-log', (game.contracts.size ? '위험 ' + risk(game.contracts) + ' · ' : '') + '지령 ' + game.perks.size + '/' + DRAFT_WAVES.length)
   put('gold', game.gold)
   put('gems', game.gems)
   put('used', game.units.length)
@@ -710,16 +718,17 @@ function refresh() {
   put('wave', String(game.wave || 1).padStart(2, '0'))
   put('limit', game.endless ? '/∞' : '/' + FINAL_WAVE)
   put('count', count)
+  put('capacity', '/' + game.capacity)
   const fill = $('fill')
-  fill.style.width = Math.min(100, count / 60 * 100) + '%'
-  fill.style.backgroundColor = count > 45 ? '#ff2c54' : count > 30 ? '#ff6f8c' : '#f5476c'
-  fill.classList.toggle('danger-pulse', count > 45)
+  fill.style.width = Math.min(100, count / game.capacity * 100) + '%'
+  fill.style.backgroundColor = count > game.capacity * .75 ? '#ff2c54' : count > game.capacity * .5 ? '#ff6f8c' : '#f5476c'
+  fill.classList.toggle('danger-pulse', count > game.capacity * .75)
   $('start').hidden = !!game.wave
   const timerBox = $('timer-box')
   timerBox.hidden = !game.wave
   if (game.wave) {
     const isFinal = !game.boss && !game.endless && game.wave === FINAL_WAVE
-    const totalSec = game.boss ? 45 : 24
+    const totalSec = game.boss ? game.bossLimit : 24
     const leftSec = Math.max(0, game.boss ? game.bossTime : game.waveTime)
     const sec = Math.ceil(leftSec)
     const isFrozen = (game.timeFreeze || 0) > 0 || Boolean(game.tarotEvent)
@@ -743,12 +752,12 @@ function refresh() {
   $('jackpot').classList.toggle('poor', game.gems < 5)
   const hasAnyTicket = game.tickets > 0 || game.rareTickets > 0
   $('pick-toggle').classList.toggle('has-ticket', hasAnyTicket)
-  $('pick-toggle').classList.toggle('poor', !hasAnyTicket && game.gold < PICK_COST)
+  $('pick-toggle').classList.toggle('poor', !hasAnyTicket && game.gold < game.pickCost(0))
   const pickLabel = (game.tickets > 0 && game.rareTickets > 0)
     ? `1성${game.tickets}·희${game.rareTickets}`
     : game.tickets > 0 ? `무료 x${game.tickets}`
     : game.rareTickets > 0 ? `희귀 x${game.rareTickets}`
-    : `${PICK_COST}G`
+    : `${game.pickCost(0)}G`
   put('pick-cost', pickLabel)
   if (!pickPop.hidden) drawPickShop()
   const available = game.craftableRecipes()
@@ -913,7 +922,7 @@ function drawBonds() {
       chip.className = 'chip' + (has ? ' owned' : '')
       chip.style.setProperty('--tier', borders[unit.rank])
       chip.innerHTML = `<canvas width="34" height="34"></canvas>
-        <b>${ranks[unit.rank]} ${need === 3 ? 'x3 분대' : '배치'}${has ? ' <em>✓</em>' : ''}</b><span>${unit.name}</span>`
+        <b>${ranks[unit.rank]} ${need === 3 ? 'x3 분대' : '배치'}${has ? ' <em>✓</em>' : isOn ? ' <em>인장</em>' : ''}</b><span>${unit.name}</span>`
       portrait(chip.querySelector('canvas'), unit)
       pairBox.append(chip)
     }
@@ -956,13 +965,112 @@ function closeCodex() {
   $('recipes').setAttribute('aria-expanded', 'false')
 }
 
-function initMatch() {
+const archiveDialog = $('archive')
+const records = readArchive()
+let storageFailed = false
+
+function saveResult() {
+  if (game.recorded || !game.result) return
+  recordResult(records, game)
+  storageFailed = !saveArchive(records)
+}
+
+function timeLabel(seconds) {
+  return Math.floor(seconds / 60) + '분 ' + String(seconds % 60).padStart(2, '0') + '초'
+}
+
+// Stored values are rendered as text, never as markup.
+function entryNode(parent, tag, text, cls = '') {
+  const node = document.createElement(tag)
+  node.textContent = text
+  node.className = cls
+  parent.append(node)
+  return node
+}
+
+function showArchive() {
+  const box = $('archive-body')
+  box.replaceChildren()
+  const stats = entryNode(box, 'div', '', 'record-stats')
+  for (const [label,value] of [['최고 웨이브',records.wave], ['방어 성공',records.wins + '회'],
+    ['최고 위험도',records.wins ? records.risk : '—'], ['최단 전투',records.fastest ? timeLabel(records.fastest) : '—']]) {
+    const el = entryNode(stats,'div',label)
+    entryNode(el,'strong',value)
+  }
+  entryNode(box,'p',storageFailed ? '저장소 접근 불가 · 이번 탭에서만 유지됩니다.' :
+    '이 브라우저에 저장 · 전투 시간은 배속에 관계없이 게임 시간 기준')
+  const names = (defs, ids) => defs.filter(d => ids.includes(d.id)).map(d => d.name).join(' · ') || '없음'
+  function snapshot(item, label) {
+    const block = entryNode(box, 'details', '')
+    entryNode(block, 'summary', label + '　W' + item.wave + ' · 위험 ' + item.score + ' · ' + timeLabel(item.seconds))
+    entryNode(block,'p','처치 ' + item.kills + '　계약 ' + names(CONTRACTS, item.contracts))
+    entryNode(block,'p','지령　' + item.perks.map(id => (TACTICS.find(c=>c.id===id)?.name || id) + (item.enhanced.includes(id) ? '⁺' : '')).join(' · '))
+    entryNode(block,'p','인연　' + names(BONDS, item.bonds))
+    for (const bench of [false,true]) {
+      const list = item.roster.filter(r => !!r[3] === bench).map(([id,n,stars]) =>
+        (game.byId[id]?.name || id) + (n > 1 ? ' ×' + n : '') + (stars ? ' ★' + stars : ''))
+      entryNode(block,'p',(bench ? '보관　' : '출격　') + (list.join(' · ') || '없음'))
+    }
+  }
+  if (records.best) snapshot(records.best,'최고 기록')
+  if (!records.history.length) entryNode(box,'p','첫 작전을 마치면 이곳에 편성과 전술 지령이 기록됩니다.')
+  else entryNode(box,'h3','최근 작전')
+  for (const item of records.history) snapshot(item, item.win ? '방어 성공' : item.endless ? '무한 종료' : '방어 실패')
+  const heroes = entryNode(box,'details','')
+  entryNode(heroes,'summary','영웅 출격 클리어 · 최고 각성　' + data.filter(d=>records.heroes[d.id]?.cleared).length + '/' + data.length)
+  const grid = entryNode(heroes,'div','','roster-log')
+  for (const d of data) {
+    const rec = records.heroes[d.id]
+    entryNode(grid,'span',(rec?.cleared ? '✓ ' : '') + d.name + (rec?.stars ? ' ★' + rec.stars : ''),rec?.cleared ? 'earned' : '')
+  }
+  const bonds = entryNode(box,'details','')
+  entryNode(bonds,'summary','인연 달성　' + records.bonds.length + '/' + BONDS.length)
+  for (const b of BONDS) {
+    const active = records.bonds.includes(b.id)
+    entryNode(bonds,'p',(active ? '✓ ' : '○ ') + b.name, active ? 'earned' : '')
+  }
+  archiveDialog.showModal()
+  archiveDialog.scrollTop = 0
+}
+$('title-archive').onclick = showArchive
+$('archive-close').onclick = () => archiveDialog.close()
+const contractDialog = $('contracts')
+function selectContracts() {
+  if (!records.wins) return startDeploy()
+  sfx.unlock()
+  const selected = new Set()
+  const list = $('clauses')
+  list.replaceChildren()
+  const update = () => put('risk-total', risk(selected) + ' / 20')
+  for (const clause of CONTRACTS) {
+    const button = entryNode(list,'button','')
+    entryNode(button,'strong',clause.name + '　+' + clause.points)
+    entryNode(button,'span',clause.desc)
+    button.setAttribute('aria-pressed','false')
+    button.onclick = () => {
+      if (!selected.delete(clause.id)) selected.add(clause.id)
+      button.setAttribute('aria-pressed',String(selected.has(clause.id)))
+      update()
+    }
+  }
+  update()
+  $('contract-play').onclick = () => {
+    contractDialog.close()
+    startDeploy(selected)
+  }
+  contractDialog.showModal()
+}
+$('contract-back').onclick = () => contractDialog.close()
+
+function initMatch(contracts = new Set()) {
   lastPortrait = undefined
   lastTrackerSig = ''
   highlightRecipeId = ''
   clearTimeout(ultTimer)
   $('ult-cutin').hidden = true
   game = new Match(data, notify, monsters, triggerJuice, triggerUltCutin)
+  game.contracts = new Set(contracts)
+  put($('title-play').querySelector('.ko'), records.wins ? '출격 준비' : '출격 시작')
   updateAutoUI()
   const initialSq = game.squads.find(s => s.def.id === 'blonde_sword') || game.squads[0]
   select(initialSq?.uid || 0)
@@ -991,12 +1099,12 @@ function initMatch() {
   refresh()
 }
 
-function startDeploy() {
+function startDeploy(contracts = new Set()) {
   if (screen !== 'title') return
   sfx.unlock()
   sfx.play()
   closeCodex()
-  initMatch()
+  initMatch(contracts)
   deployAge = 0
   simAccum = 0
   setScreen('deploying')
@@ -1004,7 +1112,7 @@ function startDeploy() {
 
 function restartMatch() {
   sfx.play()
-  initMatch()
+  initMatch(game.contracts)
   setScreen('playing')
 }
 
@@ -1042,6 +1150,7 @@ function show(title, html, options, targetScreen = screen) {
 
 function startDefeatSequence() {
   if (defeatActive) return
+  saveResult()
   closeCodex()
   setGambleOpen(false)
   setPickOpen(false)
@@ -1067,16 +1176,20 @@ function startDefeatSequence() {
 }
 
 function finish() {
+  saveResult()
   const won = game.result === 'victory'
   if (won) {
     const options = [['타이틀로', returnToTitle], ['다시 시작', restartMatch], ['무한 모드', () => {
       game.result = ''
       game.endless = true
+      game.recorded = false
       setScreen('playing')
       game.next()
     }]]
     show('방어 성공!', FINAL_WAVE + ' 웨이브를 모두 막았습니다!'
-      + '<p>WAVE ' + game.wave + ' · 처치 ' + game.kills + '</p>', options, 'result')
+      + '<p>위험도 ' + risk(game.contracts) + ' · ' + timeLabel(Math.ceil(game.combatSeconds)) + ' · 처치 ' + game.kills + '</p>'
+      + '<p>야경 위험도 계약 해금 · 무한 모드는 65웨이브부터 더블 보스, 70웨이브부터 지령 강화·교체</p>'
+      + (storageFailed ? '<p>기록을 저장할 수 없어 이 탭에서만 유지됩니다.</p>' : ''), options, 'result')
     return
   }
   const highCount = [...game.squads, ...game.bench].filter(s => s.def.rank >= 3).length
@@ -1100,7 +1213,7 @@ function finish() {
     return
   }
   const isBoss = defeatReason.includes('보스') || (game.result && game.result.includes('보스'))
-  const badgeText = isBoss ? 'BOSS TIME OVER' : 'LIMIT 60/60'
+  const badgeText = isBoss ? 'BOSS TIME OVER' : `LIMIT ${game.capacity}/${game.capacity}`
   const html = `<div class="defeat-summary">
     <div class="defeat-badge">${badgeText}</div>
     <p class="defeat-reason">${reasonText}</p>
@@ -1122,7 +1235,9 @@ function help(fromScreen = 'paused') {
   const backAction = fromScreen === 'title'
     ? () => { sfx.back(); setScreen('title') }
     : () => pause()
-  show('게임 방법', `<p><b>60 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 보스 포효 원형 경고(붉은 원)가 뜨면 분대를 드래그해 피하세요. 맞으면 1.6초간 기절합니다.</p>
+  show('게임 방법', `<p><b>60 웨이브 방어</b><br>수용 한도를 3초간 초과하거나 보스를 제한시간 안에 처치하지 못하면 패배합니다. 보스 포효 원형 경고(붉은 원)가 뜨면 분대를 드래그해 피하세요. 맞으면 1.6초간 기절합니다.</p>
+    <p><b>보스 · 밀수꾼</b><br>상단 예고에 맞춰 출격 분대를 바꾸세요. 표식·화상이 있으면 환영 본체를 추적하며, 적월 개기에는 사거리 안의 수호석을 먼저 공격합니다. 황금 밀수꾼은 한 바퀴를 돌면 사라집니다. 놓쳐도 수용 한도와 보상에 불이익이 없습니다.</p>
+    <p><b>전술 지령</b><br>10·20·30·40·50 웨이브를 정리하면 전투가 멈춥니다. 지령 3개 중 하나를 선택하세요. 보석 1개로 매번 한 차례 다시 뽑을 수 있습니다. 전장 왼쪽 상단의 지령 버튼으로 보유 효과를 확인하세요.</p>
     <p><b>자율 이동 · 무제한 보관함 · 일괄보관</b><br>출격 분대와 보관함 모두 인원 제한이 없습니다. 하단 보관함은 등급별·캐릭터별로 자동 정리되며, [일괄보관]과 [펼치기(B)]로 등급별 대량 보관/출격이 가능합니다. 보관함 유닛도 조합식·무장 합체·인연 시너지가 100% 유지되며 자동 합성에서 보호됩니다.</p>
     <p><b>다중 선택 · 그룹 이동 · 위치 홀드</b><br>빈 바닥을 드래그해 박스 선택하거나 <b>전체선택(V / Ctrl+A)</b>·<b>Shift+클릭</b>으로 여러 팀을 묶어 <b>우클릭</b> 또는 <b>드래그</b>로 한 번에 이동하세요. <b>홀드(H)</b>는 선택 유닛 위치 고정, <b>전체홀드(G)</b>는 전장 전체 고정입니다.</p>
     <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>선택 구매(E): 1성(50G) · 2성 희귀(150G) · 보스 처치 시 무료 선택권 지급</p>
@@ -1169,7 +1284,7 @@ titleItems.forEach((el, idx) => {
     if (titleIndex !== idx) setTitleIndex(idx, true)
   }
 })
-$('title-play').onclick = startDeploy
+$('title-play').onclick = selectContracts
 $('title-codex').onclick = () => {
   sfx.unlock()
   sfx.nav()
@@ -1231,6 +1346,93 @@ function command(id, action, keepGamble = false) {
     refresh()
   }
 }
+const tacticDialog = $('tactics')
+tacticDialog.oncancel = event => {
+  if (game.draft) event.preventDefault()
+}
+
+function openTactics() {
+  simAccum = 0
+  cancelDrag()
+  closeCodex()
+  setBenchOpen(false)
+  setPickOpen(false)
+  setGambleOpen(false)
+  drawTacticsDialog()
+  tacticDialog.showModal()
+}
+
+function drawTacticsDialog() {
+  const draft = game.draft
+  const remodel = draft && game.endless && game.perks.size === 5
+  const owned = [...game.perks].map(id => TACTICS.find(card => card.id === id))
+  put('tactic-meta', 'WAVE ' + game.wave + '  /  ' + (draft ? '방어 성공' : '일시 정지'))
+  put('tactic-title', remodel ? '지령 개편 · 교체할 카드를 선택하거나 보유 지령 강화' : draft ? '전술 지령 선택' : '보유 전술 지령')
+  const choices = $('tactic-choices')
+  let replacement = null
+  function resume() {
+    tacticDialog.close()
+    sfx.play()
+    refresh()
+  }
+  $('tactic-keep').hidden = !remodel
+  $('tactic-keep').onclick = () => { if (remodel && game.finishDraft()) resume() }
+  choices.replaceChildren()
+  choices.hidden = !draft
+  for (const card of draft?.choices ?? []) {
+    const btn = document.createElement('button')
+    btn.dataset.group = card.group
+    btn.innerHTML = `<small>${card.group}</small><strong>${card.name}</strong><span>${card.desc}</span>`
+    btn.onclick = () => {
+      if (remodel) {
+        replacement = replacement === card ? null : card
+        for (const b of choices.children) b.setAttribute('aria-pressed', String(b === btn && !!replacement))
+        drawOwned()
+        return
+      }
+      if (game.chooseTactic(card.id)) resume()
+    }
+    choices.append(btn)
+  }
+  const list = $('tactic-owned')
+  function drawOwned() {
+    list.replaceChildren()
+    if (game.contracts.size) entryNode(list, 'p', '위험 ' + risk(game.contracts) + ' · ' +
+      CONTRACTS.filter(c => game.contracts.has(c.id)).map(c => c.desc).join(' / '))
+    for (const card of owned) {
+      const item = entryNode(list, 'div', '')
+      const enhanced = game.enhanced.has(card.id)
+      entryNode(item, 'b', card.name + (enhanced ? ' ⁺' : ''))
+      entryNode(item, 'span', card.desc + (enhanced ? '　강화 적용 · ' + ENHANCEMENTS[card.id] : ''))
+      if (!remodel) continue
+      if (replacement) {
+        entryNode(item, 'button', replacement.name + ' 교체').onclick = () => {
+          if (game.chooseTactic(replacement.id, card.id)) resume()
+        }
+      } else if (!enhanced) {
+        entryNode(item, 'button', '강화 · ' + ENHANCEMENTS[card.id]).onclick = () => {
+          if (game.upgradeTactic(card.id)) resume()
+        }
+      }
+    }
+  }
+  drawOwned()
+  const action = $('tactic-action')
+  action.disabled = !!draft && (draft.rerolled || game.gems < DRAFT_COST)
+  put(action, !draft ? '계속하기' : draft.rerolled ? '다시 뽑기 완료' : '다시 뽑기  ◆ ' + DRAFT_COST)
+  put('tactic-info', remodel ? '교체 시 기존 강화 소멸 · 보유 ◆ ' + game.gems : draft ? '하나를 선택하면 다음 웨이브 시작 · 보유 ◆ ' + game.gems
+    : '이번 작전에서만 유효 · ' + owned.length + '/' + DRAFT_WAVES.length)
+  action.onclick = () => {
+    if (!game.draft) return tacticDialog.close()
+    if (!game.rerollDraft()) return
+    sfx.nav()
+    drawTacticsDialog()
+    $('tactic-title').focus()
+    refresh()
+  }
+}
+command('tactic-log', openTactics)
+
 command('start', () => {
   if (!game.wave) {
     sfx.play()
@@ -1387,7 +1589,7 @@ for (const [id, gems] of [['lucky', 2], ['jackpot', 5]]) {
 }
 
 document.addEventListener('keydown', e => {
-  if (!game) return
+  if (!game || tacticDialog.open || archiveDialog.open || contractDialog.open) return
   if (e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyA' && screen === 'playing' && !modal.open && drawer.hidden) {
     e.preventDefault()
     if (!e.repeat) $('select-all').click()
@@ -1611,7 +1813,7 @@ function frame(now) {
         setScreen('playing')
         refresh()
       }
-    } else if (screen === 'playing' && !modal.open) {
+    } else if (screen === 'playing' && !modal.open && !tacticDialog.open) {
       if (game.tarotEvent) {
         simAccum = 0
         juice.stopMs = Math.max(0, juice.stopMs - rawDtMs)
@@ -1624,7 +1826,7 @@ function frame(now) {
         if (!juice.stopMs) {
           simAccum = Math.min(simAccum + Math.min(activeMs, 100) * speed / 1000, (1 / 60) * 10)
           let steps = 0
-          while (simAccum > 1e-6 && !juice.stopMs && !game.result && steps < 10) {
+          while (simAccum > 1e-6 && !juice.stopMs && !game.result && !game.draft && steps < 10) {
             const dt = Math.min(1 / 60, simAccum)
             game.step(dt)
             simAccum -= dt
@@ -1634,7 +1836,8 @@ function frame(now) {
         }
       }
       gfx.paint(game, hover, drag, shakeOffset(), highlightRecipeId, selectBox)
-      if (now - lastHud > 75 || game.result) {
+      if (game.draft) openTactics()
+      if (now - lastHud > 75 || game.result || game.draft) {
         refresh()
         lastHud = now
       }
@@ -1761,7 +1964,8 @@ async function init() {
       grantBossClear(wave = 20) {
         game.wave = wave
         const t = game.spawn(true)
-        game.damage(game.units[0], t, t.hp + 999999, false, false, false)
+        game.damage(game.units[0], t, t.max * 3)
+        if (t.hp > 0) game.damage(game.units[0], t, t.max * 3)
         refresh()
         return { tickets: game.tickets, rareTickets: game.rareTickets }
       },
