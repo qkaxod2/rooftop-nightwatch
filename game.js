@@ -702,7 +702,10 @@ function updateTracker() {
 }
 
 function refresh() {
-  const count = game.enemies.length
+  const count = game.threat
+  const notice = $('wave-notice')
+  put(notice, game.warning)
+  notice.classList.toggle('overflow', game.overLimit > 0)
   put('gold', game.gold)
   put('gems', game.gems)
   put('used', game.units.length)

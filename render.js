@@ -645,15 +645,15 @@ function monster(ctx, atlas, e, time, chickenMode = false) {
   ctx.save()
   if (e.hp <= 0 && e.age > .65) ctx.globalAlpha = Math.max(.2, round((.95 - e.age) / .3 * 4) / 4)
   if (e.boss && e.hp > 0) ring(ctx, {x, y}, 54 + pulse * 3, pulse ? '#ff8ba3' : crimson, time * 3, 7, 0.34)
-  shadow(ctx, x, y, (e.boss ? 86 : 42) * ds)
-  sprite(ctx, e, x, y, (e.boss ? 1.18 : 0.84) * ds)
+  shadow(ctx, x, y, (e.boss ? 86 : e.fragment ? 26 : 42) * ds)
+  sprite(ctx, e, x, y, (e.boss ? 1.18 : e.fragment ? .52 : e.elite ? .98 : .84) * ds)
   ctx.restore()
   if (e.hp <= 0) return
-  const w = e.boss ? 94 : 38
-  const barY = Math.max(46, round(y - (e.boss ? 104 : 60) * ds))
+  const w = e.boss ? 94 : e.fragment ? 24 : 38
+  const barY = Math.max(46, round(y - (e.boss ? 104 : e.fragment ? 38 : e.elite ? 70 : 60) * ds))
   rect(ctx, x - w/2 - 2, barY - 2, w + 4, 8, ink)
   rect(ctx, x - w/2, barY, w, 4, '#241320')
-  rect(ctx, x - w/2, barY, w * e.hp / e.max, 4, e.vuln ? '#d986ff' : crimson)
+  rect(ctx, x - w/2, barY, w * e.hp / e.max, 4, e.vuln ? '#d986ff' : e.elite ? '#ffb741' : crimson)
   rect(ctx, x - w/2, barY, w * e.hp / e.max, 1, '#ffc0cf')
   if (e.boss) text(ctx, 'BOSS', x, barY >= 62 ? barY - 11 : barY + 13, pulse ? '#ff9db3' : crimson, 15)
   if (e.vuln) stamp(ctx, atlas, 'hex_curse_mark', x - 16, y - 34, 20)

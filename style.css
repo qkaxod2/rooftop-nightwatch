@@ -2299,3 +2299,31 @@ dialog#modal.endless-modal #options button:last-child {
     .title-divider { margin-bottom: 4px; }
   }
 }
+
+#stage:not([data-screen="playing"]) #wave-notice,
+#wave-notice:empty { display: none; }
+#wave-notice {
+  position: absolute;
+  z-index: 8;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  white-space: nowrap;
+  pointer-events: none;
+  color: #80f4ee;
+  background: #090e1aeb;
+  border-bottom: 2px solid currentColor;
+  font-size: 15px;
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+#wave-notice.overflow {
+  z-index: 35;
+  color: white;
+  background: #ae1238;
+  border-color: #ff839b;
+}
+@media (max-width: 900px), (max-height: 550px) and (pointer: coarse) {
+  #wave-notice { top: 2px; font-size: 12px; padding: 3px 6px; }
+}

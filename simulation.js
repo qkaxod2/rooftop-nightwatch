@@ -159,6 +159,31 @@ function animate(actor, state) {
   actor.age = 0
 }
 
+const anomalies = [
+  {kind:'swarm', name:'대군 습격', hint:'광역 공격'},
+  {kind:'escort', name:'정예 호위대', hint:'집중 화력'},
+  {kind:'rush', name:'가속 균열', hint:'둔화·기절'}
+]
+
+export function anomalyAt(wave) {
+  // One of each per cycle, with room between boss waves.
+  if (wave < 8) return null
+  const slot = [0, 6, 14].indexOf((wave - 8) % 20)
+  return anomalies[slot] ?? null
+}
+
+function moveSpeed(e) {
+  const resist = e.boss || (e.def.id === 'necro_wraith' && !e.grounded)
+  return e.speed * (1 - e.slow * (resist ? .5 : 1))
+}
+
+export function stunEnemy(e, duration, heavy = false) {
+  const scale = e.boss ? .42 : e.def.id === 'orc_brute' && !heavy ? .6 : 1
+  e.stun = Math.max(e.stun, duration * scale)
+  if (e.def.id === 'necro_wraith') e.grounded = true
+  animate(e, 'stun')
+}
+
 export class Match {
   constructor(data, notify = () => {}, monsters = [], juice = () => {}, onUlt = () => {}) {
     this.data = data
@@ -175,6 +200,8 @@ export class Match {
     this.holdAll = false
     this._nextUid = 1
     this.enemies = []
+    this.fragments = []
+    this.overLimit = 0
     this.fallen = []
     this.effects = []
     this.shots = []
@@ -1507,6 +1534,23 @@ export class Match {
   }
 
   // ---- Wave & Combat ----
+  get threat() {
+    return this.enemies.reduce((sum, e) => sum + (e.fragment ? .5 : 1), 0)
+  }
+  get warning() {
+    if (this.overLimit > 0) return '한도 초과 · ' + (Math.ceil((3 - this.overLimit) * 10) / 10).toFixed(1) + '초'
+    if (!this.wave) return ''
+    for (let w = this.wave; w <= this.wave + 2; w++) {
+      if (!this.endless && w > FINAL_WAVE) break
+      const event = anomalyAt(w)
+      if (event) return (w === this.wave ? '진행 중' : 'W' + w) + ' · ' + event.name + ' / ' + event.hint
+    }
+    const bossWave = Math.ceil(this.wave / 5) * 5
+    if (bossWave > this.wave && bossWave - this.wave <= 3) {
+      return 'W' + bossWave + ' · 지옥군주 / 포효 산개'
+    }
+    return ''
+  }
   next() {
     this.wave++
     if (this.wave > 1) {
@@ -1521,6 +1565,9 @@ export class Match {
       }
     }
     this.remaining = 14 + Math.min(20, this.wave) + Math.floor(Math.max(0, this.wave - 20) / 2)
+    this.anomaly = anomalyAt(this.wave)
+    if (this.anomaly?.kind === 'swarm') this.remaining = Math.ceil(this.remaining * 1.25)
+    this.spawnInterval = 17 / this.remaining
     this.spawnCd = 0
     this.waveTime = 24
     if (this.wave % 5 === 0) {
@@ -1542,14 +1589,19 @@ export class Match {
       : (w <= 20 ? 185 * 1.245 ** (w - 1)
         : w <= 40 ? 11896 * 1.185 ** (w - 20)
         : 11896 * (1.185 ** 20) * 1.135 ** (w - 40)) * def.hpMult
-    const hp = Math.round(rawHp)
+    const kind = !boss && this.anomaly?.kind
+    const elite = kind === 'escort' && this.remaining % 5 === 0
+    const hp = Math.round(rawHp * (elite ? 1.65 : kind === 'swarm' ? .85 : 1))
     const baseTilesPerSec = 1.23 + Math.min(.22, w * .015)
-    const speed = boss ? 118 : baseTilesPerSec * TILE_SIZE * def.speedMult
-    const e = {def, boss, ...path(0), d:0, speed, hp, max:hp, state:'walk', age:Math.random(),
-      stun:0, slow:0, vuln:0, burn:0, curse:0, bloodMark:0, bloodMarkTime:0, flash:0, joltX:0, joltY:0, roar:3.2, roarZones:null}
+    const speed = boss ? 118 : baseTilesPerSec * TILE_SIZE * def.speedMult * (kind === 'rush' ? 1.3 : 1)
+    const e = this.makeEnemy(def, boss, 0, speed, hp)
+    e.elite = elite
     this.enemies.push(e)
-    if (this.enemies.length > 60) this.result = '몬스터 한도 초과'
     return e
+  }
+  makeEnemy(def, boss, d, speed, hp) {
+    return {def, boss, ...path(d), d, speed, hp, max:hp, state:'walk', age:Math.random(),
+      stun:0, slow:0, vuln:0, burn:0, curse:0, bloodMark:0, bloodMarkTime:0, flash:0, joltX:0, joltY:0, roar:3.2, roarZones:null}
   }
   magicSurgeMult(def) {
     if (!(this.magicSurgeTime > 0) || !def) return 1.0
@@ -1590,7 +1642,12 @@ export class Match {
     const isPhys = u.def.damageType === 'physical' || u.def.damageType === 'hybrid'
     const isMagSkill = isSkill && u.def.damageType === 'magic'
     const critMult = 1.8 + (isPhys ? 0.045 * this.levels.physical : isMagSkill ? 0.025 * this.levels.magic : 0)
-    const n = Math.round(amount * (1 + e.vuln) * (crit ? critMult : 1))
+    const armor = e.def.id === 'skeleton_soldier' && !e.vuln && !(e.curse > 0)
+    const ward = e.def.id === 'necro_wraith' && !e.grounded
+    const type = u.def.damageType
+    const resist = (armor && type === 'physical') || (ward && type === 'magic') ? .25
+      : (armor || ward) && type === 'hybrid' ? .125 : 0
+    const n = Math.round(amount * (1 - resist) * (1 + e.vuln) * (crit ? critMult : 1))
     e.hp -= n
     e.flash = .065
     const force = (crit || heavy ? 7 : 4) / (distance(e, u) || 1)
@@ -1602,6 +1659,17 @@ export class Match {
     const color = crit ? '#ffda37' : u.def.damageType === 'hybrid' ? '#ff8aa8' : u.def.damageType === 'magic' ? '#98f4ff' : '#fff6de'
     this.effect('number', e, color, .66, {text:String(n), crit, x:e.x + Math.random() * 34 - 17, y:e.y - 28 - Math.random() * 14})
     if (e.hp > 0) return
+    animate(e, 'death')
+    this.fallen.push(e)
+    if (e.fragment) return
+    // Queue until all hits resolve so an AoE cannot hit its own new fragments.
+    if (e.def.id === 'void_slime') {
+      for (const offset of [-12, 12]) {
+        const child = this.makeEnemy(e.def, false, Math.max(0, e.d + offset), e.speed * 1.15, Math.max(1, Math.round(e.max * .18)))
+        child.fragment = true
+        this.fragments.push(child)
+      }
+    }
     u.kills++
     this.kills++
     const bossGold = 120 + (this.wave >= 25 ? (this.wave - 20) * 5 : 0)
@@ -1614,8 +1682,6 @@ export class Match {
       this.gems += gems
       this.effect('loot', e, '#68f9ff', 1.25, {text:'+' + gems})
     }
-    animate(e, 'death')
-    this.fallen.push(e)
     if (e.boss) {
       this.boss = null
       const tix = bossTickets(this.wave)
@@ -1788,14 +1854,12 @@ export class Match {
         e.curse = Math.max(e.curse, 4)
       }
       if (id === 'spiral_brawler' && !skill && Math.random() < .12) {
-        e.stun = Math.max(e.stun, .35 * (e.boss ? .42 : 1))
-        animate(e, 'stun')
+        stunEnemy(e, .35)
       }
       if ((heavy && (skill || (id !== 'spiral_brawler' && id !== 'armed_soratetsu' && id !== 'shun_wraith' && id !== 'lilith_queen' && Math.random() < .19)))
         || (skill && ((melee && !['furcoat_boss', 'rayon_wolf', 'lilim_clone', 'xiaoyang_dragon'].includes(id)) || id === 'redcoat_chain' || id === 'armed_wilson' || id === 'lilith_queen'))) {
         const dur = cb.stunDur ?? (heavy ? 1.45 : .66)
-        e.stun = Math.max(e.stun, dur * (e.boss ? .42 : 1))
-        animate(e, 'stun')
+        stunEnemy(e, dur, d.heavyStun)
       }
       if (skill && ['gumiho_fire','rapier_flame'].includes(id)) {
         e.burn = 3
@@ -1984,8 +2048,7 @@ export class Match {
             const kDmg = this.stats(clay, true).atk * 1.60
             for (const foe of this.enemies) {
               if (foe.hp > 0 && worldDistance(e, foe) <= 1.15 * TILE_SIZE) {
-                foe.stun = Math.max(foe.stun, .45 * (foe.boss ? .42 : 1))
-                animate(foe, 'stun')
+                stunEnemy(foe, .45, clay.def.heavyStun)
                 this.resolveHitDamage({ source: clay, target: foe, amount: kDmg, kind: 'proc', canCrit: false, heavy: true })
               }
             }
@@ -2013,8 +2076,7 @@ export class Match {
             const kDmg = this.stats(clay, true).atk * 1.60
             for (const foe of this.enemies) {
               if (foe.hp > 0 && worldDistance(e, foe) <= 1.15 * TILE_SIZE) {
-                foe.stun = Math.max(foe.stun, .45 * (foe.boss ? .42 : 1))
-                animate(foe, 'stun')
+                stunEnemy(foe, .45, clay.def.heavyStun)
                 this.resolveHitDamage({ source: clay, target: foe, amount: kDmg, kind: 'proc', canCrit: false, heavy: true })
               }
             }
@@ -2210,7 +2272,7 @@ export class Match {
           }
         }
         if (target) {
-          const pred = path(target.d + target.speed * 0.25 * (1 - target.slow * (target.boss ? .5 : 1)))
+          const pred = path(target.d + moveSpeed(target) * 0.25)
           const p = clampToDeck(pred.x, pred.y, 28, 18)
           goalX = p.x; goalY = p.y
           wantMove = Math.hypot(goalX - s.x, goalY - s.y) > 8
@@ -2348,7 +2410,7 @@ export class Match {
       e.stun = Math.max(0, e.stun - dt)
       if (!e.stun) animate(e, 'walk')
     } else {
-      e.d += e.speed * dt * (1 - e.slow * (e.boss ? .5 : 1))
+      e.d += moveSpeed(e) * dt
       Object.assign(e, path(e.d))
     }
     if (!e.boss) return
@@ -2419,7 +2481,7 @@ export class Match {
       this.fallen = this.fallen.filter(e => e.age < .95)
       for (const e of this.enemies) {
         if (e.hp <= 0 || e.stun > 0) continue
-        e.d += e.speed * dt * (1 - e.slow * (e.boss ? .5 : 1))
+        e.d += moveSpeed(e) * dt
         Object.assign(e, path(e.d))
       }
       for (const s of this.squads) {
@@ -2467,7 +2529,7 @@ export class Match {
       if (this.remaining && (this.spawnCd -= dt) <= 0) {
         this.spawn()
         this.remaining--
-        this.spawnCd = 17 / (14 + Math.min(20, this.wave) + Math.floor(Math.max(0, this.wave - 20) / 2))
+        this.spawnCd = this.spawnInterval
         if (this.result) return
       }
     }
@@ -2477,6 +2539,18 @@ export class Match {
     this.shots = this.shots.filter(s => this.projectile(s, dt))
     for (const e of this.enemies) if (e.hp > 0) this.monster(e, dt)
     this.enemies = this.enemies.filter(e => e.hp > 0)
+    if (this.fragments.length) {
+      this.enemies.push(...this.fragments)
+      this.fragments.length = 0
+    }
+    if (this.threat <= 60) this.overLimit = 0
+    else if (combatFlow) {
+      this.overLimit += dt
+      if (this.overLimit >= 3 - 1e-9) {
+        this.result = '몬스터 한도 초과'
+        return
+      }
+    }
     if (!this.wave || this.remaining || this.boss) return
     if (!this.endless && this.wave === FINAL_WAVE) {
       if (!this.enemies.length) this.result = 'victory'
