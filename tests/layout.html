@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>야상척후 화면 크기 검사</title>
+<style>
+body{margin:12px;background:#171b29;color:#fff;font:15px sans-serif}
+button{padding:8px 14px;margin:0 6px 6px 0}
+iframe{display:block;border:0;outline:1px solid #4a516a}
+output{display:block;padding:8px 0;color:#8de6e9}
+</style>
+<button data-size="390x844">세로 390</button>
+<button data-size="320x568">세로 320</button>
+<button data-size="844x390">가로 844</button>
+<button data-size="1280x720">PC</button>
+<output>화면 준비 중</output>
+<iframe title="게임 화면" width="390" height="844" src="../"></iframe>
+<script type="module">
+const frame=document.querySelector('iframe')
+for(const button of document.querySelectorAll('button')) {
+  button.onclick=()=>{
+    const [w,h]=button.dataset.size.split('x')
+    frame.width=w
+    frame.height=h
+  }
+}
+setInterval(()=>{
+  const doc=frame.contentDocument
+  const stage=doc?.getElementById('stage')
+  if(!stage||stage.inert)return
+  const out=document.querySelector('output')
+  const names=[]
+  for(const el of doc.querySelectorAll('dialog[open],#board,#top-hud,#bench-bar,#bottom-dock,.title-item,#wave-notice')) {
+    if(!el.offsetWidth||frame.contentWindow.getComputedStyle(el).visibility==='hidden')continue
+    const box=el.getBoundingClientRect()
+    if(box.left < -1||box.right > frame.clientWidth+1||box.top < -1||box.bottom > frame.clientHeight+1)
+      names.push(el.id)
+  }
+  out.textContent=frame.width+' × '+frame.height+' · '+stage.dataset.screen+' · '+(names.length?'영역 벗어남 '+names.join(', '):'주요 영역 정상')
+},500)
+</script>
+</html>

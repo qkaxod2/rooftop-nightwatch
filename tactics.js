@@ -15,7 +15,7 @@ export const TACTICS = [
   ['hunt', '화력', '거수 사냥', '보스와 황금 체력바 정예에게 주는 피해 +30%.'],
   ['bind', '화력', '포박 사격', '둔화 또는 기절 중인 적에게 주는 피해 +30%.'],
   ['curse', '화력', '흑월의 낙인', '저주 또는 방어력 감소 상태인 적에게 주는 피해 +30%.'],
-  ['overtime', '지원', '시간 차입', '다음 보스부터 처치 제한시간을 45초에서 53초로 연장.'],
+  ['overtime', '지원', '시간 차입', '다음 보스부터 처치 제한시간을 8초 연장.'],
   ['discount', '보급', '밀거래', '일반·희귀 지정 구매 가격 20% 할인. 선택권은 먼저 사용.'],
   ['income', '보급', '야간 수당', '매 웨이브 시작 시 골드 35 추가 지급.'],
   ['supply', '보급', '비상 보급', '보스 처치 시 희귀 선택권 1장 추가 지급.'],
@@ -37,4 +37,14 @@ export function drawTactics(owned, previous = [], random = Math.random) {
   const choices = [take(false), take(false)]
   choices.splice(Math.floor(random() * 3), 0, take(true))
   return choices
+}
+
+// One enhancement per slot. Replacing a card also removes its enhancement.
+export const ENHANCEMENTS = {
+  seal:'활성 인연 분대 공격력 +20%', militia:'공격력 4배', reserve:'종류당 +9%',
+  crown:'공격력 2.5배', brink:'공속 +75%', pact:'인연 공격력 +65%', focus:'보스 피해 +90%',
+  physical:'물리 +40% · 복합 +20%', magic:'마법 +40% · 복합 +20%', skill:'스킬 +40%',
+  critical:'치명 확률 +16%p', haste:'공속 +25%', hunt:'피해 +50%', bind:'피해 +50%', curse:'피해 +50%',
+  overtime:'제한시간 +12초', discount:'지정 구매 30% 할인', income:'매 웨이브 +60G',
+  supply:'희귀 선택권 2장 추가', training:'강화 30% 할인', bounty:'처치당 +4G'
 }

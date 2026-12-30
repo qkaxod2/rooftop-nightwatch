@@ -1883,7 +1883,7 @@ export function renderer(board, image, atlas, tarotSprites = null) {
     }
 
     // Boss roar circular warning zones (drawn on deck beneath actors for clarity!)
-    for (const z of game.boss?.roarZones || []) {
+    for (const boss of game.bosses) for (const z of boss.roarZones || []) {
       const pulse = Math.floor(game.time * 9) % 2
       ctx.save()
       ctx.globalAlpha = pulse ? 0.34 : 0.18
@@ -2294,7 +2294,7 @@ export function renderer(board, image, atlas, tarotSprites = null) {
     }
 
     // Top red-framed breach pill
-    const pillText = isBoss ? 'BOSS TIME OVER' : 'LIMIT 60/60'
+    const pillText = isBoss ? 'BOSS TIME OVER' : `LIMIT ${game.capacity}/${game.capacity}`
     rect(ctx, 483, 147, 314, 68, ink)
     ctx.save()
     ctx.strokeStyle = D_RED
@@ -2543,7 +2543,7 @@ export function renderer(board, image, atlas, tarotSprites = null) {
       for (let j = 0; j < 60; j++) {
         rect(ctx, 235 + j * 13, topY + 26, 10, 26, D_RED)
       }
-      defeatLabel(isBoss ? 'TIME OVER' : '60/60', 1123, topY + 39, isBoss ? 30 : 42, D_RED)
+      defeatLabel(isBoss ? 'TIME OVER' : `${game.capacity}/${game.capacity}`, 1123, topY + 39, isBoss ? 30 : 42, D_RED)
       return
     }
 

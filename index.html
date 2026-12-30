@@ -24,6 +24,11 @@
 <body>
   <main id="stage" data-screen="title" inert>
     <div id="battlefield">
+      <button id="fortune-btn" hidden title="루디아 점괘 발동 (T) — 99% 강력한 버프·재화 / 1% 3초 닭 변신 대참사!">
+        <span class="f-icon">✦</span>
+        <span class="f-label">점괘</span>
+        <b id="fortune-count">0/5</b>
+      </button>
       <button id="tactic-log" hidden aria-haspopup="dialog"></button>
       <div id="wave-notice"></div>
       <canvas id="board" width="1280" height="720" aria-label="비 내리는 옥상 자율 방어 전장"></canvas>
@@ -71,6 +76,10 @@
             <span class="ko">효과음</span>
             <span class="en" id="sound-state">SOUND ON</span>
           </button>
+          <button id="title-archive" class="title-item" data-index="4">
+            <span class="cursor" aria-hidden="true">▶</span>
+            <span class="ko">작전 기록실</span><span class="en">ARCHIVE</span>
+          </button>
         </nav>
       </div>
 
@@ -100,7 +109,7 @@
       <div class="threat-bar" aria-label="몬스터 수용 한도">
         <div id="fill"></div>
         <div class="threat-ticks" aria-hidden="true"></div>
-        <span class="threat-label"><i data-icon="skull"></i><span>LIMIT</span> <b id="count">0</b>/60</span>
+        <span class="threat-label"><i data-icon="skull"></i><span>LIMIT</span> <b id="count">0</b><span id="capacity">/60</span></span>
       </div>
       <div class="vdiv"></div>
       <div class="hud-group hud-wallet" title="골드">
@@ -301,11 +310,6 @@
       <div id="roster-grid" hidden></div>
     </section>
 
-    <button id="fortune-btn" hidden title="루디아 점괘 발동 (T) — 99% 강력한 버프·재화 / 1% 3초 닭 변신 대참사!">
-      <span class="f-icon">✦</span>
-      <span class="f-label">점괘</span>
-      <b id="fortune-count">0/5</b>
-    </button>
     <div id="recipe-tracker" aria-label="전설 조합 현황"></div>
     <div id="ult-cutin" hidden aria-live="polite">
       <canvas id="ult-portrait" width="44" height="44"></canvas>
@@ -319,10 +323,21 @@
     <div id="toast" role="status" hidden></div>
   </main>
 
+  <dialog class="night-panel" id="archive" aria-labelledby="archive-title">
+    <header><h2 id="archive-title">작전 기록실</h2><button id="archive-close">닫기</button></header>
+    <div id="archive-body"></div>
+  </dialog>
+  <dialog class="night-panel" id="contracts" aria-labelledby="contract-title">
+    <header><h2 id="contract-title">야경 위험도 계약</h2><strong id="risk-total"></strong></header>
+    <p>조항을 조합해 난도를 높이세요. 선택하지 않으면 표준 작전으로 출격합니다.</p>
+    <div id="clauses"></div>
+    <footer><button id="contract-back">뒤로</button><button id="contract-play">출격 시작</button></footer>
+  </dialog>
   <dialog id="tactics" aria-labelledby="tactic-title">
     <div id="tactic-meta"></div>
     <h2 id="tactic-title" tabindex="-1" autofocus>전술 지령</h2>
     <div id="tactic-choices"></div>
+    <button id="tactic-keep" hidden>현재 지령 유지</button>
     <div id="tactic-owned"></div>
     <div class="tactic-footer">
       <span id="tactic-info"></span>

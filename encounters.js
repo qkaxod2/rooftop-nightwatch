@@ -27,10 +27,10 @@ export function bossStatus(e) {
   }
 }
 
-export function initBoss(e, wave) {
-  e.profile = bossAt(wave)
+export function initBoss(e, wave, profile = null) {
+  e.profile = profile || bossAt(wave)
   e.phase = 1
-  e.patternTime = 4
+  e.patternTime = 1.8
   e.dash = e.breakTime = e.pressure = e.stones = 0
   e.def = {...e.def, name:e.profile.name}
 }
@@ -89,7 +89,7 @@ export function checkPhase(game, e) {
     e.hp = Math.ceil(e.max / 2)
     e.phase = 2
     e.stones = 2
-    e.roar = Math.min(e.roar, 2.4)
+    e.roar = Math.min(e.roar, 1.8)
     summon(game, e, 'stone', [-125, 125], .055, 0)
     game.notify('적월 개기 · 수호석을 파괴해 결계 해제!', '#ff6582', true)
   }

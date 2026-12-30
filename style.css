@@ -2066,7 +2066,7 @@ dialog#modal.endless-modal #options button:last-child {
   }
   #board {
     position: static;
-    width: min(112cqw, 177.7778cqh);
+    width: min(100cqw, 177.7778cqh);
     height: auto;
     aspect-ratio: 16 / 9;
     flex: none;
@@ -2411,4 +2411,104 @@ dialog#modal.endless-modal #options button:last-child {
   #tactic-owned > div { grid-template-columns: 1fr; gap: 2px; }
   #tactics span { font-size: 12px; }
   #tactic-action { font-size: 12px; }
+}
+
+/* Campaign and endless loadouts */
+.night-panel {
+  width: min(720px,94vw);
+  max-width: 94vw;
+  max-height: 92svh;
+  overflow-y: auto;
+  padding: clamp(14px,3vw,26px);
+  border: 2px solid #47546a;
+  border-top: 4px solid var(--cyan);
+  background: #0c0d16;
+  color: var(--ivory);
+  overscroll-behavior: contain;
+}
+.night-panel::backdrop { background: #050611e6; }
+.night-panel header, .night-panel footer {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+.night-panel h2 { font-size: clamp(18px,4vw,24px); }
+.night-panel p, #tactic-owned p { margin: 12px 0; font-size: 13px; line-height: 1.6; color: #c1cbe1; overflow-wrap: anywhere; }
+.night-panel button, #tactic-keep, #tactic-owned button { min-height: 40px; }
+.night-panel h3 { margin: 20px 0 6px; color: var(--gold); font-size: 15px; }
+.night-panel details { border-top: 1px solid #384257; font-size: 14px; }
+.night-panel summary { padding: 13px 0; cursor: pointer; line-height: 1.6; }
+.night-panel summary:hover, .night-panel .earned { color: var(--cyan); }
+.record-stats, .roster-log, #clauses { display: grid; gap: 8px; margin: 15px 0; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.roster-log { grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); color: var(--muted); }
+.record-stats div { color: #afb9ce; font-size: 13px; padding: 12px; background: var(--slate); }
+.record-stats strong { display: block; color: var(--cyan); margin-top: 5px; font-size: 20px; }
+#clauses button { flex-direction: column; align-items: start; padding: 12px; white-space: normal; text-align: left; border: 1px solid #535f78; line-height: 1.5; }
+#clauses span { font-size: 12px; color: #c1cbe1; }
+#risk-total { color: var(--gold); }
+#clauses button[aria-pressed=true], #tactic-choices button[aria-pressed=true] { background: #342227; border-color: var(--gold); color: var(--gold); outline: 1px solid var(--gold); }
+#contract-play { background: var(--cyan); color: var(--bg); border-color: var(--cyan); }
+#tactic-owned button { grid-column: 1 / -1; white-space: normal; font-size: 13px; color: var(--gold); border: 1px solid currentColor; }
+#tactic-keep { margin-top: 14px; }
+#tactic-title { line-height: 1.4; }
+#tactic-owned p { color: var(--gold); }
+@media (min-width: 901px) and (min-height: 551px) {
+  .title-lockup { top: 116px; }
+  dialog#modal[open] { max-height: 660px; overflow-y: auto; }
+}
+@media (max-width:900px), (max-height:550px) and (pointer:coarse) {
+  #wave-notice { font-size: clamp(10px,2.85vw,12px); max-width: 100%; white-space: pre-line; }
+  #tactic-log { top: auto; bottom: 4px; min-height: 32px; }
+  #fortune-btn { inset: auto 5px 4px auto; }
+  #top-hud .hud-controls { grid-column: 1 / -1; }
+  .hud-controls .auto-btn { min-width: 0; padding: 0 2px; gap: 1px; }
+  .hud-controls .auto-btn i, .dock-primary i { display: none; }
+  .dock-primary button { min-width: 0; flex-wrap: wrap; align-content: center; }
+  .dock-primary .btn-main { font-size: 12px; }
+  #unit-dock { flex-wrap: wrap; }
+  .unit-meta { min-width: 90px; }
+  .unit-actions { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; }
+  .unit-actions .sq-btn { flex: 1 0 38px; }
+  #stage[data-screen="playing"] #battlefield::before,
+  #stage[data-screen="playing"] #battlefield::after { display: none; }
+  #bench-filters { overflow-x: auto; max-width: 100%; }
+  #tactic-choices button { min-width: 0; }
+  #tactic-owned, .night-panel, .tactic-footer { word-break: keep-all; overflow-wrap: anywhere; }
+  #top-hud .hud-wallet[title="골드"] { grid-column: span 2; }
+  .night-panel h2 { letter-spacing: 0; }
+  #tactic-title { font-size: 17px; }
+  @media (orientation:landscape) {
+    #top-hud .hud-controls { grid-column: auto; }
+    #top-hud .hud-wallet[title="골드"] { grid-column: auto; }
+    #top-hud { grid-template-columns: auto 64px minmax(80px,1fr) auto auto minmax(260px,1.7fr); }
+    .hud-controls { overflow-x: auto; }
+    .hud-controls .auto-btn { min-width: 48px; }
+    .title-menu { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .title-item:first-child { grid-column: 1 / -1; }
+    .title-item { grid-template-columns: 15px 1fr; gap: 2px; padding: 0 6px; height: 38px; }
+    .title-item .en { display: none; }
+    .title-item .ko { font-size: 15px; }
+    #bottom-dock { overflow-y: auto; min-height: 0; align-content: start; }
+    #bench-popover { bottom: 8px; right: calc(30% + 6px); max-height: 85svh; }
+    #bench-bar { max-height: 92px; overflow-y: auto; }
+    #bench-slots { flex: 1 1 100px; }
+    .title-footer { display: none; }
+  }
+}
+
+@media (orientation:portrait) and (max-width:420px) {
+  .hud-controls { overflow-x: auto; }
+  .hud-controls .auto-btn { min-width: 47px; }
+  #bench-bar { gap: 3px; }
+  #bench-filters { flex: 1 1 100%; justify-content: space-between; }
+  .bf-tab { flex: 1; padding: 0 3px; }
+  #tactic-choices button { word-break: normal; }
+}
+@media (orientation:portrait) and (max-height:700px) {
+  #bottom-dock { max-height: 31svh; overflow-y: auto; }
+  #bench-bar { max-height: 16svh; overflow-y: auto; }
+  #bench-slots { height: 36px; }
+  #recipe-tracker { max-height: 48px; overflow-y: auto; }
+  .title-sub, .title-footer { display: none; }
 }

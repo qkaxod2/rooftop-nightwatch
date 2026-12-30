@@ -212,14 +212,20 @@ export class Match {
     this.gems = 5
     this.tickets = 0
     this.rareTickets = 0
-    this.cost = 20
+    this.summonBase = 20
     this.levels = {physical:0, magic:0, debuffer:0}
     this.time = this.wave = this.remaining = this.kills = 0
     this.timeFreeze = 0
     this.boss = null
     this.smugglerWave = 0
     this.endless = false
+    this.contracts = new Set()
     this.perks = new Set()
+    this.enhanced = new Set()
+    this.seenBonds = new Set()
+    this.peakStars = {}
+    this.combatSeconds = 0
+    this.recorded = false
     this.draft = null
     this.autoMerge = false
     this.autoAwaken = false
@@ -302,6 +308,7 @@ export class Match {
         need === 3 ? !fullSquadIds.has(id) : (countById.get(id) || 0) < need)
       return missing.length <= allowance
     })
+    if (this.wave) for (const bond of activeBonds) this.seenBonds.add(bond.id)
     const activeBondIds = new Set(activeBonds.map(b => b.id))
     const bondsBySquad = new Map()
     for (const s of allSquads) {
@@ -1105,7 +1112,7 @@ export class Match {
   price(track) {
     const lv = this.levels[track]
     const base = 30 + lv * 20 + lv * lv * 3
-    return this.perks.has('training') ? Math.round(base * .8) : base
+    return Math.round(base * this.tax * (this.enhanced.has('training') ? .7 : this.perks.has('training') ? .8 : 1))
   }
   upgrade(track) {
     const amount = this.price(track)
@@ -1185,17 +1192,18 @@ export class Match {
         : type === 'physical' ? (1 + 0.102 * this.levels.physical)
         : (1 + 0.12 * this.levels.debuffer)) * (1 + .25 * u.stars) * (buffs.skillMult || 1) * bondSkill
       : 1
-    const perks = this.perks
+    const perks = this.perks, plus = this.enhanced
     let power = 1
-    if (perks.has('physical')) power *= type === 'physical' ? 1.25 : type === 'hybrid' ? 1.125 : 1
-    if (perks.has('magic')) power *= type === 'magic' ? 1.25 : type === 'hybrid' ? 1.125 : 1
-    if (perks.has('skill') && skill) power *= 1.25
-    if (perks.has('reserve')) power *= 1 + .06 * Math.min(5, this._syncRoster().reserveTypes)
-    if (perks.has('crown') && u.def.rank === 3 && !s?.onBench && this._syncRoster().legends === 1) power *= 2
-    if (perks.has('pact')) power *= this.bondsForSquad(s).length ? 1.45 : .9
-    if (this.militiaActive(s)) { power *= 3; bondSpd += .5 }
-    if (perks.has('haste')) bondSpd += .15
-    if (perks.has('brink') && this.threat >= 45) bondSpd += .5
+    if (perks.has('physical')) power *= 1 + (plus.has('physical') ? .4 : .25) * (type === 'physical' ? 1 : type === 'hybrid' ? .5 : 0)
+    if (perks.has('magic')) power *= 1 + (plus.has('magic') ? .4 : .25) * (type === 'magic' ? 1 : type === 'hybrid' ? .5 : 0)
+    if (perks.has('skill') && skill) power *= plus.has('skill') ? 1.4 : 1.25
+    if (perks.has('reserve')) power *= 1 + (plus.has('reserve') ? .09 : .06) * Math.min(5, this._syncRoster().reserveTypes)
+    if (perks.has('crown') && u.def.rank === 3 && !s?.onBench && this._syncRoster().legends === 1) power *= plus.has('crown') ? 2.5 : 2
+    if (perks.has('pact')) power *= this.bondsForSquad(s).length ? (plus.has('pact') ? 1.65 : 1.45) : .9
+    if (plus.has('seal') && this.bondsForSquad(s).length) power *= 1.2
+    if (this.militiaActive(s)) { power *= plus.has('militia') ? 4 : 3; bondSpd += .5 }
+    if (perks.has('haste')) bondSpd += plus.has('haste') ? .25 : .15
+    if (perks.has('brink') && this.threat >= 45) bondSpd += plus.has('brink') ? .75 : .5
     const atk = Math.round(power * u.def.base * baseMult * skillAmp * (1 + 1.20 * u.stars) * buffs.atkMult * selfAtk * bondAtk)
     const interval = u.def.delay / (1 + .1 * this.levels.debuffer + .15 * u.stars + buffs.spdAdd + selfSpd + bondSpd)
     return {atk, interval, dps:Math.round(atk / interval)}
@@ -1230,7 +1238,7 @@ export class Match {
     if (gems) this.gems -= gems
     else {
       this.gold -= this.cost
-      this.cost = Math.min(48, this.cost + 1)
+      this.summonBase = Math.min(48, this.summonBase + 1)
     }
     return result
   }
@@ -1303,6 +1311,7 @@ export class Match {
     hero.stars += 1 + (donor?.stars || 0) + extraStars
     this.markRosterDirty()
     const hs = hero.squad
+    this.peakStars[hero.def.id] = Math.max(this.peakStars[hero.def.id] || 0, hero.stars)
     const label = '★' + hero.stars + (hero.def.rank === 4 ? ' 무장 각성' : ' 전설 각성')
     this.effect('ult_dim', {x:0, y:0}, hero.def.meta.color, .28)
     if (!hs.onBench) this.effect('lightning', {x:hs.x, y:hs.y}, hero.def.meta.color, .92)
@@ -1372,7 +1381,7 @@ export class Match {
 
   pickCost(rank) {
     const base = rank === 1 ? RARE_PICK_COST : PICK_COST
-    return this.perks.has('discount') ? base * .8 : base
+    return Math.round(base * (this.enhanced.has('discount') ? .7 : this.perks.has('discount') ? .8 : 1))
   }
   buyCommon(id) {
     const def = this.byId[id]
@@ -1518,6 +1527,7 @@ export class Match {
     const hero = this.place(this.byId[id], spawnPos || this._pickSpawnPos(), true)
     hero.kills = totalKills
     hero.stars = inheritedStars
+    this.peakStars[hero.def.id] = Math.max(this.peakStars[hero.def.id] || 0, inheritedStars)
     this.selectedUid = hero.squad.uid
     this.effect('ult_dim', {x:0, y:0}, borders[4], .32)
     if (!hero.squad.onBench) this.effect('lightning', {x:hero.squad.x, y:hero.squad.y}, hero.def.meta.color, 1.0)
@@ -1572,33 +1582,68 @@ export class Match {
     this.draft = { choices, rerolled: true }
     return true
   }
-  chooseTactic(id) {
+  chooseTactic(id, replace = null) {
     if (!this.draft?.choices.some(card => card.id === id) || this.perks.has(id)) return false
+    if (this.perks.size >= 5) {
+      if (!this.endless || !this.perks.delete(replace)) return false
+      this.enhanced.delete(replace)
+    }
     this.perks.add(id)
+    return this.finishDraft()
+  }
+  upgradeTactic(id) {
+    if (!this.draft || !this.endless || !this.perks.has(id) || this.enhanced.has(id)) return false
+    this.enhanced.add(id)
+    return this.finishDraft()
+  }
+  finishDraft() {
+    if (!this.draft) return false
     this.draft = null
     this.markRosterDirty()
     this.next()
     return true
   }
-  get bossLimit() { return this.perks.has('overtime') ? 53 : 45 }
+  get tax() { return this.contracts.has('tax') ? 1.15 : 1 }
+  get cost() { return Math.round(this.summonBase * this.tax) }
+  get capacity() { return this.contracts.has('limit') ? 45 : 60 }
+  get bossLimit() {
+    return (this.contracts.has('clock') ? 35 : 45) +
+      (this.enhanced.has('overtime') ? 12 : this.perks.has('overtime') ? 8 : 0)
+  }
+  get bosses() { return this.boss ? this.enemies.filter(e => e.boss && e.hp > 0) : [] }
+  bossLineup(wave) {
+    const main = bossAt(wave)
+    if (!main) return []
+    const pair = (this.endless && wave >= 65) || (this.contracts.has('pair') && wave % 15 === 0)
+    if (!pair) return [main]
+    const second = bossAt(((wave / 5 + 1) % 5 + 1) * 5)
+    return [main, second]
+  }
+  anomalyFor(wave) {
+    if (this.contracts.has('rift')) {
+      const index = [4, 11, 17].indexOf(wave % 20)
+      if (index >= 0) return anomalies[index]
+    }
+    return anomalyAt(wave)
+  }
   get threat() {
     return this.enemies.reduce((sum, e) => sum + (e.smuggler ? 0 : e.fragment || e.minion ? .5 : 1), 0)
   }
   get warning() {
     if (this.overLimit > 0) return '한도 초과 · ' + (Math.ceil((3 - this.overLimit) * 10) / 10).toFixed(1) + '초'
     if (!this.wave) return ''
-    if (this.boss) return this.boss.profile.name + ' · ' + bossStatus(this.boss)
+    if (this.boss) return this.bosses.map(e => e.profile.name + ' · ' + bossStatus(e)).join('\n')
     const bossWave = Math.ceil(this.wave / 5) * 5
-    const upcoming = bossWave > this.wave && bossWave - this.wave <= 3 ? bossAt(bossWave) : null
+    const preview = bossWave > this.wave && bossWave - this.wave <= 3
+      ? this.bossLineup(bossWave).map(b => 'W' + bossWave + ' · ' + b.name + ' / ' + b.hint).join('\n') : ''
     for (let w = this.wave; w <= this.wave + 2; w++) {
       if (!this.endless && w > FINAL_WAVE) break
-      const event = anomalyAt(w)
+      const event = this.anomalyFor(w)
       if (!event) continue
       const alert = (w === this.wave ? '진행 중' : 'W' + w) + ' · ' + event.name + ' / ' + event.hint
-      return upcoming ? alert + '\nW' + bossWave + ' · ' + upcoming.name + ' / ' + upcoming.hint : alert
+      return preview ? alert + '\n' + preview : alert
     }
-    if (upcoming) return 'W' + bossWave + ' · ' + upcoming.name + ' / ' + upcoming.hint
-    return ''
+    return preview
   }
   next() {
     if (this.draft) return
@@ -1607,7 +1652,7 @@ export class Match {
     this.wave++
     if (this.wave % 10 === 1) this.smugglerWave = this.wave + [2, 5, 8][Math.floor(Math.random() * 3)]
     this.smugglerAt = this.wave === this.smugglerWave ? 5 : 0
-    if (this.perks.has('income')) this.gold += 35
+    if (this.perks.has('income')) this.gold += this.enhanced.has('income') ? 60 : 35
     if (this.wave > 1) {
       this.gold += 18 + Math.round(this.wave * 3.8)
       if (this.countById('ludia_fortune') > 0 && this.fortuneCharges < 1) {
@@ -1620,20 +1665,29 @@ export class Match {
       }
     }
     this.remaining = 14 + Math.min(20, this.wave) + Math.floor(Math.max(0, this.wave - 20) / 2)
-    this.anomaly = anomalyAt(this.wave)
+    this.anomaly = this.anomalyFor(this.wave)
     if (this.anomaly?.kind === 'swarm') this.remaining = Math.ceil(this.remaining * 1.25)
     this.spawnInterval = 17 / this.remaining
     this.spawnCd = 0
     this.waveTime = 24
     if (this.wave % 5 === 0) {
+      const lineup = this.bossLineup(this.wave)
       this.boss = this.spawn(true)
+      if (lineup.length === 2) {
+        const other = this.spawn(true, false, lineup[1])
+        for (const e of [this.boss, other]) e.hp = e.max = Math.ceil(e.max * .66)
+        this.boss.d = 145
+        Object.assign(this.boss, path(145))
+        other.roar += 3
+        other.patternTime += 2
+      }
       this.bossTime = this.bossLimit
       this.spawnCd = 1.4
     }
-    this.notify('WAVE ' + String(this.wave).padStart(2, '0') + (this.boss ? ' · ' + this.boss.profile.name + ' 출현!' : ''),
+    this.notify('WAVE ' + String(this.wave).padStart(2, '0') + (this.boss ? ' · ' + this.bosses.map(e => e.profile.name).join(' + ') + ' 출현!' : ''),
       this.boss ? '#ff6678' : '#ffda71', true)
   }
-  spawn(boss = false, smuggler = false) {
+  spawn(boss = false, smuggler = false, profile = null) {
     const w = this.wave
     const poolIdx = (w * 2 + this.remaining * 3) % this.monsters.length
     const def = boss ? this.overlord : smuggler ? this.monsters.find(d => d.id === 'goblin_raider') : this.monsters[poolIdx]
@@ -1646,12 +1700,14 @@ export class Match {
         : 11896 * (1.185 ** 20) * 1.135 ** (w - 40)) * def.hpMult
     const kind = !boss && !smuggler && this.anomaly?.kind
     const elite = kind === 'escort' && this.remaining % 5 === 0
-    const hp = Math.round(rawHp * (smuggler ? 4 : elite ? 1.65 : kind === 'swarm' ? .85 : 1))
+    // Mid-game burst outpaces the original curve before late scaling catches up.
+    const durability = boss ? (w === 5 ? 2 : w <= 30 ? 5 : w <= 45 ? 4 : 3) : 1
+    const hp = Math.round(rawHp * durability * (this.contracts.has('armor') ? 1.2 : 1) * (smuggler ? 4 : elite ? 1.65 : kind === 'swarm' ? .85 : 1))
     const baseTilesPerSec = 1.23 + Math.min(.22, w * .015)
     const speed = boss ? 118 : smuggler ? 285 : baseTilesPerSec * TILE_SIZE * def.speedMult * (kind === 'rush' ? 1.3 : 1)
     const e = this.makeEnemy(def, boss, 0, speed, hp)
     if (boss) {
-      initBoss(e, w)
+      initBoss(e, w, profile)
       e.skin = this.monsters.find(d => d.id === e.profile.skin)
     }
     if (smuggler) {
@@ -1690,7 +1746,7 @@ export class Match {
     const asgardCrit = (id === 'rayon_wolf' && this.hasBond('asgard_calamity')) ? 0.20 : 0
     const motherCrit = (id === 'lilim_clone' && e?.stun > 0 && this.hasBond('demon_mother_daughter')) ? 0.15 : 0
     const auraCrit = this.buffsAt(u.squad).critAdd || 0
-    return Math.min(1.0, base + (this.perks.has('critical') ? .1 : 0) + lineageCrit + maidCrit + knightCrit + comradeCrit + asgardCrit + motherCrit + auraCrit + physCritBonus + magSkillCritBonus)
+    return Math.min(1.0, base + (this.enhanced.has('critical') ? .16 : this.perks.has('critical') ? .1 : 0) + lineageCrit + maidCrit + knightCrit + comradeCrit + asgardCrit + motherCrit + auraCrit + physCritBonus + magSkillCritBonus)
   }
   resolveHitDamage({ source, target, amount, kind = 'basic', canCrit = false, baseCrit = null, heavy = false }) {
     if (!source || !target || target.hp <= 0) return 0
@@ -1711,10 +1767,10 @@ export class Match {
     const type = u.def.damageType
     const resist = (armor && type === 'physical') || (ward && type === 'magic') ? .25
       : (armor || ward) && type === 'hybrid' ? .125 : 0
-    if (this.perks.has('focus') && this.boss) amount *= e.boss ? 1.6 : .8
-    if (this.perks.has('hunt') && (e.boss || e.elite)) amount *= 1.3
-    if (this.perks.has('bind') && (e.slow > 0 || e.stun > 0)) amount *= 1.3
-    if (this.perks.has('curse') && (e.curse > 0 || e.vuln > 0)) amount *= 1.3
+    if (this.perks.has('focus') && this.boss) amount *= e.boss ? (this.enhanced.has('focus') ? 1.9 : 1.6) : .8
+    if (this.perks.has('hunt') && (e.boss || e.elite)) amount *= this.enhanced.has('hunt') ? 1.5 : 1.3
+    if (this.perks.has('bind') && (e.slow > 0 || e.stun > 0)) amount *= this.enhanced.has('bind') ? 1.5 : 1.3
+    if (this.perks.has('curse') && (e.curse > 0 || e.vuln > 0)) amount *= this.enhanced.has('curse') ? 1.5 : 1.3
     if (e.boss) amount = bossDamage(this, e, amount)
     const before = e.hp
     e.hp -= Math.round(amount * (1 - resist) * (1 + e.vuln) * (crit ? critMult : 1))
@@ -1762,23 +1818,27 @@ export class Match {
     }
     u.kills++
     this.kills++
+    if (e.boss) {
+      this.boss = this.enemies.find(other => other.boss && other.hp > 0) || null
+      for (const group of [this.enemies, this.pendingEnemies]) {
+        for (const add of group) if (add.owner === e && add.minion !== 'larva') add.hp = 0
+      }
+      // The clock and reward belong to the entire encounter.
+      if (this.boss) return
+    }
     const bossGold = 120 + (this.wave >= 25 ? (this.wave - 20) * 5 : 0)
     const mobGold = this.wave >= 41 ? 8 + Math.min(2, Math.floor((this.wave - 41) / 10))
       : this.wave >= 21 ? 6 + Math.floor((this.wave - 21) / 10)
       : (this.wave >= 11 ? 5 : 4)
-    this.gold += e.boss ? bossGold : mobGold + (this.perks.has('bounty') ? 2 : 0)
+    this.gold += e.boss ? bossGold : mobGold + (this.enhanced.has('bounty') ? 4 : this.perks.has('bounty') ? 2 : 0)
     const gems = e.boss ? (this.wave >= 45 ? 9 : this.wave >= 25 ? 7 : 5) : (this.kills % 12 === 0 || Math.random() < .035 ? 1 : 0)
     if (gems) {
       this.gems += gems
       this.effect('loot', e, '#68f9ff', 1.25, {text:'+' + gems})
     }
     if (e.boss) {
-      this.boss = null
-      for (const group of [this.enemies, this.pendingEnemies]) {
-        for (const add of group) if (add.owner === e && add.minion !== 'larva') add.hp = 0
-      }
       const tix = bossTickets(this.wave)
-      const rareTix = bossRareTickets(this.wave) + (this.perks.has('supply') ? 1 : 0)
+      const rareTix = bossRareTickets(this.wave) + (this.enhanced.has('supply') ? 2 : this.perks.has('supply') ? 1 : 0)
       this.tickets += tix
       this.rareTickets += rareTix
       this.juice(45, 6)
@@ -2585,6 +2645,7 @@ export class Match {
       return
     }
     this.time += dt
+    if (this.wave) this.combatSeconds += dt
     if (this.chickenTime > 0) {
       this.chickenTime = Math.max(0, this.chickenTime - dt)
       this.effects = this.effects.filter(f => (f.age += dt) < f.duration)
@@ -2663,7 +2724,7 @@ export class Match {
       this.enemies.push(...this.pendingEnemies.filter(e => e.hp > 0))
       this.pendingEnemies.length = 0
     }
-    if (this.threat <= 60) this.overLimit = 0
+    if (this.threat <= this.capacity) this.overLimit = 0
     else if (combatFlow) {
       this.overLimit += dt
       if (this.overLimit >= 3 - 1e-9) {
@@ -2673,7 +2734,7 @@ export class Match {
     }
     if (!this.wave || this.remaining || this.boss) return
     // Resolve pending splits and lingering mobs before opening a reward.
-    if (DRAFT_WAVES.includes(this.wave)) {
+    if (DRAFT_WAVES.includes(this.wave) || (this.endless && this.wave >= 70 && this.wave % 10 === 0)) {
       if (!this.enemies.length) this.draft = { choices: drawTactics(this.perks), rerolled: false }
       return
     }
