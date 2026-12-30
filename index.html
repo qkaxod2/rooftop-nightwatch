@@ -24,6 +24,7 @@
 <body>
   <main id="stage" data-screen="title" inert>
     <div id="battlefield">
+      <button id="tactic-log" hidden aria-haspopup="dialog"></button>
       <div id="wave-notice"></div>
       <canvas id="board" width="1280" height="720" aria-label="비 내리는 옥상 자율 방어 전장"></canvas>
     </div>
@@ -318,6 +319,16 @@
     <div id="toast" role="status" hidden></div>
   </main>
 
+  <dialog id="tactics" aria-labelledby="tactic-title">
+    <div id="tactic-meta"></div>
+    <h2 id="tactic-title" tabindex="-1" autofocus>전술 지령</h2>
+    <div id="tactic-choices"></div>
+    <div id="tactic-owned"></div>
+    <div class="tactic-footer">
+      <span id="tactic-info"></span>
+      <button id="tactic-action"></button>
+    </div>
+  </dialog>
   <dialog id="modal" class="panel" aria-labelledby="heading">
     <h2 id="heading"></h2>
     <div id="message"></div>

@@ -1,5 +1,6 @@
+import { TACTICS, DRAFT_COST, DRAFT_WAVES } from './tactics.js'
 import { STAGE_W, STAGE_H } from './arena.js'
-import { Match, FINAL_WAVE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, PICK_COST, RARE_PICK_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
+import { Match, FINAL_WAVE, RECIPES, ARMED_FUSIONS, BONDS, REROLL_COST, prepare, prepareMonsters, borders, ranks, types, ranges } from './simulation.js'
 import { icons } from './icons.js'
 import { loadImage, loadAtlas, renderer, portrait } from './render.js'
 import { sfx } from './audio.js'
@@ -210,8 +211,8 @@ function drawPickShop() {
           if (!runAutoSweep()) select(u.squad.uid)
           else if (!game.selectedSquad()) select(game.squads[0]?.uid || 0)
           const stillCan = pickTab === 0
-            ? (game.tickets > 0 || game.gold >= PICK_COST)
-            : (game.rareTickets > 0 || game.gold >= RARE_PICK_COST)
+            ? (game.tickets > 0 || game.gold >= game.pickCost(0))
+            : (game.rareTickets > 0 || game.gold >= game.pickCost(1))
           if (!stillCan && game.tickets === 0 && game.rareTickets === 0) setPickOpen(false)
           else drawPickShop()
           refresh()
@@ -221,7 +222,7 @@ function drawPickShop() {
     }
   }
   const tixCount = pickTab === 0 ? game.tickets : game.rareTickets
-  const cost = pickTab === 0 ? PICK_COST : RARE_PICK_COST
+  const cost = pickTab === 0 ? game.pickCost(0) : game.pickCost(1)
   const hasTicket = tixCount > 0
   const status = $('pick-status')
   put(status, hasTicket ? `${pickTab === 0 ? '1성' : '희귀'} 선택권 ${tixCount}장 (무료!)` : `${cost}G`)
@@ -592,10 +593,11 @@ function updateUnitDock(craftable) {
   const highTier = d.rank >= 3
   const awakenOpt = highTier ? game.awakenOption(u, false) : null
   const canAwaken = Boolean(awakenOpt && game.gems >= (awakenOpt.gems || 0))
-  $('merge').disabled = d.noMerge ? true : (highTier ? !canAwaken : n < 3)
-  put($('merge').querySelector('.micro'), d.noMerge ? '1기한정' : highTier ? (awakenOpt?.gems ? `각성 ${awakenOpt.gems}◆` : '각성') : '합성')
+  const militia = game.militiaActive(sq)
+  $('merge').disabled = militia || d.noMerge || (highTier ? !canAwaken : n < 3)
+  put($('merge').querySelector('.micro'), militia ? '결사대' : d.noMerge ? '1기한정' : highTier ? (awakenOpt?.gems ? `각성 ${awakenOpt.gems}◆` : '각성') : '합성')
   const armedMeta = d.rank === 4 ? ARMED_FUSIONS.find(f => f.id === d.id) : null
-  $('merge').title = d.rank === 4
+  $('merge').title = militia ? '말단 결사대 · 보관함에서 합성 가능' : d.rank === 4
     ? `무장 각성 · 별당 공격력 +120% · 공속 +15% (${armedMeta?.awakenHint || '동일 무장'})`
     : highTier
       ? '동일 전설 유닛으로 각성 · 별당 공격력 +120% · 공속 +15% · 스킬 강화'
@@ -706,6 +708,8 @@ function refresh() {
   const notice = $('wave-notice')
   put(notice, game.warning)
   notice.classList.toggle('overflow', game.overLimit > 0)
+  $('tactic-log').hidden = !game.perks.size
+  put('tactic-log', '지령 ' + game.perks.size + '/' + DRAFT_WAVES.length)
   put('gold', game.gold)
   put('gems', game.gems)
   put('used', game.units.length)
@@ -722,7 +726,7 @@ function refresh() {
   timerBox.hidden = !game.wave
   if (game.wave) {
     const isFinal = !game.boss && !game.endless && game.wave === FINAL_WAVE
-    const totalSec = game.boss ? 45 : 24
+    const totalSec = game.boss ? game.bossLimit : 24
     const leftSec = Math.max(0, game.boss ? game.bossTime : game.waveTime)
     const sec = Math.ceil(leftSec)
     const isFrozen = (game.timeFreeze || 0) > 0 || Boolean(game.tarotEvent)
@@ -746,12 +750,12 @@ function refresh() {
   $('jackpot').classList.toggle('poor', game.gems < 5)
   const hasAnyTicket = game.tickets > 0 || game.rareTickets > 0
   $('pick-toggle').classList.toggle('has-ticket', hasAnyTicket)
-  $('pick-toggle').classList.toggle('poor', !hasAnyTicket && game.gold < PICK_COST)
+  $('pick-toggle').classList.toggle('poor', !hasAnyTicket && game.gold < game.pickCost(0))
   const pickLabel = (game.tickets > 0 && game.rareTickets > 0)
     ? `1성${game.tickets}·희${game.rareTickets}`
     : game.tickets > 0 ? `무료 x${game.tickets}`
     : game.rareTickets > 0 ? `희귀 x${game.rareTickets}`
-    : `${PICK_COST}G`
+    : `${game.pickCost(0)}G`
   put('pick-cost', pickLabel)
   if (!pickPop.hidden) drawPickShop()
   const available = game.craftableRecipes()
@@ -916,7 +920,7 @@ function drawBonds() {
       chip.className = 'chip' + (has ? ' owned' : '')
       chip.style.setProperty('--tier', borders[unit.rank])
       chip.innerHTML = `<canvas width="34" height="34"></canvas>
-        <b>${ranks[unit.rank]} ${need === 3 ? 'x3 분대' : '배치'}${has ? ' <em>✓</em>' : ''}</b><span>${unit.name}</span>`
+        <b>${ranks[unit.rank]} ${need === 3 ? 'x3 분대' : '배치'}${has ? ' <em>✓</em>' : isOn ? ' <em>인장</em>' : ''}</b><span>${unit.name}</span>`
       portrait(chip.querySelector('canvas'), unit)
       pairBox.append(chip)
     }
@@ -1125,7 +1129,8 @@ function help(fromScreen = 'paused') {
   const backAction = fromScreen === 'title'
     ? () => { sfx.back(); setScreen('title') }
     : () => pause()
-  show('게임 방법', `<p><b>60 웨이브 방어</b><br>몬스터가 60마리를 넘거나 보스를 45초 안에 처치하지 못하면 패배합니다. 보스 포효 원형 경고(붉은 원)가 뜨면 분대를 드래그해 피하세요. 맞으면 1.6초간 기절합니다.</p>
+  show('게임 방법', `<p><b>60 웨이브 방어</b><br>수용 한도 60을 3초간 초과하거나 보스를 제한시간 안에 처치하지 못하면 패배합니다. 보스 포효 원형 경고(붉은 원)가 뜨면 분대를 드래그해 피하세요. 맞으면 1.6초간 기절합니다.</p>
+    <p><b>전술 지령</b><br>10·20·30·40·50 웨이브를 정리하면 전투가 멈춥니다. 지령 3개 중 하나를 선택하세요. 보석 1개로 매번 한 차례 다시 뽑을 수 있습니다. 전장 왼쪽 상단의 지령 버튼으로 보유 효과를 확인하세요.</p>
     <p><b>자율 이동 · 무제한 보관함 · 일괄보관</b><br>출격 분대와 보관함 모두 인원 제한이 없습니다. 하단 보관함은 등급별·캐릭터별로 자동 정리되며, [일괄보관]과 [펼치기(B)]로 등급별 대량 보관/출격이 가능합니다. 보관함 유닛도 조합식·무장 합체·인연 시너지가 100% 유지되며 자동 합성에서 보호됩니다.</p>
     <p><b>다중 선택 · 그룹 이동 · 위치 홀드</b><br>빈 바닥을 드래그해 박스 선택하거나 <b>전체선택(V / Ctrl+A)</b>·<b>Shift+클릭</b>으로 여러 팀을 묶어 <b>우클릭</b> 또는 <b>드래그</b>로 한 번에 이동하세요. <b>홀드(H)</b>는 선택 유닛 위치 고정, <b>전체홀드(G)</b>는 전장 전체 고정입니다.</p>
     <p><b>소환 · 도박 · 지정 구매</b><br>일반 60% · 희귀 28% · 영웅 10.2% · 전설 1.8%<br>보석 2개(Q) 희귀~영웅 · 보석 5개(W) 영웅~전설<br>전설 변환(3◆): 각성 ★ 유지한 채 다른 전설로 변경<br>선택 구매(E): 1성(50G) · 2성 희귀(150G) · 보스 처치 시 무료 선택권 지급</p>
@@ -1234,6 +1239,65 @@ function command(id, action, keepGamble = false) {
     refresh()
   }
 }
+const tacticDialog = $('tactics')
+tacticDialog.oncancel = event => {
+  if (game.draft) event.preventDefault()
+}
+
+function openTactics() {
+  simAccum = 0
+  cancelDrag()
+  closeCodex()
+  setBenchOpen(false)
+  setPickOpen(false)
+  setGambleOpen(false)
+  drawTacticsDialog()
+  tacticDialog.showModal()
+}
+
+function drawTacticsDialog() {
+  const draft = game.draft
+  const owned = [...game.perks].map(id => TACTICS.find(card => card.id === id))
+  put('tactic-meta', 'WAVE ' + game.wave + '  /  ' + (draft ? '방어 성공' : '일시 정지'))
+  put('tactic-title', draft ? '전술 지령 선택' : '보유 전술 지령')
+  const choices = $('tactic-choices')
+  choices.replaceChildren()
+  choices.hidden = !draft
+  for (const card of draft?.choices ?? []) {
+    const btn = document.createElement('button')
+    btn.dataset.group = card.group
+    btn.innerHTML = `<small>${card.group}</small><strong>${card.name}</strong><span>${card.desc}</span>`
+    btn.onclick = () => {
+      if (!game.chooseTactic(card.id)) return
+      tacticDialog.close()
+      sfx.play()
+      refresh()
+    }
+    choices.append(btn)
+  }
+  const list = $('tactic-owned')
+  list.replaceChildren()
+  for (const card of owned) {
+    const item = document.createElement('div')
+    item.innerHTML = `<b>${card.name}</b><span>${card.desc}</span>`
+    list.append(item)
+  }
+  const action = $('tactic-action')
+  action.disabled = !!draft && (draft.rerolled || game.gems < DRAFT_COST)
+  put(action, !draft ? '계속하기' : draft.rerolled ? '다시 뽑기 완료' : '다시 뽑기  ◆ ' + DRAFT_COST)
+  put('tactic-info', draft ? '하나를 선택하면 다음 웨이브 시작 · 보유 ◆ ' + game.gems
+    : '이번 작전에서만 유효 · ' + owned.length + '/' + DRAFT_WAVES.length)
+  action.onclick = () => {
+    if (!game.draft) return tacticDialog.close()
+    if (!game.rerollDraft()) return
+    sfx.nav()
+    drawTacticsDialog()
+    $('tactic-title').focus()
+    refresh()
+  }
+}
+command('tactic-log', openTactics)
+
 command('start', () => {
   if (!game.wave) {
     sfx.play()
@@ -1390,7 +1454,7 @@ for (const [id, gems] of [['lucky', 2], ['jackpot', 5]]) {
 }
 
 document.addEventListener('keydown', e => {
-  if (!game) return
+  if (!game || tacticDialog.open) return
   if (e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyA' && screen === 'playing' && !modal.open && drawer.hidden) {
     e.preventDefault()
     if (!e.repeat) $('select-all').click()
@@ -1614,7 +1678,7 @@ function frame(now) {
         setScreen('playing')
         refresh()
       }
-    } else if (screen === 'playing' && !modal.open) {
+    } else if (screen === 'playing' && !modal.open && !tacticDialog.open) {
       if (game.tarotEvent) {
         simAccum = 0
         juice.stopMs = Math.max(0, juice.stopMs - rawDtMs)
@@ -1627,7 +1691,7 @@ function frame(now) {
         if (!juice.stopMs) {
           simAccum = Math.min(simAccum + Math.min(activeMs, 100) * speed / 1000, (1 / 60) * 10)
           let steps = 0
-          while (simAccum > 1e-6 && !juice.stopMs && !game.result && steps < 10) {
+          while (simAccum > 1e-6 && !juice.stopMs && !game.result && !game.draft && steps < 10) {
             const dt = Math.min(1 / 60, simAccum)
             game.step(dt)
             simAccum -= dt
@@ -1637,7 +1701,8 @@ function frame(now) {
         }
       }
       gfx.paint(game, hover, drag, shakeOffset(), highlightRecipeId, selectBox)
-      if (now - lastHud > 75 || game.result) {
+      if (game.draft) openTactics()
+      if (now - lastHud > 75 || game.result || game.draft) {
         refresh()
         lastHud = now
       }

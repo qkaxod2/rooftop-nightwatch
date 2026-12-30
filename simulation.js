@@ -1,3 +1,4 @@
+import { DRAFT_COST, DRAFT_WAVES, drawTactics } from './tactics.js'
 import { TILE_SIZE, PERSPECTIVE_Y, clampToDeck, memberOffset, roamSpawnPos, path, distance, worldDistance } from './arena.js'
 import { UNIT_REGISTRY, AURA_RADIUS, SKILL_META } from './unitRegistry.js'
 
@@ -215,6 +216,8 @@ export class Match {
     this.timeFreeze = 0
     this.boss = null
     this.endless = false
+    this.perks = new Set()
+    this.draft = null
     this.autoMerge = false
     this.autoAwaken = false
     this.result = ''
@@ -290,9 +293,12 @@ export class Match {
         for (const u of s.members) allUnits.push(u)
       }
     }
-    const activeBonds = BONDS.filter(b =>
-      b.members.every(([id, need]) => need === 3 ? fullSquadIds.has(id) : (countById.get(id) || 0) >= need)
-    )
+    const activeBonds = BONDS.filter(b => {
+      const allowance = this.perks.has('seal') && b.members.length >= 3 ? 1 : 0
+      const missing = b.members.filter(([id, need]) =>
+        need === 3 ? !fullSquadIds.has(id) : (countById.get(id) || 0) < need)
+      return missing.length <= allowance
+    })
     const activeBondIds = new Set(activeBonds.map(b => b.id))
     const bondsBySquad = new Map()
     for (const s of allSquads) {
@@ -302,6 +308,8 @@ export class Match {
       if (matched.length) bondsBySquad.set(s, matched)
     }
     this._roster = {
+      reserveTypes: new Set(this.bench.filter(s => s.def.rank === 2 && s.members.length).map(s => s.def.id)).size,
+      legends: fieldUnits.filter(u => u.def.rank === 3).length,
       allSquads,
       fieldUnits,
       allUnits,
@@ -481,7 +489,7 @@ export class Match {
       g.totalUnits += s.members.length
       const lead = s.members[0]
       if (lead?.stars > g.maxStars) g.maxStars = lead.stars
-      if (s.def.rank < 3 ? s.members.length === 3 : (lead && !!this.partner(lead))) {
+      if (s.def.rank < 3 ? s.members.length === 3 && !this.militiaActive(s) : (lead && !!this.partner(lead))) {
         g.hasMergeable = true
       }
       if (this.bondsForSquad(s).length > 0) g.bonded = true
@@ -532,7 +540,7 @@ export class Match {
     }
     for (const g of map.values()) {
       const m = [...g.benchSquads, ...g.fieldSquads].find(s =>
-        s.def.rank < 3 ? s.members.length === 3 : (s.members[0] && !!this.partner(s.members[0]))
+        s.def.rank < 3 ? s.members.length === 3 && !this.militiaActive(s) : (s.members[0] && !!this.partner(s.members[0]))
       )
       if (m) {
         g.hasMergeable = true
@@ -1080,7 +1088,11 @@ export class Match {
     }
     return out
   }
+  militiaActive(s) {
+    return this.perks.has('militia') && !!s && !s.onBench && s.def.rank < 2 && s.members.length === 3
+  }
   isProtectedSquad(s) {
+    if (this.militiaActive(s)) return true
     if (!s || s.members.length !== 3 || s.def.rank >= 3) return false
     if (this.bondsForSquad(s).length > 0) return true
     const uid = s.def.id
@@ -1089,7 +1101,8 @@ export class Match {
 
   price(track) {
     const lv = this.levels[track]
-    return 30 + lv * 20 + lv * lv * 3
+    const base = 30 + lv * 20 + lv * lv * 3
+    return this.perks.has('training') ? Math.round(base * .8) : base
   }
   upgrade(track) {
     const amount = this.price(track)
@@ -1169,7 +1182,18 @@ export class Match {
         : type === 'physical' ? (1 + 0.102 * this.levels.physical)
         : (1 + 0.12 * this.levels.debuffer)) * (1 + .25 * u.stars) * (buffs.skillMult || 1) * bondSkill
       : 1
-    const atk = Math.round(u.def.base * baseMult * skillAmp * (1 + 1.20 * u.stars) * buffs.atkMult * selfAtk * bondAtk)
+    const perks = this.perks
+    let power = 1
+    if (perks.has('physical')) power *= type === 'physical' ? 1.25 : type === 'hybrid' ? 1.125 : 1
+    if (perks.has('magic')) power *= type === 'magic' ? 1.25 : type === 'hybrid' ? 1.125 : 1
+    if (perks.has('skill') && skill) power *= 1.25
+    if (perks.has('reserve')) power *= 1 + .06 * Math.min(5, this._syncRoster().reserveTypes)
+    if (perks.has('crown') && u.def.rank === 3 && !s?.onBench && this._syncRoster().legends === 1) power *= 2
+    if (perks.has('pact')) power *= this.bondsForSquad(s).length ? 1.45 : .9
+    if (this.militiaActive(s)) { power *= 3; bondSpd += .5 }
+    if (perks.has('haste')) bondSpd += .15
+    if (perks.has('brink') && this.threat >= 45) bondSpd += .5
+    const atk = Math.round(power * u.def.base * baseMult * skillAmp * (1 + 1.20 * u.stars) * buffs.atkMult * selfAtk * bondAtk)
     const interval = u.def.delay / (1 + .1 * this.levels.debuffer + .15 * u.stars + buffs.spdAdd + selfSpd + bondSpd)
     return {atk, interval, dps:Math.round(atk / interval)}
   }
@@ -1189,7 +1213,7 @@ export class Match {
     const sq = result.squad
     const count = sq.members.length
     const where = sq.onBench ? ' (보관함 자동 수납)' : ''
-    const suffix = count === 3 ? ' (x3 합성 가능!)' : count === 2 ? ' (x2 분대 합류!)' : ' 소환!'
+    const suffix = count === 3 ? (this.militiaActive(sq) ? ' (결사대 완편)' : ' (x3 합성 가능!)') : count === 2 ? ' (x2 분대 합류!)' : ' 소환!'
     if (def.rank === 3) {
       this.effect('ult_dim', {x:0, y:0}, def.meta.color, .26)
       if (!sq.onBench) this.effect('lightning', {x:sq.x, y:sq.y}, def.meta.color, .85)
@@ -1290,7 +1314,7 @@ export class Match {
     const s = this.allSquads().find(q => q.uid === uid)
     if (!s || !s.members.length) return
     const lead = s.members[0]
-    if (lead.def.noMerge) return
+    if (lead.def.noMerge || this.militiaActive(s)) return
     if (lead.def.rank >= 3) {
       const opt = this.awakenOption(lead, false)
       if (!opt) return
@@ -1343,6 +1367,10 @@ export class Match {
     return u
   }
 
+  pickCost(rank) {
+    const base = rank === 1 ? RARE_PICK_COST : PICK_COST
+    return this.perks.has('discount') ? base * .8 : base
+  }
   buyCommon(id) {
     const def = this.byId[id]
     if (!def || def.rank !== 0) return
@@ -1351,15 +1379,15 @@ export class Match {
       return null
     }
     const useTicket = this.tickets > 0
-    if (!useTicket && this.gold < PICK_COST) return this.notify('골드가 부족합니다 (' + PICK_COST + 'G 필요)')
+    if (!useTicket && this.gold < this.pickCost(0)) return this.notify('골드가 부족합니다 (' + this.pickCost(0) + 'G 필요)')
     if (useTicket) this.tickets--
-    else this.gold -= PICK_COST
+    else this.gold -= this.pickCost(0)
     const u = this.place(def, null)
     const sq = u.squad
     if (!sq.onBench) this.effect('pillar', {x:sq.x, y:sq.y}, borders[0], .52)
     const count = sq.members.length
     const where = sq.onBench ? ' (보관함)' : ''
-    const suffix = count === 3 ? ' (x3 합성 가능!)' : count === 2 ? ' (x2 분대 합류!)' : ''
+    const suffix = count === 3 ? (this.militiaActive(sq) ? ' (결사대 완편)' : ' (x3 합성 가능!)') : count === 2 ? ' (x2 분대 합류!)' : ''
     this.notify((useTicket ? '티켓 사용 · ' : '지정 구매 · ') + def.name + suffix + where, useTicket ? '#ffd452' : '#7cf2ff')
     return u
   }
@@ -1368,15 +1396,15 @@ export class Match {
     const def = this.byId[id]
     if (!def || def.rank !== 1) return
     const useTicket = this.rareTickets > 0
-    if (!useTicket && this.gold < RARE_PICK_COST) return this.notify('골드가 부족합니다 (' + RARE_PICK_COST + 'G 필요)')
+    if (!useTicket && this.gold < this.pickCost(1)) return this.notify('골드가 부족합니다 (' + this.pickCost(1) + 'G 필요)')
     if (useTicket) this.rareTickets--
-    else this.gold -= RARE_PICK_COST
+    else this.gold -= this.pickCost(1)
     const u = this.place(def, null)
     const sq = u.squad
     if (!sq.onBench) this.effect('pillar', {x:sq.x, y:sq.y}, borders[1], .62)
     const count = sq.members.length
     const where = sq.onBench ? ' (보관함)' : ''
-    const suffix = count === 3 ? ' (x3 합성 가능!)' : count === 2 ? ' (x2 분대 합류!)' : ''
+    const suffix = count === 3 ? (this.militiaActive(sq) ? ' (결사대 완편)' : ' (x3 합성 가능!)') : count === 2 ? ' (x2 분대 합류!)' : ''
     this.notify((useTicket ? '희귀 선택권 · ' : '희귀 구매 · ') + def.name + suffix + where, useTicket ? '#ffd452' : borders[1])
     return u
   }
@@ -1534,6 +1562,22 @@ export class Match {
   }
 
   // ---- Wave & Combat ----
+  rerollDraft() {
+    if (!this.draft || this.draft.rerolled || this.gems < DRAFT_COST) return false
+    const choices = drawTactics(this.perks, this.draft.choices)
+    this.gems -= DRAFT_COST
+    this.draft = { choices, rerolled: true }
+    return true
+  }
+  chooseTactic(id) {
+    if (!this.draft?.choices.some(card => card.id === id) || this.perks.has(id)) return false
+    this.perks.add(id)
+    this.draft = null
+    this.markRosterDirty()
+    this.next()
+    return true
+  }
+  get bossLimit() { return this.perks.has('overtime') ? 53 : 45 }
   get threat() {
     return this.enemies.reduce((sum, e) => sum + (e.fragment ? .5 : 1), 0)
   }
@@ -1552,7 +1596,9 @@ export class Match {
     return ''
   }
   next() {
+    if (this.draft) return
     this.wave++
+    if (this.perks.has('income')) this.gold += 35
     if (this.wave > 1) {
       this.gold += 18 + Math.round(this.wave * 3.8)
       if (this.countById('ludia_fortune') > 0 && this.fortuneCharges < 1) {
@@ -1572,7 +1618,7 @@ export class Match {
     this.waveTime = 24
     if (this.wave % 5 === 0) {
       this.boss = this.spawn(true)
-      this.bossTime = 45
+      this.bossTime = this.bossLimit
       this.spawnCd = 1.4
     }
     this.notify('WAVE ' + String(this.wave).padStart(2, '0') + (this.boss ? ' · 지옥군주 출현!' : ''),
@@ -1626,7 +1672,7 @@ export class Match {
     const asgardCrit = (id === 'rayon_wolf' && this.hasBond('asgard_calamity')) ? 0.20 : 0
     const motherCrit = (id === 'lilim_clone' && e?.stun > 0 && this.hasBond('demon_mother_daughter')) ? 0.15 : 0
     const auraCrit = this.buffsAt(u.squad).critAdd || 0
-    return Math.min(1.0, base + lineageCrit + maidCrit + knightCrit + comradeCrit + asgardCrit + motherCrit + auraCrit + physCritBonus + magSkillCritBonus)
+    return Math.min(1.0, base + (this.perks.has('critical') ? .1 : 0) + lineageCrit + maidCrit + knightCrit + comradeCrit + asgardCrit + motherCrit + auraCrit + physCritBonus + magSkillCritBonus)
   }
   resolveHitDamage({ source, target, amount, kind = 'basic', canCrit = false, baseCrit = null, heavy = false }) {
     if (!source || !target || target.hp <= 0) return 0
@@ -1647,6 +1693,10 @@ export class Match {
     const type = u.def.damageType
     const resist = (armor && type === 'physical') || (ward && type === 'magic') ? .25
       : (armor || ward) && type === 'hybrid' ? .125 : 0
+    if (this.perks.has('focus') && this.boss) amount *= e.boss ? 1.6 : .8
+    if (this.perks.has('hunt') && (e.boss || e.elite)) amount *= 1.3
+    if (this.perks.has('bind') && (e.slow > 0 || e.stun > 0)) amount *= 1.3
+    if (this.perks.has('curse') && (e.curse > 0 || e.vuln > 0)) amount *= 1.3
     const n = Math.round(amount * (1 - resist) * (1 + e.vuln) * (crit ? critMult : 1))
     e.hp -= n
     e.flash = .065
@@ -1676,7 +1726,7 @@ export class Match {
     const mobGold = this.wave >= 41 ? 8 + Math.min(2, Math.floor((this.wave - 41) / 10))
       : this.wave >= 21 ? 6 + Math.floor((this.wave - 21) / 10)
       : (this.wave >= 11 ? 5 : 4)
-    this.gold += e.boss ? bossGold : mobGold
+    this.gold += e.boss ? bossGold : mobGold + (this.perks.has('bounty') ? 2 : 0)
     const gems = e.boss ? (this.wave >= 45 ? 9 : this.wave >= 25 ? 7 : 5) : (this.kills % 12 === 0 || Math.random() < .035 ? 1 : 0)
     if (gems) {
       this.gems += gems
@@ -1685,7 +1735,7 @@ export class Match {
     if (e.boss) {
       this.boss = null
       const tix = bossTickets(this.wave)
-      const rareTix = bossRareTickets(this.wave)
+      const rareTix = bossRareTickets(this.wave) + (this.perks.has('supply') ? 1 : 0)
       this.tickets += tix
       this.rareTickets += rareTix
       this.juice(45, 6)
@@ -2459,7 +2509,7 @@ export class Match {
     return true
   }
   step(dt) {
-    if (this.result) return
+    if (this.result || this.draft) return
     if (this.tarotEvent) {
       this.stepTarotCutin(dt)
       return
@@ -2552,6 +2602,11 @@ export class Match {
       }
     }
     if (!this.wave || this.remaining || this.boss) return
+    // Resolve pending splits and lingering mobs before opening a reward.
+    if (DRAFT_WAVES.includes(this.wave)) {
+      if (!this.enemies.length) this.draft = { choices: drawTactics(this.perks), rerolled: false }
+      return
+    }
     if (!this.endless && this.wave === FINAL_WAVE) {
       if (!this.enemies.length) this.result = 'victory'
       return

@@ -116,10 +116,17 @@ test('two-wave preview, spawn modifiers and boss exclusion', () => {
 test('full 60-wave spawn cycle with synthetic lethal damage', () => {
   const g = match()
   const u = attacker('magic')
+  const drafts = []
   for (let i = 0; i < 60*30*60 && !g.result; i++) {
     g.step(1/60)
+    if (g.draft) {
+      drafts.push(g.wave)
+      assert.ok(g.chooseTactic(g.draft.choices[0].id))
+    }
     for (const e of g.enemies) g.damage(u, e, e.max * 2)
   }
+  assert.deepEqual(drafts, [10, 20, 30, 40, 50])
+  assert.equal(g.perks.size, 5)
   assert.equal(g.wave, 60)
   assert.equal(g.result, 'victory')
 })
