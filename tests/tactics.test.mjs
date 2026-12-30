@@ -21,7 +21,7 @@ function reward() {
   g.wave = 9
   g.next()
   g.remaining = 0
-  g.damage({def:{}, x:0, y:0, kills:0}, g.boss, g.boss.max)
+  g.damage({def:{}, x:0, y:0, kills:0}, g.boss, g.boss.max * 2)
   return g
 }
 

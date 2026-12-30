@@ -1,5 +1,6 @@
+import { bossAt, bossStatus, initBoss, priority, bossDamage, checkPhase, tickPattern } from './encounters.js'
 import { DRAFT_COST, DRAFT_WAVES, drawTactics } from './tactics.js'
-import { TILE_SIZE, PERSPECTIVE_Y, clampToDeck, memberOffset, roamSpawnPos, path, distance, worldDistance } from './arena.js'
+import { PERIMETER, ENTRY_LEN, TILE_SIZE, PERSPECTIVE_Y, clampToDeck, memberOffset, roamSpawnPos, path, distance, worldDistance } from './arena.js'
 import { UNIT_REGISTRY, AURA_RADIUS, SKILL_META } from './unitRegistry.js'
 
 export { AURA_RADIUS }
@@ -175,10 +176,11 @@ export function anomalyAt(wave) {
 
 function moveSpeed(e) {
   const resist = e.boss || (e.def.id === 'necro_wraith' && !e.grounded)
-  return e.speed * (1 - e.slow * (resist ? .5 : 1))
+  return e.speed * (e.dash > 0 ? 2.7 : 1) * (1 - e.slow * (resist ? .5 : 1))
 }
 
 export function stunEnemy(e, duration, heavy = false) {
+  if (heavy && e.dash > 0) e.pressure += .55
   const scale = e.boss ? .42 : e.def.id === 'orc_brute' && !heavy ? .6 : 1
   e.stun = Math.max(e.stun, duration * scale)
   if (e.def.id === 'necro_wraith') e.grounded = true
@@ -201,7 +203,7 @@ export class Match {
     this.holdAll = false
     this._nextUid = 1
     this.enemies = []
-    this.fragments = []
+    this.pendingEnemies = []
     this.overLimit = 0
     this.fallen = []
     this.effects = []
@@ -215,6 +217,7 @@ export class Match {
     this.time = this.wave = this.remaining = this.kills = 0
     this.timeFreeze = 0
     this.boss = null
+    this.smugglerWave = 0
     this.endless = false
     this.perks = new Set()
     this.draft = null
@@ -1579,25 +1582,31 @@ export class Match {
   }
   get bossLimit() { return this.perks.has('overtime') ? 53 : 45 }
   get threat() {
-    return this.enemies.reduce((sum, e) => sum + (e.fragment ? .5 : 1), 0)
+    return this.enemies.reduce((sum, e) => sum + (e.smuggler ? 0 : e.fragment || e.minion ? .5 : 1), 0)
   }
   get warning() {
     if (this.overLimit > 0) return '한도 초과 · ' + (Math.ceil((3 - this.overLimit) * 10) / 10).toFixed(1) + '초'
     if (!this.wave) return ''
+    if (this.boss) return this.boss.profile.name + ' · ' + bossStatus(this.boss)
+    const bossWave = Math.ceil(this.wave / 5) * 5
+    const upcoming = bossWave > this.wave && bossWave - this.wave <= 3 ? bossAt(bossWave) : null
     for (let w = this.wave; w <= this.wave + 2; w++) {
       if (!this.endless && w > FINAL_WAVE) break
       const event = anomalyAt(w)
-      if (event) return (w === this.wave ? '진행 중' : 'W' + w) + ' · ' + event.name + ' / ' + event.hint
+      if (!event) continue
+      const alert = (w === this.wave ? '진행 중' : 'W' + w) + ' · ' + event.name + ' / ' + event.hint
+      return upcoming ? alert + '\nW' + bossWave + ' · ' + upcoming.name + ' / ' + upcoming.hint : alert
     }
-    const bossWave = Math.ceil(this.wave / 5) * 5
-    if (bossWave > this.wave && bossWave - this.wave <= 3) {
-      return 'W' + bossWave + ' · 지옥군주 / 포효 산개'
-    }
+    if (upcoming) return 'W' + bossWave + ' · ' + upcoming.name + ' / ' + upcoming.hint
     return ''
   }
   next() {
     if (this.draft) return
+    for (const e of this.enemies) if (e.smuggler) e.hp = 0
+    this.enemies = this.enemies.filter(e => e.hp > 0)
     this.wave++
+    if (this.wave % 10 === 1) this.smugglerWave = this.wave + [2, 5, 8][Math.floor(Math.random() * 3)]
+    this.smugglerAt = this.wave === this.smugglerWave ? 5 : 0
     if (this.perks.has('income')) this.gold += 35
     if (this.wave > 1) {
       this.gold += 18 + Math.round(this.wave * 3.8)
@@ -1621,13 +1630,13 @@ export class Match {
       this.bossTime = this.bossLimit
       this.spawnCd = 1.4
     }
-    this.notify('WAVE ' + String(this.wave).padStart(2, '0') + (this.boss ? ' · 지옥군주 출현!' : ''),
+    this.notify('WAVE ' + String(this.wave).padStart(2, '0') + (this.boss ? ' · ' + this.boss.profile.name + ' 출현!' : ''),
       this.boss ? '#ff6678' : '#ffda71', true)
   }
-  spawn(boss = false) {
+  spawn(boss = false, smuggler = false) {
     const w = this.wave
     const poolIdx = (w * 2 + this.remaining * 3) % this.monsters.length
-    const def = boss ? this.overlord : this.monsters[poolIdx]
+    const def = boss ? this.overlord : smuggler ? this.monsters.find(d => d.id === 'goblin_raider') : this.monsters[poolIdx]
     const rawHp = boss
       ? (w <= 20 ? 8600 * 2.85 ** ((w - 5) / 5)
         : w <= 40 ? 199082 * 2.42 ** ((w - 20) / 5)
@@ -1635,12 +1644,21 @@ export class Match {
       : (w <= 20 ? 185 * 1.245 ** (w - 1)
         : w <= 40 ? 11896 * 1.185 ** (w - 20)
         : 11896 * (1.185 ** 20) * 1.135 ** (w - 40)) * def.hpMult
-    const kind = !boss && this.anomaly?.kind
+    const kind = !boss && !smuggler && this.anomaly?.kind
     const elite = kind === 'escort' && this.remaining % 5 === 0
-    const hp = Math.round(rawHp * (elite ? 1.65 : kind === 'swarm' ? .85 : 1))
+    const hp = Math.round(rawHp * (smuggler ? 4 : elite ? 1.65 : kind === 'swarm' ? .85 : 1))
     const baseTilesPerSec = 1.23 + Math.min(.22, w * .015)
-    const speed = boss ? 118 : baseTilesPerSec * TILE_SIZE * def.speedMult * (kind === 'rush' ? 1.3 : 1)
+    const speed = boss ? 118 : smuggler ? 285 : baseTilesPerSec * TILE_SIZE * def.speedMult * (kind === 'rush' ? 1.3 : 1)
     const e = this.makeEnemy(def, boss, 0, speed, hp)
+    if (boss) {
+      initBoss(e, w)
+      e.skin = this.monsters.find(d => d.id === e.profile.skin)
+    }
+    if (smuggler) {
+      e.smuggler = true
+      e.def = {...def, name:'균열 밀수꾼'}
+      this.notify('균열 밀수꾼 난입 · 한 바퀴 전 처치!', '#ffd452')
+    }
     e.elite = elite
     this.enemies.push(e)
     return e
@@ -1697,27 +1715,49 @@ export class Match {
     if (this.perks.has('hunt') && (e.boss || e.elite)) amount *= 1.3
     if (this.perks.has('bind') && (e.slow > 0 || e.stun > 0)) amount *= 1.3
     if (this.perks.has('curse') && (e.curse > 0 || e.vuln > 0)) amount *= 1.3
-    const n = Math.round(amount * (1 - resist) * (1 + e.vuln) * (crit ? critMult : 1))
-    e.hp -= n
+    if (e.boss) amount = bossDamage(this, e, amount)
+    const before = e.hp
+    e.hp -= Math.round(amount * (1 - resist) * (1 + e.vuln) * (crit ? critMult : 1))
+    if (e.boss) checkPhase(this, e)
+    const n = before - e.hp
     e.flash = .065
     const force = (crit || heavy ? 7 : 4) / (distance(e, u) || 1)
     e.joltX = (e.x - u.x) * force
     e.joltY = (e.y - u.y) * force
     e.joltTime = .09
-    if (!e.boss && (heavy || crit)) e.d = Math.max(0, e.d - (crit ? 6 : 3))
+    if (!e.boss && e.minion !== 'stone' && (heavy || crit)) e.d = Math.max(0, e.d - (crit ? 6 : 3))
     if (crit && (n >= 70 || heavy || u.def.rank >= 1)) this.juice(40, 3.5, true)
     const color = crit ? '#ffda37' : u.def.damageType === 'hybrid' ? '#ff8aa8' : u.def.damageType === 'magic' ? '#98f4ff' : '#fff6de'
     this.effect('number', e, color, .66, {text:String(n), crit, x:e.x + Math.random() * 34 - 17, y:e.y - 28 - Math.random() * 14})
     if (e.hp > 0) return
     animate(e, 'death')
     this.fallen.push(e)
-    if (e.fragment) return
+    if (e.smuggler) {
+      const roll = Math.random()
+      let reward
+      if (roll < .4) {
+        const gold = 70 + 3 * this.wave
+        this.gold += gold
+        reward = '+' + gold + 'G'
+      } else if (roll < .8) {
+        this.gems += 3
+        reward = '+3◆'
+      } else {
+        this.rareTickets++
+        reward = '희귀 선택권 +1'
+      }
+      this.notify('밀수품 확보 · ' + reward, '#ffd452')
+      this.effect('loot', e, '#ffd452', 1.25, {text:reward})
+      return
+    }
+    if (e.minion === 'stone' && --e.owner.stones === 0) this.notify('결계 해제!', '#87ffca')
+    if (e.fragment || e.minion) return
     // Queue until all hits resolve so an AoE cannot hit its own new fragments.
     if (e.def.id === 'void_slime') {
       for (const offset of [-12, 12]) {
         const child = this.makeEnemy(e.def, false, Math.max(0, e.d + offset), e.speed * 1.15, Math.max(1, Math.round(e.max * .18)))
         child.fragment = true
-        this.fragments.push(child)
+        this.pendingEnemies.push(child)
       }
     }
     u.kills++
@@ -1734,6 +1774,9 @@ export class Match {
     }
     if (e.boss) {
       this.boss = null
+      for (const group of [this.enemies, this.pendingEnemies]) {
+        for (const add of group) if (add.owner === e && add.minion !== 'larva') add.hp = 0
+      }
       const tix = bossTickets(this.wave)
       const rareTix = bossRareTickets(this.wave) + (this.perks.has('supply') ? 1 : 0)
       this.tickets += tix
@@ -1890,7 +1933,7 @@ export class Match {
           if (skill && e.hp > 0) this.effect('execute_mark', e, '#52c4ff', .55)
         }
       }
-      if (id === 'rayon_wolf' && !e.boss) {
+      if (id === 'rayon_wolf' && !e.boss && e.minion !== 'stone') {
         e.d = Math.max(0, e.d - (skill ? 28 : 10))
       }
       if (skill && id === 'monk_whip') {
@@ -1945,8 +1988,8 @@ export class Match {
     const maxD = u.def.globalRange ? Infinity : this.effectiveRange(u) * TILE_SIZE
     for (const e of this.enemies) {
       if (e.hp <= 0 || worldDistance(center, e) > maxD) continue
-      if (e.boss) return e
-      if (!chosen || e.d > chosen.d) chosen = e
+      const delta = chosen ? priority(e) - priority(chosen) : 1
+      if (delta > 0 || (delta === 0 && e.d > chosen.d)) chosen = e
     }
     return chosen
   }
@@ -2444,7 +2487,34 @@ export class Match {
     animate(u, skill ? 'skill' : 'attack')
   }
 
+  advanceEnemy(e, dt) {
+    e.d += moveSpeed(e) * dt
+    Object.assign(e, path(e.d))
+    if (e.smuggler && e.d >= ENTRY_LEN + PERIMETER) {
+      e.hp = 0
+      this.notify('밀수꾼 도주', '#c1cbe1')
+    }
+  }
   monster(e, dt) {
+    if (e.minion === 'echo' && (e.life -= dt) <= 0) {
+      e.hp = 0
+      return
+    }
+    if (e.minion === 'larva' && (e.fuse -= dt) <= 0) {
+      e.hp = 0
+      if (e.stun > 0) return
+      this.effect('roar', e, '#88f3b3', .4, {size:180})
+      for (const s of this.squads) {
+        if (worldDistance(s, e) > 90) continue
+        for (const u of s.members) {
+          if (u.def.stunImmune) continue
+          u.stun = Math.max(.7, u.stun)
+          animate(u, 'stun')
+        }
+      }
+      return
+    }
+    if (e.boss) tickPattern(this, e, dt)
     if (e.curse > 0 && (e.curse -= dt) <= 0) e.vuln = e.slow = 0
     if (e.bloodMarkTime > 0 && (e.bloodMarkTime -= dt) <= 0) e.bloodMark = 0
     if (e.burn > 0) {
@@ -2460,15 +2530,15 @@ export class Match {
       e.stun = Math.max(0, e.stun - dt)
       if (!e.stun) animate(e, 'walk')
     } else {
-      e.d += moveSpeed(e) * dt
-      Object.assign(e, path(e.d))
+      this.advanceEnemy(e, dt)
     }
-    if (!e.boss) return
+    if (!e.boss || !['lord', 'eclipse'].includes(e.profile.kind)) return
+    const eclipse = e.profile.kind === 'eclipse' && e.phase === 2
     e.roar -= dt
     if (!e.roarZones && e.roar <= 1.55) {
       const targets = [...this.squads]
         .sort((a, b) => worldDistance(e, a) - worldDistance(e, b))
-        .slice(0, this.wave >= 10 ? 3 : 2)
+        .slice(0, eclipse ? 5 : this.wave >= 10 ? 3 : 2)
       if (!targets.length) {
         e.roar = 4
         return
@@ -2490,7 +2560,7 @@ export class Match {
         }
       }
       e.roarZones = null
-      e.roar = 9
+      e.roar = eclipse ? 5 : 9
       this.effect('roar', e, '#ff304f', .62, {size:330})
       this.juice(45, 6)
     }
@@ -2531,8 +2601,7 @@ export class Match {
       this.fallen = this.fallen.filter(e => e.age < .95)
       for (const e of this.enemies) {
         if (e.hp <= 0 || e.stun > 0) continue
-        e.d += moveSpeed(e) * dt
-        Object.assign(e, path(e.d))
+        this.advanceEnemy(e, dt)
       }
       for (const s of this.squads) {
         for (const u of s.members) u.age += dt
@@ -2576,6 +2645,7 @@ export class Match {
         this.result = '보스 제한 시간 초과'
         return
       }
+      if (!frozen && this.smugglerAt > 0 && (this.smugglerAt -= dt) <= 0) this.spawn(false, true)
       if (this.remaining && (this.spawnCd -= dt) <= 0) {
         this.spawn()
         this.remaining--
@@ -2589,9 +2659,9 @@ export class Match {
     this.shots = this.shots.filter(s => this.projectile(s, dt))
     for (const e of this.enemies) if (e.hp > 0) this.monster(e, dt)
     this.enemies = this.enemies.filter(e => e.hp > 0)
-    if (this.fragments.length) {
-      this.enemies.push(...this.fragments)
-      this.fragments.length = 0
+    if (this.pendingEnemies.length) {
+      this.enemies.push(...this.pendingEnemies.filter(e => e.hp > 0))
+      this.pendingEnemies.length = 0
     }
     if (this.threat <= 60) this.overLimit = 0
     else if (combatFlow) {
@@ -2611,7 +2681,7 @@ export class Match {
       if (!this.enemies.length) this.result = 'victory'
       return
     }
-    if (!this.enemies.length) this.waveTime = Math.min(3, this.waveTime)
+    if (!this.enemies.some(e => !e.smuggler)) this.waveTime = Math.min(3, this.waveTime)
     if (this.waveTime <= 0) this.next()
   }
 }

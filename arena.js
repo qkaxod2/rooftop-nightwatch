@@ -113,7 +113,7 @@ export const PERIMETER = Math.round(LOOP.total)
 
 const ENTRY_START = { x: 142, y: 132 }
 const ENTRY_END = LOOP.pts[0]
-const ENTRY_LEN = Math.hypot(ENTRY_END.x - ENTRY_START.x, ENTRY_END.y - ENTRY_START.y)
+export const ENTRY_LEN = Math.hypot(ENTRY_END.x - ENTRY_START.x, ENTRY_END.y - ENTRY_START.y)
 
 export function path(pxDist) {
   if (pxDist < ENTRY_LEN) {

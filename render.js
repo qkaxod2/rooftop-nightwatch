@@ -76,7 +76,7 @@ function text(ctx, str, x, y, color, size = 14) {
   ctx.fillText(str, x, y)
 }
 function sprite(ctx, a, x, y, scale) {
-  const d = a.def, state = d.states[a.state]
+  const d = a.skin || a.def, state = d.states[a.state]
   const age = a.state === 'attack' || a.state === 'skill' ? a.age / (a.cycle || 1) : a.age
   const frame = Math.floor(age * state.fps)
   const n = state.loop ? frame % state.frame_count : Math.min(frame, state.frame_count - 1)
@@ -632,6 +632,59 @@ function hero(ctx, u, n, time = 0, byId = null, chickenMode = false) {
     }
   }
 }
+// Stepped facets use the same pixel grid as the health bars.
+function shard(ctx, x, y, radius, color) {
+  for (let i = -radius; i <= radius; i += 3) {
+    const w = Math.max(2, Math.round((radius - Math.abs(i)) * .6))
+    rect(ctx, x - w - 2, y + i, w * 2 + 4, 3, ink)
+    rect(ctx, x - w, y + i, w, 3, ivory)
+    rect(ctx, x, y + i, w, 3, color)
+  }
+}
+
+function encounterSprite(ctx, e, x, y, ds, time) {
+  const kind = e.profile?.kind
+  const accent = e.profile?.color
+  const bob = round(Math.sin(time * 5) * 4)
+  if (e.minion === 'stone') {
+    ring(ctx, {x,y}, 24, crimson, time * 3, 8, .4)
+    shard(ctx, x, y - 32 + bob, 24, e.flash ? ivory : crimson)
+    return
+  }
+  if (e.minion === 'echo') ctx.globalAlpha *= .55
+  if (e.minion === 'larva' && e.fuse < 1.25 && e.hp > 0) {
+    ring(ctx, {x,y}, 90, e.stun > 0 ? cyan : crimson, time * 6, 10)
+  }
+  if (kind === 'eclipse') {
+    const pos = {x,y:y - 62 * ds}
+    ring(ctx, pos, 56, accent, time * 4, 6, 1)
+    if (e.phase === 2) ring(ctx, pos, 64, ivory, -time * 4, 12, 1)
+  }
+  if (e.dash > 0 || e.smuggler) {
+    for (let i = 0; i < 3; i++) {
+      const p = path(Math.max(0, e.d - 22 - i * 22))
+      rect(ctx, p.x - 8, p.y - 8 + i * 5, 16, 3, accent || '#ffd452')
+    }
+  }
+  const scale = e.boss ? (e.skin ? 1.5 : 1.18) : e.fragment || e.minion === 'larva' ? .52
+    : e.minion === 'echo' ? 1.15 : e.elite ? .98 : .84
+  sprite(ctx, e, x, y, scale * ds)
+  if (e.hp <= 0) return
+  if (kind === 'iron' && !e.broken) {
+    for (const side of [-1, 1]) {
+      rect(ctx, x + side * 42 - 4, y - 65 * ds, 8, 42, ink)
+      rect(ctx, x + side * 42 - 2, y - 63 * ds, 4, 38, accent)
+    }
+  }
+  if (kind === 'brood' || kind === 'shade') {
+    for (let i = 0; i < 3; i++) {
+      const a = time * 2 + i * tau / 3
+      shard(ctx, x + 46 * Math.cos(a), y - 32 + 16 * Math.sin(a), 9, accent)
+    }
+  }
+  if (e.smuggler) shard(ctx, x, y - 77 * ds + bob, 12, '#ffb72f')
+}
+
 function monster(ctx, atlas, e, time, chickenMode = false) {
   const ds = depthScale(e.y)
   const footOff = e.boss ? 18 : 12
@@ -644,22 +697,25 @@ function monster(ctx, atlas, e, time, chickenMode = false) {
   }
   ctx.save()
   if (e.hp <= 0 && e.age > .65) ctx.globalAlpha = Math.max(.2, round((.95 - e.age) / .3 * 4) / 4)
-  if (e.boss && e.hp > 0) ring(ctx, {x, y}, 54 + pulse * 3, pulse ? '#ff8ba3' : crimson, time * 3, 7, 0.34)
+  if (e.boss && e.hp > 0) ring(ctx, {x, y}, 54 + pulse * 3, pulse ? ivory : e.profile.color, time * 3, 7, 0.34)
   shadow(ctx, x, y, (e.boss ? 86 : e.fragment ? 26 : 42) * ds)
-  sprite(ctx, e, x, y, (e.boss ? 1.18 : e.fragment ? .52 : e.elite ? .98 : .84) * ds)
+  encounterSprite(ctx, e, x, y, ds, time)
   ctx.restore()
   if (e.hp <= 0) return
   const w = e.boss ? 94 : e.fragment ? 24 : 38
-  const barY = Math.max(46, round(y - (e.boss ? 104 : e.fragment ? 38 : e.elite ? 70 : 60) * ds))
+  const barY = Math.max(46, round(y - (e.boss ? 118 : e.fragment || e.minion === 'larva' ? 38 : e.smuggler || e.minion === 'echo' ? 98 : e.elite ? 70 : 60) * ds))
   rect(ctx, x - w/2 - 2, barY - 2, w + 4, 8, ink)
   rect(ctx, x - w/2, barY, w, 4, '#241320')
   rect(ctx, x - w/2, barY, w * e.hp / e.max, 4, e.vuln ? '#d986ff' : e.elite ? '#ffb741' : crimson)
   rect(ctx, x - w/2, barY, w * e.hp / e.max, 1, '#ffc0cf')
-  if (e.boss) text(ctx, 'BOSS', x, barY >= 62 ? barY - 11 : barY + 13, pulse ? '#ff9db3' : crimson, 15)
+  const label = e.boss ? Math.ceil(100 * e.hp / e.max) + '%'
+    : e.smuggler ? '밀수꾼' : e.minion === 'stone' ? '수호석' : e.minion === 'echo' ? '잔상' : ''
+  if (label) text(ctx, label, x, barY >= 62 ? barY - 11 : barY + 13,
+    e.profile?.color || (e.smuggler ? '#ffd452' : ivory), 13)
   if (e.vuln) stamp(ctx, atlas, 'hex_curse_mark', x - 16, y - 34, 20)
   if (e.burn) stamp(ctx, atlas, 'hellfire_fireball', x + 16, y - 34, 18, -Math.PI / 2)
   if (e.bloodMark > 0) {
-    const mx = round(x), my = round(barY - 12)
+    const mx = round(x) + (label ? 38 : 0), my = round(barY - 12)
     rect(ctx, mx - 5, my - 5, 10, 10, ink)
     rect(ctx, mx - 4, my - 4, 8, 8, '#ff244c')
     rect(ctx, mx - 2, my - 2, 4, 4, '#ffd0da')

@@ -1130,6 +1130,7 @@ function help(fromScreen = 'paused') {
     ? () => { sfx.back(); setScreen('title') }
     : () => pause()
   show('게임 방법', `<p><b>60 웨이브 방어</b><br>수용 한도 60을 3초간 초과하거나 보스를 제한시간 안에 처치하지 못하면 패배합니다. 보스 포효 원형 경고(붉은 원)가 뜨면 분대를 드래그해 피하세요. 맞으면 1.6초간 기절합니다.</p>
+    <p><b>보스 · 밀수꾼</b><br>상단 예고에 맞춰 출격 분대를 바꾸세요. 표식·화상이 있으면 환영 본체를 추적하며, 적월 개기에는 사거리 안의 수호석을 먼저 공격합니다. 황금 밀수꾼은 한 바퀴를 돌면 사라집니다. 놓쳐도 수용 한도와 보상에 불이익이 없습니다.</p>
     <p><b>전술 지령</b><br>10·20·30·40·50 웨이브를 정리하면 전투가 멈춥니다. 지령 3개 중 하나를 선택하세요. 보석 1개로 매번 한 차례 다시 뽑을 수 있습니다. 전장 왼쪽 상단의 지령 버튼으로 보유 효과를 확인하세요.</p>
     <p><b>자율 이동 · 무제한 보관함 · 일괄보관</b><br>출격 분대와 보관함 모두 인원 제한이 없습니다. 하단 보관함은 등급별·캐릭터별로 자동 정리되며, [일괄보관]과 [펼치기(B)]로 등급별 대량 보관/출격이 가능합니다. 보관함 유닛도 조합식·무장 합체·인연 시너지가 100% 유지되며 자동 합성에서 보호됩니다.</p>
     <p><b>다중 선택 · 그룹 이동 · 위치 홀드</b><br>빈 바닥을 드래그해 박스 선택하거나 <b>전체선택(V / Ctrl+A)</b>·<b>Shift+클릭</b>으로 여러 팀을 묶어 <b>우클릭</b> 또는 <b>드래그</b>로 한 번에 이동하세요. <b>홀드(H)</b>는 선택 유닛 위치 고정, <b>전체홀드(G)</b>는 전장 전체 고정입니다.</p>
@@ -1829,7 +1830,8 @@ async function init() {
       grantBossClear(wave = 20) {
         game.wave = wave
         const t = game.spawn(true)
-        game.damage(game.units[0], t, t.hp + 999999, false, false, false)
+        game.damage(game.units[0], t, t.max * 3)
+        if (t.hp > 0) game.damage(game.units[0], t, t.max * 3)
         refresh()
         return { tickets: game.tickets, rareTickets: game.rareTickets }
       },
